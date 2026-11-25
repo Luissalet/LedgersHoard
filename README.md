@@ -34,7 +34,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 - Budget and renewal alerts, charged-after-cancelling alerts, and a daily check of overdue invoices.
 
 **Mail**
-- Reads through the Hub's mail gateway or the direct mail helper and records receipts, card notices, bills, shop orders and refunds as expenses on the charge date, with merchant, amount, order number and confidence. Direct access uses Ledger's family token and must be enabled under **Settings > Mail** in Faustus.
+- Reads through the Hub's mail gateway or the direct mail helper and records receipts, card notices, bills, shop orders and refunds as expenses on the charge date, with merchant, amount, order number and confidence. Direct access uses Ledger's family token and is enabled when Faustus creates its mail app list. You can turn it off under **Settings > Mail**.
 - Low-confidence mail goes to a review queue (accept, ignore, undo) with possible duplicates pointed out; the same message or order is never recorded twice.
 - Paste a receipt that is not in the inbox.
 - Mail text is treated as untrusted data and stored only as a short snippet.
