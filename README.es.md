@@ -34,7 +34,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 - Avisos de presupuesto y de renovación, aviso de cargo tras cancelar y comprobación diaria de facturas vencidas.
 
 **Correo**
-- Lee mediante la pasarela de correo del Hub o el ayudante directo y registra recibos, avisos de tarjeta, facturas, pedidos de tiendas y devoluciones como gastos en la fecha del cargo, con comercio, importe, número de pedido y confianza. El acceso directo usa el token de Ledger en la familia y se habilita en **Ajustes > Correo** de Faustus.
+- Lee mediante la pasarela de correo del Hub o el ayudante directo y registra recibos, avisos de tarjeta, facturas, pedidos de tiendas y devoluciones como gastos en la fecha del cargo, con comercio, importe, número de pedido y confianza. El acceso directo usa el token de Ledger en la familia y se activa cuando Faustus crea la lista de apps de correo. Puedes desactivarlo en **Ajustes > Correo**.
 - El correo de baja confianza va a una cola de revisión (aceptar, ignorar, deshacer) con los posibles duplicados señalados; el mismo mensaje o pedido nunca se registra dos veces.
 - Pegado de un recibo que no está en la bandeja.
 - El texto del correo se trata como dato no fiable y solo se guarda un fragmento corto.
