@@ -6,7 +6,7 @@ import path from "node:path";
 import { EventEmitter } from "node:events";
 import { spawnSync } from "node:child_process";
 import { createMailSource, HELPER } from "../server/mail-source.js";
-import { spawnHelperRunner } from "../server/hoard-link.js";
+import { configure, spawnHelperRunner } from "../server/hoard-link.js";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "ledger-faustus-"));
 
@@ -61,8 +61,12 @@ test("finds the Python of the Faustus venv", () => {
   assert.equal(createMailSource({ settings: settingsOf({}), env: {}, roots: [], runHelper: async () => ({}), hub: NO_HUB }).pythonOf(none), null);
 });
 
-test("runner contract: python, helper and folder as arguments, request on stdin, cwd in Faustus, owner added, hidden window", async () => {
+test("runner contract: configured identity and owner on stdin, filtered environment and hidden window", async (t) => {
   const dir = fakeFaustus(tmp());
+  const tokenFile = path.join(dir, "synthetic-token");
+  fs.writeFileSync(tokenFile, "synthetic-ledger-token\n");
+  configure({ app: "ledger", tokenFile });
+  t.after(() => configure({}));
   const calls = [];
   const spawnFn = fakeSpawn('noise line\n{"ok": true, "messages": [], "accounts": []}\n', { calls });
   const source = createMailSource({
@@ -82,12 +86,15 @@ test("runner contract: python, helper and folder as arguments, request on stdin,
   const request = JSON.parse(call.input);
   assert.equal(request.action, "scan");
   assert.equal(request.owner, "sample-owner");
+  assert.deepEqual(request.caller, { app: "ledger", token: "synthetic-ledger-token" });
   assert.equal(request.max, 300);
   assert.equal(request.since_days, 30);
   assert.deepEqual(request.skip, ["<a@b>"]);
   assert.equal(request.gmail_query, "(recibo)");
   assert.deepEqual(request.subject_terms, ["recibo"]);
   assert.ok(fs.existsSync(HELPER) && HELPER.endsWith(path.join("mail", "mail_helper.py")));
+  await source.call("status", { caller: { app: "hub", token: "ignored" } });
+  assert.deepEqual(JSON.parse(calls[1].input).caller, request.caller);
 });
 
 test("the last JSON line of stdout is the answer; garbage, timeouts and spawn errors become readable errors", async () => {
