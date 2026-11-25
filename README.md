@@ -8,7 +8,7 @@ Spanish version: [`README.es.md`](README.es.md).
 
 Ledger's Hoard is a small web app (Express + React) that keeps your household money in a single local SQLite database. Everything is stored as integer cents, nothing leaves the machine, and the same data is exposed to an assistant through MCP, so you can use the interface, ask Faustus, or both.
 
-It is one app of the Hoard family and works on its own. When the family hub or Faustus is running it also reads payment mail, sends collection notices, notifies you and appears on the family agenda. The interface is in Spanish.
+It is one app of the Hoard family and works on its own. Through family services it reads payment mail, sends collection notices, notifies you and appears on the family agenda. The interface is in Spanish.
 
 ## What it does
 
@@ -34,7 +34,7 @@ It is one app of the Hoard family and works on its own. When the family hub or F
 - Budget and renewal alerts, charged-after-cancelling alerts, and a daily check of overdue invoices.
 
 **Mail**
-- Reads the mail account connected to Faustus (or the hub's mail gateway) and records receipts, card notices, bills, shop orders and refunds as expenses on the charge date, with merchant, amount, order number and confidence.
+- Reads through the Hub's mail gateway or the direct mail helper and records receipts, card notices, bills, shop orders and refunds as expenses on the charge date, with merchant, amount, order number and confidence. Direct access uses Ledger's family token and is enabled when Faustus creates its mail app list. You can turn it off under **Settings > Mail**.
 - Low-confidence mail goes to a review queue (accept, ignore, undo) with possible duplicates pointed out; the same message or order is never recorded twice.
 - Paste a receipt that is not in the inbox.
 - Mail text is treated as untrusted data and stored only as a short snippet.
