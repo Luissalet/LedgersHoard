@@ -2,6 +2,7 @@
 // sales as income, the year report, the agenda. The hub is faked (no network).
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 import { bootServer } from "./helpers.js";
 import { MAIL } from "./mail-fixtures.js";
 import { fakeSource, helperOf, setMailSourceFor, captureNotifications } from "./mail-helpers.js";
@@ -9,6 +10,7 @@ import * as engine from "../server/mail-engine.js";
 import { createMailSource, setMailSource, forgetInterest, WATERMARK_KEY } from "../server/mail-source.js";
 import { updateMailSettings } from "../server/mail-settings.js";
 import { setFamilyApi, setAppUrl } from "../server/family.js";
+import { configure, status as familyStatus } from "../server/hoard-link.js";
 import { db, getSetting, setSetting } from "../server/db.js";
 import { createEntry, listEntries, getEntry, deleteEntry } from "../server/entries.js";
 import { createAccount } from "../server/accounts.js";
@@ -142,6 +144,23 @@ test("a document reference opens in the app that owns it, through the hub", asyn
 });
 
 // ------------------------------------------------------------------ mail through the hub
+function allowSyntheticHelper(t) {
+  const original = familyStatus();
+  const hub = "https://family-mail.example.test";
+  const keys = { HOARD_MAIL_REAL_HUB_URLS: hub, HOARD_MAIL_REAL_DATA_DIRS: s.dataDir };
+  for (const [key, value] of Object.entries(keys)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+  configure({ app: "ledger", tokenFile: path.join(s.dataDir, "mcp-token"), dataDir: s.dataDir, hub });
+  t.after(() => configure({ app: "ledger", tokenFile: original.tokenFile, dataDir: s.dataDir, hub: original.hub }));
+  return { env: {}, discovery: { searchParents: false, commonPaths: [] } };
+}
+
 test("mail.source auto reads from the hub, registers what it wants, claims each payment and resumes after the watermark", async () => {
   const hub = fakeHub({ messages: [hubMessage(5, "netflix"), hubMessage(6, "spotify11")] });
   const own = fakeSource([MAIL.paypal]);
@@ -167,10 +186,11 @@ test("mail.source auto reads from the hub, registers what it wants, claims each 
   assert.equal(hub.interests.length, 1, "the interest is registered once, not at every scan");
 });
 
-test("mail.source: hub down falls back to the helper in auto, never in hub, and faustus never asks the hub", async () => {
+test("mail.source: hub down falls back to the helper in auto, never in hub, and faustus never asks the hub", async (t) => {
+  const options = allowSyntheticHelper(t);
   const hub = fakeHub({ available: false, messages: [hubMessage(5, "netflix")] });
   const own = fakeSource([MAIL.netflix]);
-  const router = createMailSource({ runHelper: helperOf(own) });
+  const router = createMailSource({ ...options, runHelper: helperOf(own) });
   const auto = await engine.scanMail({ trigger: "test", source: router });
   assert.equal(auto.recorded, 1);
   assert.equal(own.calls, 1);
@@ -190,7 +210,7 @@ test("mail.source: hub down falls back to the helper in auto, never in hub, and 
   updateMailSettings({ source: "faustus" });
   const asked = fakeHub({ messages: [hubMessage(5, "netflix")] });
   const own2 = fakeSource([MAIL.netflix]);
-  const router2 = createMailSource({ runHelper: helperOf(own2) });
+  const router2 = createMailSource({ ...options, runHelper: helperOf(own2) });
   await engine.scanMail({ trigger: "test", source: router2 });
   assert.equal(own2.calls, 1);
   assert.equal(asked.pages.length, 0);
