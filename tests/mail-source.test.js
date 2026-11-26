@@ -23,6 +23,23 @@ function fakeFaustus(dir, { python = "venv/bin/python" } = {}) {
 
 const settingsOf = (values = {}) => (key, fallback) => (key in values ? values[key] : fallback);
 const NO_HUB = { mailAvailable: async () => false };
+const INSTALLED_HUB = "https://installed-mail.example.test";
+const TEST_HUB = "https://isolated-mail.example.test";
+const noDiscovery = { searchParents: false, commonPaths: [] };
+
+function installedMail(t, dataDir, tokenFile = path.join(dataDir, "mcp-token")) {
+  const declarations = { HOARD_MAIL_REAL_HUB_URLS: INSTALLED_HUB, HOARD_MAIL_REAL_DATA_DIRS: dataDir };
+  for (const [key, value] of Object.entries(declarations)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+  configure({ app: "ledger", dataDir, tokenFile, hub: INSTALLED_HUB });
+  t.after(() => configure({ hub: TEST_HUB }));
+}
 
 /** A spawn stand-in: records how it was called, answers with `stdout` on close. */
 function fakeSpawn(stdout, { calls = [], code = 0 } = {}) {
@@ -65,8 +82,7 @@ test("runner contract: configured identity and owner on stdin, filtered environm
   const dir = fakeFaustus(tmp());
   const tokenFile = path.join(dir, "synthetic-token");
   fs.writeFileSync(tokenFile, "synthetic-ledger-token\n");
-  configure({ app: "ledger", tokenFile });
-  t.after(() => configure({}));
+  installedMail(t, dir, tokenFile);
   const calls = [];
   const spawnFn = fakeSpawn('noise line\n{"ok": true, "messages": [], "accounts": []}\n', { calls });
   const source = createMailSource({
@@ -97,8 +113,9 @@ test("runner contract: configured identity and owner on stdin, filtered environm
   assert.deepEqual(JSON.parse(calls[1].input).caller, request.caller);
 });
 
-test("the last JSON line of stdout is the answer; garbage, timeouts and spawn errors become readable errors", async () => {
+test("the last JSON line of stdout is the answer; garbage, timeouts and spawn errors become readable errors", async (t) => {
   const dir = fakeFaustus(tmp());
+  installedMail(t, dir);
   const run = (stdout, code = 0) => spawnHelperRunner({ helperPath: HELPER, setting: dir, env: {}, spawnFn: fakeSpawn(stdout, { code }) })("status", {});
   assert.equal((await run('{"ok": false, "error": "x"}\n{"ok": true, "n": 2}\n')).n, 2);
   assert.match((await run("Traceback...\n", 1)).error, /exit 1/);
@@ -114,8 +131,9 @@ test("the last JSON line of stdout is the answer; garbage, timeouts and spawn er
   assert.match((await spawnHelperRunner({ helperPath: HELPER, setting: dir, env: {}, spawnFn: hang })("status", {}, 50)).error, /too long/);
 });
 
-test("status is cached for five minutes (a failure for thirty seconds) and refresh bypasses it", async () => {
+test("status is cached for five minutes (a failure for thirty seconds) and refresh bypasses it", async (t) => {
   const dir = fakeFaustus(tmp());
+  installedMail(t, dir);
   let now = 1_000_000;
   let calls = 0;
   let ok = true;
@@ -135,8 +153,9 @@ test("status is cached for five minutes (a failure for thirty seconds) and refre
   assert.equal((await source.status()).faustus_dir, path.resolve(dir));
 });
 
-test("default runner: spawns the venv python with stdin and reads stdout (POSIX stand-in for python)", { skip: process.platform === "win32" }, async () => {
+test("default runner: spawns the venv python with stdin and reads stdout (POSIX stand-in for python)", { skip: process.platform === "win32" }, async (t) => {
   const dir = fakeFaustus(tmp(), { python: null });
+  installedMail(t, dir);
   const python = path.join(dir, "venv", "bin", "python");
   fs.mkdirSync(path.dirname(python), { recursive: true });
   fs.writeFileSync(python, `#!/bin/sh\nread line\necho "starting"\necho "{\\"ok\\": true, \\"echo\\": $line, \\"argc\\": $#, \\"cwd\\": \\"$(pwd)\\"}"\n`, { mode: 0o755 });
@@ -148,7 +167,7 @@ test("default runner: spawns the venv python with stdin and reads stdout (POSIX 
   assert.equal(fs.realpathSync(out.cwd), fs.realpathSync(dir));
 });
 
-test("the family helper builds the Gmail expression and the IMAP subject searches from the words it is given", { skip: spawnSync("python3", ["--version"]).error ? "python3 not available" : false }, () => {
+test("the family helper builds the Gmail expression and the IMAP subject searches from the words it is given", (t) => {
   const probe = `
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("faustus_mail", ${JSON.stringify(HELPER)})
@@ -165,7 +184,11 @@ c = Conn(); m._search(c, "mail.example.test", 30, "", "", ["recibo", "factura"],
 c = Conn(); m._search(c, "mail.example.test", 30, "", "", [], []); out["imap_default_count"] = len(c.calls)
 print(json.dumps(out))
 `;
-  const done = spawnSync("python3", ["-c", probe], { encoding: "utf-8" });
+  const done = spawnSync("python3", ["-c", probe], { encoding: "utf-8", windowsHide: true });
+  if (done.error?.code === "ENOENT") {
+    t.skip("python3 not available");
+    return;
+  }
   assert.equal(done.status, 0, done.stderr);
   const out = JSON.parse(done.stdout.trim().split("\n").pop());
   assert.match(out.gmail_custom[0][2], /recibo OR \\"has pagado\\"/);
@@ -175,4 +198,62 @@ print(json.dumps(out))
   assert.equal(out.imap_terms.length, 2);
   assert.deepEqual(out.imap_terms.map((c) => c[4]), ['"recibo"', '"factura"']);
   assert.equal(out.imap_default_count, 0);
+});
+
+test("isolated scans and direct actions never call the helper or return cached accounts", async (t) => {
+  const installed = tmp();
+  const testData = tmp();
+  installedMail(t, installed);
+  let mode = "auto";
+  let calls = 0;
+  const source = createMailSource({
+    hub: NO_HUB,
+    settings: (key, fallback) => key === "mail.source" ? mode : fallback,
+    env: {},
+    discovery: noDiscovery,
+    runHelper: async () => { calls++; return { ok: true, accounts: [{ account: "synthetic" }] }; },
+  });
+  assert.equal((await source.status()).accounts[0].account, "synthetic");
+  assert.equal(calls, 1);
+  for (const [hub, dataDir, isolated] of [[TEST_HUB, installed, "hub"], [INSTALLED_HUB, testData, "data"]]) {
+    configure({ hub, dataDir, tokenFile: path.join(dataDir, "mcp-token") });
+    for (mode of ["auto", "faustus"]) {
+      const status = await source.status();
+      assert.equal(status.ok, false);
+      assert.equal(status.isolated, isolated);
+      assert.deepEqual(status.accounts, []);
+      assert.equal(status.faustus_dir, "");
+      assert.equal((await source.scan({ since_days: 14 })).isolated, isolated);
+      for (const action of ["status", "scan", "read", "send"]) {
+        assert.equal((await source.call(action)).isolated, isolated);
+      }
+    }
+  }
+  assert.equal(calls, 1, "no calls from an isolated configuration");
+  configure({ hub: INSTALLED_HUB, dataDir: installed, tokenFile: path.join(installed, "mcp-token") });
+  assert.equal((await source.status()).ok, true);
+  assert.equal(calls, 2, "returning to the installation performs a fresh status check");
+});
+
+test("isolated status discards accounts when the configuration changes during a helper call", async (t) => {
+  const installed = tmp();
+  installedMail(t, installed);
+  let start;
+  let finish;
+  const started = new Promise((resolve) => { start = resolve; });
+  const result = new Promise((resolve) => { finish = resolve; });
+  const source = createMailSource({
+    hub: NO_HUB,
+    settings: settingsOf({ "mail.source": "faustus" }),
+    env: {},
+    discovery: noDiscovery,
+    runHelper: () => { start(); return result; },
+  });
+  const status = source.status();
+  await started;
+  configure({ hub: TEST_HUB, dataDir: installed });
+  finish({ ok: true, accounts: [{ account: "synthetic" }] });
+  const answer = await status;
+  assert.equal(answer.isolated, "hub");
+  assert.deepEqual(answer.accounts, []);
 });

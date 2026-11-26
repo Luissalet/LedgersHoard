@@ -1,6 +1,6 @@
 // Where payment mail comes from. One router (famMailRouter, from Hoard Link) reads it from the family hub's gateway
 // when that is on and from Faustus's mail helper otherwise, by the `mail.source` setting: "auto" (hub first, helper as the
-// fallback), "hub" (never falls back) or "faustus" (never asks the hub).
+// fallback on installed Hub/data only), "hub" (never falls back) or "faustus" (never asks the hub).
 //
 // The helper (server/mail/mail_helper.py, the family's one copy) runs with Faustus's own Python inside the Faustus folder, so
 // the mail password never leaves Faustus; the runner that finds Faustus and spawns it is spawnHelperRunner. What stays here is
@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSetting, setSetting } from "./db.js";
 import { familyApi } from "./family.js";
-import { famMailRouter, faustusDir as findFaustusDir, faustusPython, spawnHelperRunner, PYTHON_CANDIDATES } from "./hoard-link.js";
+import { famMailRouter, faustusDir as findFaustusDir, faustusPython, mailIsolation, spawnHelperRunner, PYTHON_CANDIDATES } from "./hoard-link.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** The family's mail helper (a byte-identical copy of hoard_link/mail_helper.py). */
@@ -60,22 +60,31 @@ export function createMailSource({ runHelper = null, settings = getSetting, writ
   });
 
   /** One request to the helper (status, scan, read, send ...), whatever the mail source setting says. */
-  const call = (action, payload = {}, timeoutMs = TIMEOUT_MS) => run(action, payload, timeoutMs);
+  const call = async (action, payload = {}, timeoutMs = TIMEOUT_MS) => mailIsolation() || run(action, payload, timeoutMs);
 
   async function status({ refresh = false } = {}) {
     const mode = await router.mode();
     const used = await router.sourceNow();
+    const isolated = mailIsolation();
+    if (isolated) cachedStatus = null;
     if (used === "hub") {
       const up = await router.hubUp();
-      return { ok: up, source: "hub", mode, accounts: up ? [{ account: "hub gateway" }] : [], faustus_dir: faustusDir() || "",
+      return { ok: up, source: "hub", mode, accounts: up ? [{ account: "hub gateway" }] : [], faustus_dir: isolated ? "" : faustusDir() || "",
         ...(up ? {} : { error: "la pasarela de correo del hub no está encendida (o el hub no está en marcha)" }) };
     }
+    const disabled = (answer) => ({ ...answer, source: "faustus", mode, accounts: [], faustus_dir: "" });
+    if (isolated) return disabled(isolated);
     const key = `${faustusDir() || ""}|${clean(setting("mail.faustus_owner"))}`;
     const hit = cachedStatus;
     let answer;
     if (hit && !refresh && hit.key === key && clock() - hit.at < (hit.answer.ok ? STATUS_TTL_MS : STATUS_FAIL_TTL_MS)) answer = hit.answer;
     else {
       answer = await call("status", {}, 60_000);
+      const nowIsolated = answer.isolated ? answer : mailIsolation();
+      if (nowIsolated) {
+        cachedStatus = null;
+        return disabled(nowIsolated);
+      }
       answer.faustus_dir = faustusDir() || "";
       cachedStatus = { at: clock(), key, answer };
     }
@@ -92,7 +101,8 @@ export function createMailSource({ runHelper = null, settings = getSetting, writ
     const stored = await router.watermark();
     const deep = Boolean(query) || (Number(since_days) > window && stored > 0);
     const answer = await router.scanEx({ since_days, limit, skip, query, gmail_query, subject_terms, deep, skip_own: true });
-    if (!answer.ok) return { ok: false, error: answer.error || "la lectura del correo ha fallado", source: answer.source };
+    if (!answer.ok) return { ok: false, error: answer.error || "la lectura del correo ha fallado", source: answer.source,
+      ...(answer.isolated ? { isolated: answer.isolated } : {}) };
     return { ok: true, error: "", source: answer.source, accounts: answer.accounts || [], messages: answer.messages || [],
       hub_last_id: answer.source === "hub" ? answer.pending_since ?? null : null };
   }
