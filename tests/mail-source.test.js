@@ -7,8 +7,7 @@ import { EventEmitter } from "node:events";
 import { spawnSync } from "node:child_process";
 import { createMailSource, HELPER } from "../server/mail-source.js";
 import { configure, spawnHelperRunner } from "../server/hoard-link.js";
-
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "ledger-faustus-"));
+import { tempFaustusDir } from "./mail-helpers.js";
 
 /** A Faustus folder with the mail module marker and a venv python of the given kind. */
 function fakeFaustus(dir, { python = "venv/bin/python" } = {}) {
@@ -52,11 +51,36 @@ function fakeSpawn(stdout, { calls = [], code = 0 } = {}) {
   };
 }
 
-test("finds the Faustus folder: setting, then env vars, then sibling folders; valid only with mcp_servers/email_server.py", () => {
-  const configured = fakeFaustus(tmp());
-  const fromEnv = fakeFaustus(tmp());
-  const sibling = fakeFaustus(tmp());
-  const broken = tmp();
+test("temporary fixtures are removed after a failed test", (t) => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-failure-"));
+  t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
+  const helper = new URL("./mail-helpers.js", import.meta.url).href;
+  const env = { ...process.env, TMPDIR: parent, TEMP: parent, TMP: parent };
+  delete env.NODE_TEST_CONTEXT;
+  const child = spawnSync(process.execPath, ["--input-type=module", "--eval", `
+    import { test } from "node:test";
+    import fs from "node:fs";
+    import path from "node:path";
+    import { tempFaustusDir } from ${JSON.stringify(helper)};
+    test("fails after writing temporary fixture", (t) => {
+      const dir = tempFaustusDir(t);
+      fs.writeFileSync(path.join(dir, "fixture.txt"), "synthetic data");
+      fs.writeFileSync("fixture-path.txt", dir);
+      throw new Error("forced fixture failure");
+    });
+  `], { cwd: parent, env, encoding: "utf8", windowsHide: true, timeout: 15_000 });
+  assert.equal(child.status, 1, child.stderr);
+  assert.match(child.stdout, /forced fixture failure/);
+  const dir = fs.readFileSync(path.join(parent, "fixture-path.txt"), "utf8");
+  assert.equal(path.dirname(dir), parent);
+  assert.equal(fs.existsSync(dir), false, "the failed test still owns a temporary directory");
+});
+
+test("finds the Faustus folder: setting, then env vars, then sibling folders; valid only with mcp_servers/email_server.py", (t) => {
+  const configured = fakeFaustus(tempFaustusDir(t));
+  const fromEnv = fakeFaustus(tempFaustusDir(t));
+  const sibling = fakeFaustus(tempFaustusDir(t));
+  const broken = tempFaustusDir(t);
   const make = (settings, env = {}, roots = []) => createMailSource({ settings: settingsOf(settings), env, roots, discovery: { searchParents: false, commonPaths: [] }, runHelper: async () => ({}), hub: NO_HUB });
   assert.equal(make({ "mail.faustus_dir": configured }).faustusDir(), path.resolve(configured));
   assert.equal(make({}, { LEDGER_FAUSTUS_DIR: fromEnv }).faustusDir(), path.resolve(fromEnv));
@@ -68,18 +92,18 @@ test("finds the Faustus folder: setting, then env vars, then sibling folders; va
   assert.equal(make({ "mail.faustus_dir": broken }, {}, [sibling]).faustusDir(), path.resolve(sibling));
 });
 
-test("finds the Python of the Faustus venv", () => {
+test("finds the Python of the Faustus venv", (t) => {
   for (const rel of ["venv/Scripts/python.exe", ".venv/Scripts/python.exe", "venv/bin/python", ".venv/bin/python"]) {
-    const dir = fakeFaustus(tmp(), { python: rel });
+    const dir = fakeFaustus(tempFaustusDir(t), { python: rel });
     const source = createMailSource({ settings: settingsOf({ "mail.faustus_dir": dir }), env: {}, runHelper: async () => ({}), hub: NO_HUB });
     assert.equal(source.pythonOf(path.resolve(dir)), path.join(path.resolve(dir), rel));
   }
-  const none = fakeFaustus(tmp(), { python: null });
+  const none = fakeFaustus(tempFaustusDir(t), { python: null });
   assert.equal(createMailSource({ settings: settingsOf({}), env: {}, roots: [], runHelper: async () => ({}), hub: NO_HUB }).pythonOf(none), null);
 });
 
 test("runner contract: configured identity and owner on stdin, filtered environment and hidden window", async (t) => {
-  const dir = fakeFaustus(tmp());
+  const dir = fakeFaustus(tempFaustusDir(t));
   const tokenFile = path.join(dir, "synthetic-token");
   fs.writeFileSync(tokenFile, "synthetic-ledger-token\n");
   installedMail(t, dir, tokenFile);
@@ -114,7 +138,7 @@ test("runner contract: configured identity and owner on stdin, filtered environm
 });
 
 test("the last JSON line of stdout is the answer; garbage, timeouts and spawn errors become readable errors", async (t) => {
-  const dir = fakeFaustus(tmp());
+  const dir = fakeFaustus(tempFaustusDir(t));
   installedMail(t, dir);
   const run = (stdout, code = 0) => spawnHelperRunner({ helperPath: HELPER, setting: dir, env: {}, spawnFn: fakeSpawn(stdout, { code }) })("status", {});
   assert.equal((await run('{"ok": false, "error": "x"}\n{"ok": true, "n": 2}\n')).n, 2);
@@ -122,7 +146,7 @@ test("the last JSON line of stdout is the answer; garbage, timeouts and spawn er
   assert.match((await run("{not json}\n")).error, /exit 0/);
   const missing = spawnHelperRunner({ helperPath: HELPER, setting: null, env: {}, discovery: { searchParents: false, commonPaths: [] }, spawnFn: fakeSpawn("") });
   assert.match((await missing("status", {})).error, /Faustus folder not found/);
-  const noPython = fakeFaustus(tmp(), { python: null });
+  const noPython = fakeFaustus(tempFaustusDir(t), { python: null });
   assert.match((await spawnHelperRunner({ helperPath: HELPER, setting: noPython, env: {} })("status", {})).error, /venv/);
   const throwing = spawnHelperRunner({ helperPath: HELPER, setting: dir, env: {}, spawnFn: () => { throw Object.assign(new Error("boom"), { code: "EACCES" }); } });
   assert.match((await throwing("status", {})).error, /EACCES/);
@@ -132,7 +156,7 @@ test("the last JSON line of stdout is the answer; garbage, timeouts and spawn er
 });
 
 test("status is cached for five minutes (a failure for thirty seconds) and refresh bypasses it", async (t) => {
-  const dir = fakeFaustus(tmp());
+  const dir = fakeFaustus(tempFaustusDir(t));
   installedMail(t, dir);
   let now = 1_000_000;
   let calls = 0;
@@ -154,7 +178,7 @@ test("status is cached for five minutes (a failure for thirty seconds) and refre
 });
 
 test("default runner: spawns the venv python with stdin and reads stdout (POSIX stand-in for python)", { skip: process.platform === "win32" }, async (t) => {
-  const dir = fakeFaustus(tmp(), { python: null });
+  const dir = fakeFaustus(tempFaustusDir(t), { python: null });
   installedMail(t, dir);
   const python = path.join(dir, "venv", "bin", "python");
   fs.mkdirSync(path.dirname(python), { recursive: true });
@@ -201,8 +225,8 @@ print(json.dumps(out))
 });
 
 test("isolated scans and direct actions never call the helper or return cached accounts", async (t) => {
-  const installed = tmp();
-  const testData = tmp();
+  const installed = tempFaustusDir(t);
+  const testData = tempFaustusDir(t);
   installedMail(t, installed);
   let mode = "auto";
   let calls = 0;
@@ -236,7 +260,7 @@ test("isolated scans and direct actions never call the helper or return cached a
 });
 
 test("isolated status discards accounts when the configuration changes during a helper call", async (t) => {
-  const installed = tmp();
+  const installed = tempFaustusDir(t);
   installedMail(t, installed);
   let start;
   let finish;
