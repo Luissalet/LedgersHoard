@@ -1,6 +1,15 @@
 // Shared by the mail tests: a fake Faustus mail source and notification sinks.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { setMailSource } from "../server/mail-source.js";
 import { setNotifyBackends, resetNotifyBackends } from "../server/notifications.js";
+
+export function tempFaustusDir(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-faustus-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
 
 /** Fake source: scan() answers with `messages` (minus the ids in skip) and keeps every request. */
 export function fakeSource(messages = [], { ok = true, error = "", delay = 0, status = null } = {}) {
