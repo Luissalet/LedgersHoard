@@ -6,6 +6,10 @@ import * as rec from "./receivables.js";
 /** Express 4 does not catch rejected promises: hand them to the shared error handler. */
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const notFound = (res) => res.status(404).json({ error: "No existe." });
+const proposalLanguage = (req, res) => {
+  res.vary("Accept-Language");
+  return req.acceptsLanguages("es", "en") || "es";
+};
 
 /** The UI sends amounts as text; the API also accepts amount_cents. */
 function withCents(body) {
@@ -37,7 +41,7 @@ export function installReceivableRoutes(app) {
   app.put("/api/receivables/settings", (req, res) => res.json(rec.updateReceivableSettings(req.body || {})));
 
   app.get("/api/receivables/drafts", (req, res) => res.json({ drafts: rec.listDrafts() }));
-  app.get("/api/receivables/proposals", (req, res) => res.json({ proposals: rec.listProposals() }));
+  app.get("/api/receivables/proposals", (req, res) => res.json({ proposals: rec.listProposals({ language: proposalLanguage(req, res) }) }));
 
   app.post("/api/receivables/check", wrap(async (req, res) => {
     const body = z.object({ today: z.string().optional(), drafts: z.boolean().optional() }).parse(req.body || {});
@@ -48,12 +52,12 @@ export function installReceivableRoutes(app) {
   app.post("/api/receivables/sweep", wrap(async (req, res) => {
     const made = rec.sweepPayments({});
     await rec.announceProposals(made);
-    res.json({ proposals: made, pending: rec.listProposals() });
+    res.json({ proposals: made, pending: rec.listProposals({ language: proposalLanguage(req, res) }) });
   }));
 
   app.post("/api/receivables", (req, res) => res.status(201).json(rec.present(rec.createReceivable(withCents(req.body)))));
   app.get("/api/receivables/:id", (req, res) => {
-    const out = rec.receivableDetail(req.params.id);
+    const out = rec.receivableDetail(req.params.id, { language: proposalLanguage(req, res) });
     return out ? res.json(out) : notFound(res);
   });
   app.patch("/api/receivables/:id", (req, res) => res.json(rec.present(rec.updateReceivable(req.params.id, withCents(req.body)))));
@@ -71,6 +75,6 @@ export function installReceivableRoutes(app) {
   app.post("/api/receivables/notices/:id/send", wrap(async (req, res) => res.json(await rec.sendNotice(req.params.id))));
   app.post("/api/receivables/notices/:id/discard", (req, res) => res.json(rec.discardNotice(req.params.id)));
 
-  app.post("/api/receivables/proposals/:id/accept", wrap(async (req, res) => res.json(await rec.acceptProposal(req.params.id))));
+  app.post("/api/receivables/proposals/:id/accept", wrap(async (req, res) => res.json(await rec.acceptProposal(req.params.id, { language: proposalLanguage(req, res) }))));
   app.post("/api/receivables/proposals/:id/dismiss", (req, res) => res.json(rec.dismissProposal(req.params.id)));
 }
