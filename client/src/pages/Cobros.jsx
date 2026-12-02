@@ -173,10 +173,10 @@ function Detail({ id, onChanged, busy, run }) {
           <ul className="mt-1 space-y-2 text-[13px]">
             {data.proposals.filter((p) => p.state === "pending").map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
-                <span>{dateLabel(p.date)} · {p.amount} · {p.counterparty || "sin contraparte"} <span className="help">({p.reason})</span></span>
+                <span>{dateLabel(p.date)} · {p.amount} · {p.counterparty || "sin contraparte"} <span className="help">({p.incompatibility_reason || p.reason})</span></span>
                 <span className="flex gap-2">
-                  <button type="button" className="btn btn-primary btn-sm" disabled={busy}
-                    onClick={() => act(() => api.receivables.acceptProposal(p.id), "Cobrada. Hay un agradecimiento en borradores.")}>Es esta</button>
+                  {!p.incompatibility && <button type="button" className="btn btn-primary btn-sm" disabled={busy}
+                    onClick={() => act(() => api.receivables.acceptProposal(p.id), "Cobrada. Hay un agradecimiento en borradores.")}>Es esta</button>}
                   <button type="button" className="btn btn-sm" disabled={busy}
                     onClick={() => act(() => api.receivables.dismissProposal(p.id), "Propuesta descartada.")}>No</button>
                 </span>
@@ -411,11 +411,11 @@ export default function Cobros() {
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                       <span>
                         <span className="font-semibold">{p.client}</span> · {p.amount}
-                        <div className="help text-[12px]">{dateLabel(p.entry_date)} · {p.counterparty || "sin contraparte"} · {p.reason}</div>
+                        <div className="help text-[12px]">{dateLabel(p.entry_date)} · {p.counterparty || "sin contraparte"} · {p.incompatibility_reason || p.reason}</div>
                       </span>
                       <span className="flex gap-2">
-                        <button type="button" className="btn btn-primary btn-sm" disabled={busy}
-                          onClick={async () => { const out = await run(() => api.receivables.acceptProposal(p.id), "Cobrada. Hay un agradecimiento en borradores."); if (out) await load(); }}>Es esta</button>
+                        {!p.incompatibility && <button type="button" className="btn btn-primary btn-sm" disabled={busy}
+                          onClick={async () => { const out = await run(() => api.receivables.acceptProposal(p.id), "Cobrada. Hay un agradecimiento en borradores."); if (out) await load(); }}>Es esta</button>}
                         <button type="button" className="btn btn-sm" disabled={busy}
                           onClick={async () => { const out = await run(() => api.receivables.dismissProposal(p.id), "Propuesta descartada."); if (out) await load(); }}>No</button>
                       </span>

@@ -342,3 +342,45 @@ test("a legacy cross-currency payment proposal cannot settle an invoice", async 
     await s.stop();
   }
 });
+
+test("legacy proposals show a localized currency mismatch in both lists and can be dismissed", async () => {
+  const s = await bootServer();
+  try {
+    const date = today();
+    const { body: account } = await s.call("POST", "/api/accounts", { name: "USD test account", type: "bank", currency: "USD" });
+    const { body: entry } = await s.call("POST", "/api/entries", { date, amount: "12,50", account_id: account.id, counterparty: "Example Studio" });
+    const { body: invoice } = await s.call("POST", "/api/receivables", { client: "Example Studio", amount: "12,50", currency: "EUR", due_date: addDays(date, 1) });
+    const id = "legacy-proposal";
+    db().prepare("INSERT INTO receivable_proposals (id, receivable_id, entry_id, reason, state, created_at) VALUES (?, ?, ?, ?, 'pending', ?)").run(id, invoice.id, entry.id, "legacy", date);
+    const listUrl = "/api/receivables/proposals";
+    const detailUrl = "/api/receivables/" + invoice.id;
+    const proposalUrl = listUrl + "/" + id;
+    for (const [language, reason] of [
+      ["es-ES", /La divisa del ingreso/],
+      ["en-GB", /The payment currency/],
+    ]) {
+      const headers = { "Accept-Language": language };
+      for (const url of [listUrl, detailUrl]) {
+        const response = await s.call("GET", url, null, headers);
+        assert.equal(response.status, 200);
+        const [proposal] = response.body.proposals;
+        assert.equal(proposal.id, id);
+        assert.equal(proposal.state, "pending");
+        assert.equal(proposal.incompatibility, "currency_mismatch");
+        assert.equal(proposal.entry_currency, "USD");
+        assert.match(proposal.incompatibility_reason, reason);
+      }
+      const rejected = await s.call("POST", proposalUrl + "/accept", {}, headers);
+      assert.equal(rejected.status, 409);
+      assert.equal(rejected.body.code, "currency_mismatch");
+      assert.match(rejected.body.error, reason);
+    }
+    const dismissed = await s.call("POST", proposalUrl + "/dismiss", {});
+    assert.equal(dismissed.status, 200);
+    assert.deepEqual((await s.call("GET", listUrl)).body.proposals, []);
+    const detail = (await s.call("GET", detailUrl)).body;
+    assert.equal(detail.proposals[0].state, "dismissed");
+    assert.equal(detail.receivable.status, "pending");
+    assert.equal(detail.receivable.paid_entry_id, null);
+  } finally { await s.stop(); }
+});

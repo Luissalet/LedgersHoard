@@ -105,14 +105,30 @@ export function getNotice(id) {
 
 const presentNotice = (n) => (n ? { ...n, step_label: STEP_LABEL[n.step] || `Paso ${n.step}` } : null);
 
+const CURRENCY_MISMATCH = "currency_mismatch";
+const currencyMismatchReason = (language) => language === "en"
+  ? "The payment currency does not match the invoice currency."
+  : "La divisa del ingreso no coincide con la de la factura.";
+
+function proposalCompatibility(entryCurrency, invoiceCurrency, language) {
+  const mismatch = entryCurrency !== invoiceCurrency;
+  return {
+    incompatibility: mismatch ? CURRENCY_MISMATCH : null,
+    incompatibility_reason: mismatch ? currencyMismatchReason(language) : null,
+  };
+}
+
 /** One invoice with its notice timeline and the payments waiting for a yes. */
-export function receivableDetail(id, { today = todayLocal() } = {}) {
+export function receivableDetail(id, { today = todayLocal(), language } = {}) {
   const r = getReceivable(id) || fail("No existe esa factura.", 404);
   const notices = db().prepare("SELECT * FROM receivable_notices WHERE receivable_id = ? ORDER BY step, ts").all(r.id).map(presentNotice);
   const proposals = db().prepare(
-    `SELECT p.*, e.date, e.amount_cents, e.counterparty, e.note FROM receivable_proposals p
-     JOIN entries e ON e.id = p.entry_id WHERE p.receivable_id = ? ORDER BY p.created_at DESC`,
-  ).all(r.id).map((p) => ({ ...p, amount: money(p.amount_cents) }));
+    `SELECT p.*, e.date, e.amount_cents, e.counterparty, e.note, a.currency AS entry_currency
+     FROM receivable_proposals p JOIN entries e ON e.id = p.entry_id JOIN accounts a ON a.id = e.account_id
+     WHERE p.receivable_id = ? ORDER BY p.created_at DESC`,
+  ).all(r.id).map((p) => ({
+    ...p, amount: money(p.amount_cents, p.entry_currency), ...proposalCompatibility(p.entry_currency, r.currency, language),
+  }));
   return { receivable: present(r, { today }), notices, proposals };
 }
 
@@ -519,25 +535,29 @@ export function sweepPayments({ days = 45, today = todayLocal() } = {}) {
   return rows.flatMap((e) => proposeForEntry(e, { today }));
 }
 
-export function listProposals() {
+export function listProposals({ language } = {}) {
   return db().prepare(
-    `SELECT p.*, r.client, r.reference, r.amount_cents AS receivable_cents, r.currency, e.date AS entry_date, e.counterparty, e.note
-     FROM receivable_proposals p JOIN receivables r ON r.id = p.receivable_id JOIN entries e ON e.id = p.entry_id
+    `SELECT p.*, r.client, r.reference, r.amount_cents AS receivable_cents, r.currency,
+            e.date AS entry_date, e.counterparty, e.note, a.currency AS entry_currency
+     FROM receivable_proposals p JOIN receivables r ON r.id = p.receivable_id
+     JOIN entries e ON e.id = p.entry_id JOIN accounts a ON a.id = e.account_id
      WHERE p.state = 'pending' ORDER BY p.created_at DESC`,
-  ).all().map((p) => ({ ...p, amount: money(p.receivable_cents, p.currency) }));
+  ).all().map((p) => ({
+    ...p, amount: money(p.receivable_cents, p.currency), ...proposalCompatibility(p.entry_currency, p.currency, language),
+  }));
 }
 
 /**
  * The user accepts a found payment: the invoice is marked paid on the entry's
  * date and a short thank-you note is left as a draft.
  */
-export async function acceptProposal(id, { settings = receivableSettings() } = {}) {
+export async function acceptProposal(id, { settings = receivableSettings(), language } = {}) {
   const p = db().prepare("SELECT * FROM receivable_proposals WHERE id = ?").get(String(id || "")) || fail("No existe esa propuesta.", 404);
   if (p.state !== "pending") fail("Esa propuesta ya está resuelta.", 409);
   const r = getReceivable(p.receivable_id) || fail("La factura de esa propuesta ya no existe.", 404);
   const entry = db().prepare("SELECT e.*, a.currency FROM entries e JOIN accounts a ON a.id = e.account_id WHERE e.id = ?").get(p.entry_id);
   if (!entry) fail("El movimiento de esa propuesta ya no existe.", 409);
-  if (entry.currency !== r.currency) fail("La divisa del ingreso no coincide con la de la factura.", 409, { code: "currency_mismatch" });
+  if (entry.currency !== r.currency) fail(currencyMismatchReason(language), 409, { code: CURRENCY_MISMATCH });
   markPaid(r.id, { date: entry.date, entry_id: entry.id });
   const draft = templateFor(getReceivable(r.id), 0, 0, settings);
   const notice = insertNotice({ receivable_id: r.id, step: 0, channel: "email", subject: draft.subject, body: draft.body, state: "draft" });
