@@ -136,7 +136,7 @@ async function readBody(req) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "null");
 }
 
-/** The copilot's four Express handlers for one app (no routes registered): `info`, `panel`, `launcher`, `proxy`. */
+/** Build the copilot's Express handlers for an app without registering routes. */
 export function buildCopilot({ appId, appName = "", dataDir, faustusUrls = null, token = null, configPath = null,
   inject = true, fetch: transport = globalThis.fetch, env = process.env } = {}) {
   if (!appId || !dataDir) throw new Error("installCopilot needs { appId, dataDir }");
@@ -201,12 +201,12 @@ export function buildCopilot({ appId, appName = "", dataDir, faustusUrls = null,
   };
 
   const handlers = {};
-  handlers.info = async (req, res) => {
-    try {
-      const base = await locate();
-      res.json({ app_id: appId, app_name: appName || appId, data_space_id: space, panel_url: "/api/copilot/panel.js",
-        server: "/", tool_server_id: appId, settings_url: base + "/studio/settings" });
-    } catch (error) { fail(res, error); }
+  handlers.info = (req, res) => res.json({
+    app_id: appId, app_name: appName || appId, data_space_id: space, panel_url: "/api/copilot/panel.js",
+    server: "/", tool_server_id: appId, settings_url: "/api/copilot/settings",
+  });
+  handlers.settings = async (req, res) => {
+    try { res.redirect((await locate()) + "/studio/settings"); } catch (error) { fail(res, error); }
   };
   handlers.panel = async (req, res) => {
     try { await relay(res, req, "/api/hoard-copilot/panel.js"); } catch (error) { fail(res, error); }
@@ -248,6 +248,7 @@ export function buildCopilot({ appId, appName = "", dataDir, faustusUrls = null,
 
 function register(app, pick) {
   app.get("/api/copilot/info", (req, res, next) => pick("info", req, res, next));
+  app.get("/api/copilot/settings", (req, res, next) => pick("settings", req, res, next));
   app.get("/api/copilot/panel.js", (req, res, next) => pick("panel", req, res, next));
   app.get(LAUNCHER_PATH, (req, res, next) => pick("launcher", req, res, next));
   app.post("/api/copilot/proxy", (req, res, next) => pick("proxy", req, res, next));
