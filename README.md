@@ -1,24 +1,24 @@
 # Ledger's Hoard
 
-A local household ledger: accounts, categorised entries, budgets, reports, bank imports, payments read from your mail, shared expenses and a month-end forecast, stored in one SQLite file on your own computer.
+A local household ledger: accounts, categorised entries, budgets, reports, bank imports, payments read from your mail, shared expenses and a month-end forecast, stored in a local SQLite database.
 
 Spanish version: [`README.es.md`](README.es.md).
 
 ## What it is
 
-Ledger's Hoard is a small web app (Express + React) that keeps your household money in a single local SQLite database. Everything is stored as integer cents, nothing leaves the machine, and the same data is exposed to an assistant through MCP, so you can use the interface, ask Faustus, or both.
+Ledger's Hoard is a small web app (Express + React) that keeps your household ledger in a local SQLite database. Ledger amounts are stored as integer cents. You can work with the same records in the interface or through MCP, including from Faustus.
 
 It is one app of the Hoard family and works on its own. Through family services it reads payment mail, sends collection notices, notifies you and appears on the family agenda. The interface is in Spanish.
 
 ## What it does
 
 **Entries and accounts**
-- Accounts (cash, bank, card, savings, other) with a currency each and an opening balance; archived instead of deleted when they have entries.
+- Accounts (cash, bank, card, savings, other) with a currency and opening balance. Archive accounts with entries or forecast assumptions attached. In **Cuentas > Consultar saldo a una fecha**, you can see each account's recorded balance through the selected date, inclusive, in its own currency.
 - Expense and income categories with optional parent, colour and an editable monthly budget; a Spanish default set is seeded on first run.
 - Entries table with filters (dates, account, category, free text, partial tag), quick-add row, inline edit, delete with confirmation, tag editor, "create a similar entry" and incremental loading with totals per currency.
 - Transfers between accounts (two linked entries): they change balances but are excluded from income, expense and budgets.
-- Find a payment by exact amount within five days of a date, to check whether an invoice was paid.
-- Attach documents of other apps to a movement (`hoard://app/kind/id` references shown as chips that open in the owning app).
+- **Buscar pago** finds expenses of the exact amount up to five days before or after a date. You can filter by currency and use the merchant to rank matches.
+- Use **Vincular documento** to save a `hoard://app/kind/id` reference on a movement and edit its label. The link opens the owning app when the Hub can resolve its address.
 
 **Import**
 - Bank CSV: delimiter, header row, date formats, decimal comma and separate debit/credit columns are detected; the mapping can be corrected, the preview shows duplicates, and repeating an import is safe.
@@ -28,27 +28,27 @@ It is one app of the Hoard family and works on its own. Through family services 
 **Reports and planning**
 - Summary: month picker, income / expense / net / balance tiles, budget bars per category, account balances, what the mail recorded this month and a projected balance at month end with its lines.
 - Month comparison against the previous month and the three-month average, total and per category.
-- Reports: 12-month income vs expense, expense by category, yearly report by month and category, and detection of recurring charges.
+- Reports: 12-month income vs expense, expense by category, yearly report by month and category, and detection of recurring charges. Recurring and unusual charge reports link to the movements behind each result.
 - "Unusual charges": a repeated charge within days, a spike against the merchant's median, an extra charge from a monthly merchant, a large first charge. Signals to review, not proof of fraud.
-- Forecast: named what-if scenarios with one-time, monthly or quarterly assumptions, compared against recorded balances for 3-24 months, or against each other.
+- Forecast: named what-if scenarios with one-time, monthly or quarterly assumptions, compared against recorded balances or against each other. The interface offers 3, 6, 12 or 24 months. The API and MCP accept 1 to 24 months.
 - Budget and renewal alerts, charged-after-cancelling alerts, and a daily check of overdue invoices.
 
 **Mail**
-- Reads through the Hub's mail gateway or the direct mail helper and records receipts, card notices, bills, shop orders and refunds as expenses on the charge date, with merchant, amount, order number and confidence. Direct access uses Ledger's family token and is enabled when Faustus creates its mail app list. You can turn it off under **Settings > Mail**.
-- Low-confidence mail goes to a review queue (accept, ignore, undo) with possible duplicates pointed out; the same message or order is never recorded twice.
+- In **Correo > Origen del correo**, choose automatic (Hub gateway first), Hub only or the Faustus mail helper. The helper uses Faustus's Python and requires a recognised installation and permission for Ledger in Faustus's mail settings. Ledger records detected payments as expenses and refunds as positive entries, with the charge date, merchant, amount, order number when available, and confidence.
+- Low-confidence mail and amounts above the review limit go to a review queue. You can accept or ignore an item, and undo a recorded payment. Ledger flags possible duplicates and skips repeat messages and matching orders during import.
 - Paste a receipt that is not in the inbox.
-- Mail text is treated as untrusted data and stored only as a short snippet.
+- Ledger treats mail text as untrusted data and stores a short excerpt of the message body alongside the subject and extracted payment details.
 
 **Subscriptions**
-- Found in mail or in repeated charges, with monthly and yearly cost per currency, price history, next charge, trial end, cancel / pause, and upcoming charges.
+- Add subscriptions manually or find them in mail or repeated charges. Track monthly and yearly cost by currency, price history, next charge and trial end, and pause or cancel subscriptions. View upcoming charges together.
 
 **Shared expenses**
 - Split an expense you paid among people (by share, amount or equally); per-person balances and paybacks, applied to the oldest open share first.
 
 **Cobros (invoices you issue)**
 - Invoices with client, concept, amount, due date, reference and payment instructions.
-- A notice ladder: a plain reminder on day 1, a firmer one on day 7, and an internal notification on day 14. Drafts are editable and sent through the family mail service on request; automatic sending is off by default.
-- Payments that match a pending invoice in the same currency are proposed for you to accept or dismiss.
+- By default, Ledger drafts a plain reminder after 1 day overdue and a firmer one after 7, and raises an internal notification after 14 days. The thresholds are configurable. Edit and send drafts through the Hub's mail service. Automatic sending is off by default, and Ledger keeps the editable draft if the service cannot confirm sending.
+- Payments in the ledger that match a pending invoice in the same currency are proposed for you to accept or dismiss.
 
 **Income from sales**
 - Books the income of a sales batch from the family's sales app, one entry per currency and day, idempotent.
@@ -63,26 +63,28 @@ npm run build
 npm start          # http://127.0.0.1:5180
 ```
 
-`npm run open` starts the server and opens the browser on Windows. `npm run dev` runs the API and Vite together. The server binds to `127.0.0.1`; if the port is busy it takes the next free one unless `PORT_STRICT=1`.
+`npm run open` starts the server and opens the browser on Windows. `npm run dev` runs the API and Vite together. With `npm start`, the server binds to `127.0.0.1` and looks up to 100 ports above the preferred one if it is busy. Set `PORT_STRICT=1` to use only the preferred port. For fallback with `npm run open` or `npm run dev`, set `PORT` and leave `LEDGER_PORT` unset.
 
 | Variable | Purpose |
 | --- | --- |
 | `LEDGER_PORT` / `PORT` | Preferred port (default `5180`). |
-| `PORT_STRICT=1` | Do not fall back to another port. |
-| `LEDGER_DATA_DIR` | Data folder (default `./data`, gitignored). |
+| `PORT_STRICT=1` | With `npm start`, fail if the preferred port is unavailable. |
+| `LEDGER_DATA_DIR` | Data folder (default `data/` in the app folder, gitignored). |
 | `LEDGER_ALLOWED_HOSTS` | Extra host names accepted behind a tunnel, comma-separated, exact or `*.suffix`. |
-| `LEDGER_FAUSTUS_DIR` / `FAUSTUS_DIR` | Faustus folder used to read mail (also settable in Ajustes). |
-| `LEDGER_MAIL_SCHEDULER=0` | Do not start the background mail reader. |
+| `LEDGER_FAUSTUS_DIR` / `FAUSTUS_DIR` | Faustus folder for the local mail helper (also settable in **Ajustes**). See the [integration notes](docs/API.md) for other mail settings. |
+| `LEDGER_MAIL_SCHEDULER=0` | Disable scheduled mail scans and the daily overdue-invoice check. |
 | `LEDGER_ALERTS=0` | Turn off the hourly alert check. |
-| `LEDGER_URL`, `LEDGER_TOKEN_FILE` / `LEDGER_TOKEN` | MCP bridge: app URL and bearer token location. |
-| `HOARD_FAUSTUS_URL` | Faustus address for the copilot (default `http://127.0.0.1:7000`). |
+| `LEDGER_URL`, `LEDGER_TOKEN_FILE` / `LEDGER_TOKEN` | Local HTTP address and bearer token for the MCP bridge. The default token file is `mcp-token` in the data folder. If the app starts on a fallback port, set `LEDGER_URL` to its actual address. |
+| `VITE_PORT`, `LEDGER_API_PORT` | Preferred Vite port (default `5173`) and API proxy port for standalone Vite. `npm run dev` sets the proxy port. |
+| `HOARD_HUB_URL`, `HOARD_EVENTS=0` | Hub address override and switch to disable family event emission. |
+| `LEDGER_FAUSTUS_URL` / `HOARD_FAUSTUS_URL`, `HOARD_FAUSTUS_TOKEN` | Copilot address and optional bearer token. Without an address override, the local candidates are ports `7000` and `7001`. The copilot also checks the placement reported by the Hub. |
 | `HOARD_COPILOT=0` | Disable the Faustus copilot button and routes. |
 
-Behind a private tunnel, list the host names in `LEDGER_ALLOWED_HOSTS`; the browser then offers to install the app as a PWA.
+For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers that support PWA installation can install the app.
 
 ## Connect an assistant (MCP)
 
-`server/mcp.js` is a stdio MCP server that proxies every call to the running app, so only one process opens the database. Keep the app running while the assistant works.
+`server/mcp.js` (also available via `npm run mcp`) is a stdio MCP server. It forwards ledger tool calls to the running app and leaves database access to that process. Keep the app running while the assistant works.
 
 ```json
 {
@@ -92,7 +94,7 @@ Behind a private tunnel, list the host names in `LEDGER_ALLOWED_HOSTS`; the brow
 }
 ```
 
-`faustus-plugin.json` describes the app for Faustus (health check, launch hint, MCP command). The tools, about sixty, are grouped as:
+`faustus-plugin.json` describes the app for Faustus, including the health check at `GET /api/health`, the launch hint and the MCP command. Ledger registers 59 tools:
 
 | Area | Tools |
 | --- | --- |
@@ -100,29 +102,31 @@ Behind a private tunnel, list the host names in `LEDGER_ALLOWED_HOSTS`; the brow
 | Entries | `add_entry`, `list_entries`, `search_entries`, `update_entry`, `delete_entry`, `transfer`, `balance`, `tx_find`, `tx_attach_doc` |
 | Reports | `summary`, `budget_status`, `months_report`, `report_year`, `month_compare`, `recurring_candidates`, `spending_anomalies`, `mail_spending` |
 | Forecast | `forecast_month`, `list_scenarios`, `get_scenario`, `create_scenario`, `add_scenario_line`, `update_scenario_line`, `delete_scenario_line`, `cash_forecast`, `compare_cash_forecasts` |
-| CSV import | `import_csv_preview`, `import_csv_commit` |
+| CSV and OFX/QFX import | `import_csv_preview`, `import_csv_commit` |
 | Mail | `mail_status`, `mail_scan`, `mail_review`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
-| Subscriptions and alerts | `subscriptions_list`, `subscription_update`, `subscriptions_upcoming`, `subscription_delete`, `alert_settings`, `ledger_notifications` |
+| Subscriptions and alerts | `subscriptions_list`, `subscription_create`, `subscription_update`, `subscriptions_upcoming`, `subscription_delete`, `alert_settings`, `ledger_notifications` |
 | Shared expenses | `split_add`, `splits_balance`, `split_settle` |
 | Invoices issued | `receivables_list`, `receivable_add`, `receivable_update`, `receivables_check`, `receivable_drafts`, `receivable_send`, `receivable_mark_paid` |
 | Sales | `income_from_sales` |
 
-Account and category names are matched fuzzily and accent-insensitively; ambiguous names return candidates so the assistant can ask. Destructive tools require `confirm: true`. The tool catalogue is also served at `GET /api/agent/tools`.
+Account and category names are matched fuzzily and accent-insensitively. Ambiguous names return candidates so the assistant can ask. `mail_undo`, `mail_reset` and `subscription_delete` require `confirm: true`. `delete_entry` takes an ID and its tool instructions tell the assistant to ask before deleting.
+
+Read the catalogue with `GET /api/agent/tools` and call a tool with `POST /api/agent/call` and Ledger's bearer token. See the [local API](docs/API.md) for native HTTP routes.
 
 ## Connection with Faustus and the Hoard family
 
 - **Copilot**: every page has a floating Faustus button that opens the assistant in a side panel. The conversation lives in Faustus; this app relays it and tells the assistant which page, month, filters and open form you are looking at. When the assistant finishes a turn the page reloads its data in place without losing what you typed.
 - **App Dock**: opened beside a Faustus chat, the page registers `ledger_open`, `ledger_filter` and `ledger_view` so the assistant can open records, apply filters and switch sections.
-- **Hub**: mail gateway, notifications (quiet hours, phone), address book for shared expenses, and the family agenda (`GET /api/family/agenda`: subscription renewals, trial ends, expected charges, old shared debts).
-- **Skills**: `faustus-plugin.json` names the family skill `household-ledger-month-close`.
+- **Hub** handles the mail gateway, notifications (quiet hours and phone), the address book for shared expenses and the family agenda. `GET /api/family/agenda` uses Ledger's bearer token and includes renewals, trial ends, expected charges and old shared debts.
+- **Skills**: `faustus-plugin.json` names the family skill `household-ledger-month-close`. When skills are installed for Ledger, the MCP bridge also exposes `skills_list` and `skill_read`. Set `HOARD_SKILLS=0` to disable those MCP tools.
 
 All of these are optional: with the hub or Faustus away, every local feature still works and the ones that need another app say so.
 
 ## Data and security
 
-- `data/ledgers-hoard.db`: SQLite in WAL mode with versioned migrations. `data/mcp-token`: a random token written at every start, never committed.
-- Requests are accepted only from `localhost` / `127.0.0.1` hosts and origins (plus any in `LEDGER_ALLOWED_HOSTS`); cross-site requests are rejected.
-- The server talks to nothing outside the machine; only the mail helper process talks to a mail server.
+- The data folder contains `ledgers-hoard.db`, a SQLite database with WAL and versioned migrations, and `mcp-token`, a random bearer token generated when needed and reused across restarts. The default `data/` folder is gitignored.
+- The request guard accepts loopback hosts (`localhost`, `127.0.0.1`, `[::1]`) and configured `LEDGER_ALLOWED_HOSTS`. It allows top-level cross-site navigation and App Dock from recognised Faustus origins, and blocks other cross-site requests.
+- Ledger stores its records locally. When you use family integrations, Ledger sends the data those features need to the configured Hub or Faustus services.
 - Money input such as `12,50`, `1.234,56` or `1,234.56` is parsed by `shared/money.js`, which the interface, API and tools share.
 
 ## Project layout
