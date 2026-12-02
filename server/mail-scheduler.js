@@ -4,7 +4,7 @@
 // The same tick runs the daily jobs once per local day (the receivables ladder),
 // so nothing else needs a timer of its own.
 import { scanMail } from "./mail-engine.js";
-import { mailSettings } from "./mail-settings.js";
+import { KEYS, mailSettings, settingsPatch } from "./mail-settings.js";
 import { runtime } from "./mail-runtime.js";
 import { dailyCheck } from "./receivables.js";
 import { getSetting, setSetting } from "./db.js";
@@ -46,10 +46,11 @@ export function createMailScheduler({
   async function tick() {
     timer = null;
     if (!running) return;
-    let intervalMs = 15 * 60_000;
+    let intervalMs = KEYS.interval_min[1] * 60_000;
     try {
       const s = settings();
-      intervalMs = Math.max(2, s.interval_min) * 60_000;
+      const minutes = Number(s.interval_min);
+      if (settingsPatch.shape.interval_min.safeParse(minutes).success) intervalMs = minutes * 60_000;
       if (s.enabled && !inFlight) {
         inFlight = Promise.resolve(scan({ trigger: "schedule" })).catch(() => null).finally(() => { inFlight = null; });
         await inFlight;
