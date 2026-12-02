@@ -48,7 +48,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 **Cobros (facturas que emites)**
 - Facturas con cliente, concepto, importe, vencimiento, referencia e instrucciones de pago.
 - Escalera de avisos: recordatorio sencillo el día 1, uno más firme el día 7 y notificación interna el día 14. Los borradores son editables y se envían por el servicio de correo de la familia cuando lo pides; el envío automático está desactivado por defecto.
-- Los pagos del libro que parecen una factura pendiente se proponen para que los aceptes o descartes.
+- Los pagos que coinciden con una factura pendiente en la misma divisa se proponen para que los aceptes o descartes.
 
 **Ingresos por ventas**
 - Registra el ingreso de un lote de ventas de la app de ventas de la familia, un movimiento por moneda y día, de forma idempotente.

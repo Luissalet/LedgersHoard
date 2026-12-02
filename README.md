@@ -48,7 +48,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 **Cobros (invoices you issue)**
 - Invoices with client, concept, amount, due date, reference and payment instructions.
 - A notice ladder: a plain reminder on day 1, a firmer one on day 7, and an internal notification on day 14. Drafts are editable and sent through the family mail service on request; automatic sending is off by default.
-- Payments in the ledger that look like a pending invoice are proposed for you to accept or dismiss.
+- Payments that match a pending invoice in the same currency are proposed for you to accept or dismiss.
 
 **Income from sales**
 - Books the income of a sales batch from the family's sales app, one entry per currency and day, idempotent.
