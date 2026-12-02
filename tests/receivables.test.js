@@ -4,6 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bootServer } from "./helpers.js";
+import { db } from "../server/db.js";
+import { addDays, today } from "../server/dates.js";
 import { setDraftWriter } from "../server/receivables.js";
 import { setNotifyBackends, resetNotifyBackends } from "../server/notifications.js";
 
@@ -278,6 +280,65 @@ test("the tools are in the catalogue and the settings keep the deadlines in orde
     assert.equal(good.body.tone, "formal");
   } finally {
     resetNotifyBackends();
+    await s.stop();
+  }
+});
+
+test("payment sweep only proposes matching account and invoice currencies", async () => {
+  const s = await bootServer();
+  quiet();
+  try {
+    const date = today();
+    const account = async (currency) => {
+      const result = await s.call("POST", "/api/accounts", { name: currency + " account", type: "bank", currency });
+      assert.equal(result.status, 201);
+      return result.body.id;
+    };
+    const addIncome = async (id) => {
+      const result = await s.call("POST", "/api/entries", {
+        date, amount: "12,50", account_id: id, counterparty: "Example Studio", note: "TEST-001",
+      });
+      assert.equal(result.status, 201);
+      return result.body.id;
+    };
+    const usdAccount = await account("USD");
+    await addIncome(usdAccount);
+    const matchingIncome = await addIncome(await account("EUR"));
+    const invoice = await s.call("POST", "/api/receivables", {
+      client: "Example Studio", amount: "12,50", currency: "EUR", issued_date: addDays(date, -1), due_date: date, reference: "TEST-001",
+    });
+    assert.equal(invoice.status, 201);
+    const sweep = await s.call("POST", "/api/receivables/sweep", {});
+    assert.equal(sweep.status, 200);
+    assert.deepEqual(sweep.body.proposals.map((r) => r.entry_id), [matchingIncome]);
+  } finally {
+    resetNotifyBackends();
+    await s.stop();
+  }
+});
+
+test("a legacy cross-currency payment proposal cannot settle an invoice", async () => {
+  const s = await bootServer();
+  try {
+    const date = today();
+    const account = await s.call("POST", "/api/accounts", { name: "USD test account", type: "bank", currency: "USD" });
+    assert.equal(account.status, 201);
+    const entry = await s.call("POST", "/api/entries", {
+      date, amount: "12,50", account_id: account.body.id, counterparty: "Example Studio", note: "TEST-002",
+    });
+    assert.equal(entry.status, 201);
+    const invoice = await s.call("POST", "/api/receivables", {
+      client: "Example Studio", amount: "12,50", currency: "EUR", due_date: date, reference: "TEST-002",
+    });
+    assert.equal(invoice.status, 201);
+    db().prepare("INSERT INTO receivable_proposals (id, receivable_id, entry_id, reason, state, created_at) VALUES (?, ?, ?, ?, 'pending', ?)").run("legacy-proposal", invoice.body.id, entry.body.id, "legacy", date);
+    const rejected = await s.call("POST", "/api/receivables/proposals/legacy-proposal/accept", {});
+    assert.equal(rejected.status, 409);
+    assert.equal(rejected.body.code, "currency_mismatch");
+    const detail = await s.call("GET", "/api/receivables/" + invoice.body.id);
+    assert.equal(detail.body.receivable.status, "pending");
+    assert.equal(detail.body.receivable.paid_entry_id, null);
+  } finally {
     await s.stop();
   }
 });

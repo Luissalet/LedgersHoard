@@ -481,12 +481,14 @@ export async function sendNotice(id, { sendMail = mailSend, settings = receivabl
 // ---------------------------------------------------------------- reconciliation
 /**
  * A payment in the ledger that looks like a pending invoice: same amount and
- * the client's name or the invoice reference in the counterparty or the note.
+ * currency, plus the client's name or invoice reference in the counterparty or note.
  * It is only proposed; nothing is marked paid until the user says so.
  */
 export function proposeForEntry(entry, { today = todayLocal() } = {}) {
   if (!entry || !(entry.amount_cents > 0)) return [];
-  const rows = db().prepare("SELECT * FROM receivables WHERE status = 'pending'").all();
+  const rows = db().prepare(
+    "SELECT * FROM receivables WHERE status = 'pending' AND currency = (SELECT currency FROM accounts WHERE id = ?)",
+  ).all(entry.account_id);
   const hay = fold(`${entry.counterparty || ""} ${entry.note || ""}`);
   const made = [];
   for (const r of rows) {
@@ -533,8 +535,9 @@ export async function acceptProposal(id, { settings = receivableSettings() } = {
   const p = db().prepare("SELECT * FROM receivable_proposals WHERE id = ?").get(String(id || "")) || fail("No existe esa propuesta.", 404);
   if (p.state !== "pending") fail("Esa propuesta ya está resuelta.", 409);
   const r = getReceivable(p.receivable_id) || fail("La factura de esa propuesta ya no existe.", 404);
-  const entry = db().prepare("SELECT * FROM entries WHERE id = ?").get(p.entry_id);
+  const entry = db().prepare("SELECT e.*, a.currency FROM entries e JOIN accounts a ON a.id = e.account_id WHERE e.id = ?").get(p.entry_id);
   if (!entry) fail("El movimiento de esa propuesta ya no existe.", 409);
+  if (entry.currency !== r.currency) fail("La divisa del ingreso no coincide con la de la factura.", 409, { code: "currency_mismatch" });
   markPaid(r.id, { date: entry.date, entry_id: entry.id });
   const draft = templateFor(getReceivable(r.id), 0, 0, settings);
   const notice = insertNotice({ receivable_id: r.id, step: 0, channel: "email", subject: draft.subject, body: draft.body, state: "draft" });
