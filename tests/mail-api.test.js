@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { bootServer } from "./helpers.js";
 import { MAIL } from "./mail-fixtures.js";
 import { installFakeSource, captureNotifications } from "./mail-helpers.js";
-import { db } from "../server/db.js";
+import { db, setSetting } from "../server/db.js";
 import { TOOLS, AGENT_INSTRUCTIONS } from "../server/agent-tools.js";
 import { createMailScheduler } from "../server/mail-scheduler.js";
 import { buildToastPs1, showToast, setNotifyBackends, resetNotifyBackends, xmlEscape } from "../server/notifications.js";
@@ -404,4 +404,33 @@ test("subscription_create adds a subscription the user names, and a second one f
   const again = await s.agent("subscription_create", { merchant: "netflix", amount: "15" });
   assert.equal(again.status, 409);
   assert.match(again.body.error, /subscription_update/);
+});
+
+test("bad stored mail intervals use the normal fallback and keep daily work running", async () => {
+  const pending = [];
+  const interval = mailSettings().interval_min;
+  let runs = 0;
+  let lastDay;
+  const scheduler = createMailScheduler({
+    setTimer(fn, delay) { const timer = { fn, delay }; pending.push(timer); return timer; },
+    clearTimer() {},
+    scan: async () => {},
+    daily: async () => { runs++; },
+    lastDay: () => lastDay,
+    markDay: (day) => { lastDay = day; },
+  });
+  try {
+    setSetting("mail.interval_min", "unknown");
+    scheduler.start();
+    await pending.shift().fn();
+    assert.equal(pending[0].delay, 15 * 60_000);
+    assert.equal(runs, 1);
+    setSetting("mail.interval_min", 25);
+    await pending.shift().fn();
+    assert.equal(pending[0].delay, 25 * 60_000);
+    assert.equal(runs, 1);
+  } finally {
+    scheduler.stop();
+    setSetting("mail.interval_min", interval);
+  }
 });
