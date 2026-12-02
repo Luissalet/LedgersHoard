@@ -79,10 +79,18 @@ export function resolveFaustus({ appId = "app", faustusUrls = null, token = null
   return { urls, token: secret || "" };
 }
 
-function spaceId(dataDir) {
+function spaceId(dataDir, legacyDataDir) {
   const file = path.join(dataDir, "copilot-space-id");
+  try { return fs.readFileSync(file, "utf8").trim(); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+
+  let legacyId = "";
+  if (legacyDataDir && path.resolve(legacyDataDir) !== path.resolve(dataDir)) {
+    try { legacyId = fs.readFileSync(path.join(legacyDataDir, "copilot-space-id"), "utf8").trim(); }
+    catch (error) { if (error.code !== "ENOENT") throw error; }
+  }
   fs.mkdirSync(dataDir, { recursive: true });
-  try { fs.writeFileSync(file, crypto.randomUUID(), { flag: "wx", encoding: "utf8" }); }
+  try { fs.writeFileSync(file, legacyId || crypto.randomUUID(), { flag: "wx", encoding: "utf8" }); }
   catch (error) { if (error.code !== "EEXIST") throw error; }
   return fs.readFileSync(file, "utf8").trim();
 }
@@ -137,12 +145,12 @@ async function readBody(req) {
 }
 
 /** Build the copilot's Express handlers for an app without registering routes. */
-export function buildCopilot({ appId, appName = "", dataDir, faustusUrls = null, token = null, configPath = null,
+export function buildCopilot({ appId, appName = "", dataDir, legacyDataDir, faustusUrls = null, token = null, configPath = null,
   inject = true, fetch: transport = globalThis.fetch, env = process.env } = {}) {
   if (!appId || !dataDir) throw new Error("installCopilot needs { appId, dataDir }");
   const faustus = resolveFaustus({ appId, faustusUrls, token, configPath, env });
   const auth = faustus.token ? { Authorization: "Bearer " + faustus.token } : {};
-  const space = spaceId(dataDir);
+  const space = spaceId(dataDir, legacyDataDir);
   const origin = { app_id: appId, data_space_id: space };
   let selected = null;
   let selectedUntil = 0;
@@ -300,7 +308,8 @@ export function autoCopilot(app, { distDir = process.cwd(), required = false, en
     const manifest = findManifest(distDir);
     const appName = (manifest && (manifest.name || manifest.title)) || status.app;
     const built = buildCopilot({ appId: String(status.app), appName, env, ...(fetch ? { fetch } : {}),
-      dataDir: status.dataDir || path.dirname(status.tokenFile) });
+      dataDir: status.dataDir || path.dirname(status.tokenFile),
+      legacyDataDir: status.tokenFile ? path.dirname(status.tokenFile) : null });
     app.locals.hoardCopilot = built.info;
     return built;
   })());
