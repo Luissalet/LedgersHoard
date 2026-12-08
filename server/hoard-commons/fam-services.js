@@ -1,4 +1,4 @@
-// fam-services.js — the Node twin of hoard_link/{fam_media,fam_docs,fam_embed}.py: the family's media, document and embedding
+// fam-services.js — the Node twin of hoard_link/{fam_media,fam_docs,fam_embed,fam_know}.py: media, document, embedding and knowledge
 // services, called through the hub (`call` of ../hoard-link.js). ESM, no npm dependencies, Node 18+.
 //
 //   import { mediaDownload, transcribe, docsExtract, embedTexts } from "./hoard-commons/fam-services.js";
@@ -16,8 +16,10 @@
 // polled with the same cap until `timeoutS`; past it the answer has kind "timeout" and the id, and the work goes on.
 
 import fs from "node:fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { call, status as familyStatus, mailCompose, mailSendStatus } from "../hoard-link.js";
+import { call, status as familyStatus, mailCompose, mailSendStatus, readKnowOutbox } from "../hoard-link.js";
+import { writeTextAtomic } from "./server.js";
 
 const serviceContract = JSON.parse(fs.readFileSync(new URL("./family-services.json", import.meta.url), "utf8"));
 export const OWNERS = Object.freeze(Object.fromEntries(Object.entries(serviceContract.services).map(([name, spec]) => [name, spec.owner])));
@@ -34,7 +36,9 @@ const CACHE_MS = 30000;
 const UNAVAILABLE = new Set(["hub_down", "app_down", "app_missing", "tool_missing"]);
 const DONE_STATES = ["done", "error", "cancelled", "interrupted", "failed"];
 const ACTIVE_DOWNLOAD = ["queued", "downloading", "processing"];
-const { media: LINKS, stt: FUNES, tts: PROSPERO, docs: KAFKA, embed: BORGES } = OWNERS;
+const { media: LINKS, docs: KAFKA, embed: BORGES, know: MOPPLE } = OWNERS;
+const previousOwners = serviceContract.previous_owners || {};
+const { stt: FUNES = OWNERS.stt, tts: PROSPERO = OWNERS.tts } = previousOwners;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -82,21 +86,22 @@ export async function callTool(owner, tool, args = {}, { timeoutS = 120 } = {}) 
   const st = raw.status === undefined ? null : raw.status;
   const ms = raw.ms;
   const error = errText(raw.error);
+  const routing = raw.service_owner ? { serviceOwner: raw.service_owner } : {};
   if (st === null && !raw.ok) {
-    if (elapsed >= timeout * 0.95) return fail("timeout", `timeout after ${Math.round(timeout)}s`, { ms });
-    if (error.includes("hub not reachable") || !("contract" in raw)) return fail("hub_down", "hub unreachable", { detail: error });
-    return fail("app_down", `${owner} unreachable`, { detail: error, ms });
+    if (elapsed >= timeout * 0.95) return fail("timeout", `timeout after ${Math.round(timeout)}s`, { ms, ...routing });
+    if (error.includes("hub not reachable") || !("contract" in raw)) return fail("hub_down", "hub unreachable", { detail: error, ...routing });
+    return fail("app_down", `${routing.serviceOwner || owner} unreachable`, { detail: error, ms, ...routing });
   }
   if (!raw.ok) {
     const low = error.toLowerCase();
-    if (st === 401) return fail("auth", error || "the hub refused this app's token", { status: 401, ms });
-    if (st === 404 && low.includes("unknown app")) return fail("app_missing", `${owner} is not registered in the hub`, { status: 404, ms });
-    if (st === 404 && unknownTool(low)) return fail("tool_missing", `${owner} has no tool ${tool} (update the app)`, { status: 404, detail: error, ms });
-    return fail("tool_error", error || `HTTP ${st}`, { status: st, ms });
+    if (st === 401) return fail("auth", error || "the hub refused this app's token", { status: 401, ms, ...routing });
+    if (st === 404 && low.includes("unknown app")) return fail("app_missing", `${routing.serviceOwner || owner} is not registered in the hub`, { status: 404, ms, ...routing });
+    if (st === 404 && unknownTool(low)) return fail("tool_missing", `${routing.serviceOwner || owner} has no tool ${tool} (update the app)`, { status: 404, detail: error, ms, ...routing });
+    return fail("tool_error", error || `HTTP ${st}`, { status: st, ms, ...routing });
   }
   const data = raw.result;
-  if (isObj(data) && data.ok === false && !("status" in data)) return fail("tool_error", errText(data) || "the tool failed", { status: st, data, ms });
-  return { ok: true, kind: "", error: "", data, status: st, ms };
+  if (isObj(data) && data.ok === false && !("status" in data)) return fail("tool_error", errText(data) || "the tool failed", { status: st, data, ms, ...routing });
+  return { ok: true, kind: "", error: "", data, status: st, ms, ...routing };
 }
 
 function publicError(res, via) {
@@ -143,10 +148,13 @@ export async function runJob(owner, startTool, startArgs, statusTool, { timeoutS
     if (isDone(data)) return res;
     const jobId = isObj(data) ? data[idField] : null;
     const remaining = (deadline - Date.now()) / 1000;
-    if (!jobId || remaining <= 0.5) return { ...fail("timeout", `still running after ${Math.round(timeoutS)}s`, { status: res.status }), data: isObj(data) ? data : null, jobId };
+    if (!jobId || remaining <= 0.5) return { ...fail("timeout", `still running after ${Math.round(timeoutS)}s`, { status: res.status }),
+      data: isObj(data) ? data : null, jobId, serviceOwner: res.serviceOwner };
     chunk = Math.max(clampWait(Math.min(MAX_WAIT_S, remaining)), minWait);
     const polled = Date.now();
+    const previous = res;
     res = await callTool(owner, statusTool, { [idArg]: jobId, [statusWaitArg || waitArg]: chunk }, { timeoutS: chunk + HUB_MARGIN_S });
+    if (!res.ok && previous.serviceOwner) return { ...res, serviceOwner: previous.serviceOwner, jobId, data };
     if (res.ok && !isDone(res.data) && Date.now() - polled < 200) await sleep(Math.min(250, Math.max(0, deadline - Date.now())));
   }
 }
@@ -155,26 +163,57 @@ export async function runJob(owner, startTool, startArgs, statusTool, { timeoutS
 
 const availCache = new Map();
 
-/** True when the hub answers and the app that owns `service` ("media", "stt", "tts", "docs", "embed" or an app id) is running. Cached 30 s. */
-export async function serviceAvailable(service, timeoutMs = 1000) {
-  if (String(service).toLowerCase() === "mail") return Boolean((await mailStatus({ timeoutS: timeoutMs / 1000 })).available);
-  const owner = OWNERS[String(service || "").toLowerCase()] || String(service || "");
+/** Voice checks cache confirmed states for 30 s and retry indeterminate results. */
+export async function serviceAvailable(service, timeoutMs) {
+  const name = String(service || "").toLowerCase();
+  if (name === "mail") return Boolean((await mailStatus({ timeoutS: (timeoutMs ?? 1000) / 1000 })).available);
+  const owner = OWNERS[name] || String(service || "");
+  const voice = ["stt", "tts", "dictation"].includes(name);
   const st = familyStatus();
-  const key = `${st.hub}|${owner}`;
+  const key = `${st.hub}|${voice ? name : owner}`;
   const hit = availCache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.ok;
-  let ok = false;
+  const aliases = serviceContract.voice_aliases || {};
+  const addresses = [...new Set([owner, ...Object.keys(aliases).filter(alias => aliases[alias] === owner), previousOwners[name]].filter(Boolean))];
+  // The Hub tries each voice catalogue for up to two seconds.
+  const budget = timeoutMs ?? (voice ? 1000 + 2000 * addresses.length : 1000);
+  let ok = null;
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  const timer = setTimeout(() => ctl.abort(), budget);
   try {
     let token = "";
     try { token = fs.readFileSync(st.tokenFile, "utf8").replace(/^﻿/, "").trim(); } catch { token = ""; }
-    const res = await fetch(`${st.hub}/api/apps/${encodeURIComponent(owner)}`, { headers: { Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: ctl.signal });
-    const body = res.status === 200 ? await res.json().catch(() => null) : null;
-    ok = Boolean(body && (body.state === "running" || body.state === "foreign")); // foreign: healthy, served by another app (Funes inside Talos)
-  } catch { ok = false; } finally { clearTimeout(timer); }
-  availCache.set(key, { at: Date.now(), ok });
-  return ok;
+    const options = { headers: { Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: ctl.signal };
+    async function get(route) {
+      const res = await fetch(st.hub + route, options);
+      return { status: res.status, body: res.status === 200 ? await res.json().catch(() => null) : null };
+    }
+    if (voice) {
+      const { status, body } = await get("/api/services/status");
+      const rows = Array.isArray(body?.services) ? body.services : null;
+      const row = rows?.find(value => value?.service === name);
+      if (row) {
+        if (row.state !== "timed_out" && typeof row.available === "boolean") ok = row.available;
+      } else if (rows || status === 404 || status === 405) {
+        for (const app of addresses) {
+          const route = "/api/apps/" + encodeURIComponent(app);
+          const { body: current } = await get(route);
+          if (current?.state === "running") { ok = true; break; }
+          if (current?.state === "foreign") {
+            const { body: catalogue } = await get(route + "/tools");
+            const names = new Set(Array.isArray(catalogue?.tools) ? catalogue.tools.map(tool => tool?.name) : []);
+            if (serviceContract.services[name].tools.every(tool => names.has(tool))) { ok = true; break; }
+          }
+        }
+      }
+    } else {
+      const { body } = await get("/api/apps/" + encodeURIComponent(owner));
+      ok = body?.state === "running" || body?.state === "foreign";
+      if (body?.status_stale || body?.state === "unknown") return ok;
+    }
+  } catch { if (!voice) ok = false; } finally { clearTimeout(timer); }
+  if (ok !== null) availCache.set(key, { at: Date.now(), ok });
+  return ok === true;
 }
 
 export function forgetAvailability() { availCache.clear(); }
@@ -329,21 +368,22 @@ function transcriptOf(data, via) {
 
 const isDoneOk = (s) => ["done", "completed", "ok"].includes(String(s ?? "done").toLowerCase());
 
-/** Speech to text through Funes. Options: language ("auto"), model, wordTimestamps, initialPrompt, vad, timeoutS (600), progress(fraction).
- *  Returns { ok, language, language_probability, duration_s, text, segments: [{start_s, end_s, text, words}], model, device, note, stats, via: "funes" }. */
+/** Speech to text through the Hub. Options: language ("auto"), model, wordTimestamps, initialPrompt, vad, timeoutS (600), progress(fraction).
+ *  Returns the transcript with its provider in via. Keep job_id for status or cancellation. */
 export const transcribe = safe(FUNES, async (file, { language = "auto", model = null, wordTimestamps = true, initialPrompt = "", vad = true, timeoutS = 600, progress = null } = {}) => {
   const src = asPath(file);
   if (!src) return { ok: false, error: "path is required", via: FUNES, kind: "client_error" };
   const args = cleanArgs({ path: src, language: String(language || "auto"), model, word_timestamps: Boolean(wordTimestamps), initial_prompt: String(initialPrompt || ""), vad: Boolean(vad) });
   const onData = progress ? (d) => { const f = fraction(d.progress); if (f !== null) progress(f); } : null;
   const res = await runJob(FUNES, "transcribe_file", args, "transcribe_status", { timeoutS: Number(timeoutS), onData });
+  const via = res.serviceOwner || FUNES;
   if (res.ok) {
     const data = isObj(res.data) ? res.data : {};
-    if (isDoneOk(data.status)) { if (progress) { try { progress(1); } catch { /* ignore */ } } return transcriptOf(data, FUNES); }
-    return { ...publicError(fail("tool_error", String(data.error || `transcription ${data.status}`), { data }), FUNES), status: data.status, job_id: data.job_id };
+    if (isDoneOk(data.status)) { if (progress) { try { progress(1); } catch { /* ignore */ } } return transcriptOf(data, via); }
+    return { ...publicError(fail("tool_error", String(data.error || `transcription ${data.status}`), { data }), via), status: data.status, job_id: data.job_id };
   }
-  const out = publicError(res, FUNES);
-  if (res.kind === "timeout") {
+  const out = publicError(res, via);
+  if (res.kind === "timeout" || res.jobId) {
     const job = isObj(res.data) ? res.data : {};
     Object.assign(out, { job_id: res.jobId || job.job_id, status: job.status || "running", still_running: true });
   }
@@ -353,35 +393,37 @@ export const transcribe = safe(FUNES, async (file, { language = "auto", model = 
 export const transcribeStatus = safe(FUNES, async (jobId, { waitS = 0 } = {}) => {
   const w = clampWait(waitS);
   const r = await callTool(FUNES, "transcribe_status", { job_id: String(jobId), wait_s: w }, { timeoutS: w + HUB_MARGIN_S });
-  if (!r.ok) return publicError(r, FUNES);
+  const via = r.serviceOwner || FUNES;
+  if (!r.ok) return publicError(r, via);
   const data = isObj(r.data) ? r.data : {};
   const st = String(data.status ?? "done").toLowerCase();
-  if (isDoneOk(st)) return transcriptOf(data, FUNES);
-  if (DONE_STATES.includes(st)) return { ok: false, error: String(data.error || `transcription ${st}`), via: FUNES, kind: "tool_error", status: st, job_id: jobId };
-  return { ok: false, error: `still running (${st})`, via: FUNES, kind: "timeout", still_running: true, status: st, job_id: jobId, progress: data.progress };
+  if (isDoneOk(st)) return transcriptOf(data, via);
+  if (DONE_STATES.includes(st)) return { ok: false, error: String(data.error || `transcription ${st}`), via, kind: "tool_error", status: st, job_id: jobId };
+  return { ok: false, error: `still running (${st})`, via, kind: "timeout", still_running: true, status: st, job_id: jobId, progress: data.progress };
 });
 
 export const transcribeCancel = safe(FUNES, async (jobId) => {
   const r = await callTool(FUNES, "transcribe_cancel", { job_id: String(jobId) }, { timeoutS: 30 });
-  if (!r.ok) return publicError(r, FUNES);
-  return { ok: true, job_id: jobId, status: (isObj(r.data) && r.data.status) || "cancelled", via: FUNES };
+  if (!r.ok) return publicError(r, r.serviceOwner || FUNES);
+  return { ok: true, job_id: jobId, status: (isObj(r.data) && r.data.status) || "cancelled", via: r.serviceOwner || FUNES };
 });
 
 // ---- text to speech (Prospero) ---------------------------------------------------------------------------------------------------
 
-/** Read `text` aloud with Prospero. Options: voice, engine, lang, speed, timeoutS (300). Returns { ok, path, bytes, engine_id, via: "prospero" }. */
+/** Read `text` aloud through the Hub. Options: voice, engine, lang, speed, timeoutS (300). Returns { ok, path, bytes, engine_id, via }. */
 export const speak = safe(PROSPERO, async (text, { voice = null, engine = null, lang = null, speed = null, timeoutS = 300 } = {}) => {
   const body = String(text ?? "").trim();
   if (!body) return { ok: false, error: "empty text", via: PROSPERO, kind: "client_error" };
   if (body.length > MAX_TTS_CHARS) return { ok: false, error: `text too long (${body.length} characters; at most ${MAX_TTS_CHARS} per call: split it)`, via: PROSPERO, kind: "client_error" };
   const r = await callTool(PROSPERO, "voice_tts", cleanArgs({ text: body, voice, engine, lang, speed }), { timeoutS: Number(timeoutS) });
-  if (!r.ok) return publicError(r, PROSPERO);
+  const via = r.serviceOwner || PROSPERO;
+  if (!r.ok) return publicError(r, via);
   const d = isObj(r.data) ? r.data : {};
   const p = String(d.path || "");
-  if (!p) return { ok: false, error: "Prospero returned no audio path", via: PROSPERO, kind: "tool_error" };
+  if (!p) return { ok: false, error: `${via === PROSPERO ? "Prospero" : via} returned no audio path`, via, kind: "tool_error" };
   let size = Number.isInteger(d.bytes) ? d.bytes : 0;
   if (!size) { try { size = fs.statSync(p).size; } catch { size = 0; } }
-  return { ok: true, path: p, bytes: size, engine_id: String(d.engine_id || ""), via: PROSPERO };
+  return { ok: true, path: p, bytes: size, engine_id: String(d.engine_id || ""), via };
 });
 
 // ---- documents: PDF operations, extraction, OCR (Kafka) ---------------------------------------------------------------------------
@@ -546,3 +588,203 @@ export const embedQuery = safe(BORGES, async (text, { normalize = true, timeoutS
   const res = await embedTexts([String(text ?? "")], { kind: "query", normalize, timeoutS });
   return res.ok ? { ok: true, model: res.model, dim: res.dim, vector: res.vectors[0], via: res.via } : res;
 });
+
+// ---- knowledge (Mopple) -----------------------------------------------------------------------------------------------------------
+
+const OUTBOX_NAME = "mopple-outbox.jsonl";
+const knowCache = new Map();
+let knowGeneration = 0;
+let knowWriteTail = Promise.resolve();
+
+function serializeKnowWrite(fn) {
+  const result = knowWriteTail.then(fn);
+  knowWriteTail = result.catch(() => {});
+  return result;
+}
+
+function knowClient() {
+  const { app, hub, dataDir, tokenFile } = familyStatus();
+  return { app, hub, tokenFile, file: dataDir && path.join(dataDir, OUTBOX_NAME) };
+}
+
+const knowPending = ({ app, hub, file }) => readKnowOutbox(file).filter((row) => row.app === app && row.hub === hub);
+const knowRetryable = (response) => isUnavailable(response) || response.kind === "timeout";
+const knowOk = (response) => ({ ok: true, via: MOPPLE, result: response.data ?? null });
+
+async function editKnowOutbox(file, edit) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const lock = file + ".lock";
+  const deadline = performance.now() + 2000;
+  for (;;) {
+    try { fs.mkdirSync(lock); break; }
+    catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      if (performance.now() >= deadline) throw new Error(`${OUTBOX_NAME} is locked`);
+      await sleep(20);
+    }
+  }
+  try {
+    const rows = readKnowOutbox(file);
+    const updated = edit(rows);
+    if (updated !== rows) writeTextAtomic(file, updated.map((row) => JSON.stringify(row) + "\n").join(""), { mode: 0o600 });
+  } finally { fs.rmdirSync(lock); }
+}
+
+function stringifyKnow(value) {
+  return JSON.stringify(value, (_key, item) => {
+    if (typeof item === "number" && !Number.isFinite(item)) throw new TypeError("numbers must be finite");
+    if (!isObj(item)) return item;
+    return Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]]));
+  });
+}
+
+const sameKnowKey = (a, b) => a.app === b.app && a.hub === b.hub && a.idempotency_key === b.idempotency_key;
+const sameKnowWrite = (a, b) => a.operation === b.operation && stringifyKnow(a.arguments) === stringifyKnow(b.arguments);
+
+function checkKnowKey(rows, row) {
+  const prior = rows.find((entry) => sameKnowKey(entry, row));
+  if (prior && !sameKnowWrite(prior, row)) {
+    throw new Error("idempotency_key is already queued with different arguments");
+  }
+  return prior;
+}
+
+async function sendKnow(operation, args, timeoutS) {
+  const response = await callTool(MOPPLE, "mopple_" + operation, args, { timeoutS });
+  if (response.ok && response.data?.ok === false) {
+    return fail("tool_error", errText(response.data) || "the tool failed", { data: response.data });
+  }
+  return response;
+}
+
+async function sendKnowWrite(row, timeoutS) {
+  const response = await sendKnow(row.operation, { ...row.arguments, idempotency_key: row.idempotency_key }, timeoutS);
+  if (response.ok) {
+    knowGeneration++;
+    knowCache.clear();
+  }
+  return response;
+}
+
+async function drainKnow(client, deadline, through = null) {
+  let sent = 0;
+  for (const row of knowPending(client)) {
+    const mine = row.idempotency_key === through;
+    if (through !== null && !mine && row.refused) continue; // the owner said no: it waits for knowReplay() and holds nobody
+    const remaining = (deadline - performance.now()) / 1000;
+    if (remaining <= 0) return { outcome: fail("timeout", "replay timed out"), sent };
+    const response = await sendKnowWrite(row, remaining);
+    if (!response.ok) {
+      if (through === null || mine || knowRetryable(response)) return { outcome: response, sent };
+      const reason = String(response.error || response.kind).slice(0, 200);
+      await editKnowOutbox(client.file, (rows) => rows.map((entry) =>
+        sameKnowKey(entry, row) && sameKnowWrite(entry, row) ? { ...entry, refused: reason } : entry));
+      continue;
+    }
+    await editKnowOutbox(client.file, (rows) => rows.filter((entry) => !(sameKnowKey(entry, row) && sameKnowWrite(entry, row))));
+    sent++;
+    if (row.idempotency_key === through) return { outcome: response, sent };
+  }
+  return { outcome: null, sent };
+}
+
+export const knowReplay = safe(MOPPLE, ({ timeoutS = 30 } = {}) => serializeKnowWrite(async () => {
+  const client = knowClient();
+  const { outcome, sent } = await drainKnow(client, performance.now() + hubTimeout(timeoutS) * 1000);
+  const result = outcome ? publicError(outcome, MOPPLE) : { ok: true, via: MOPPLE };
+  return { ...result, sent, pending: knowPending(client).length };
+}));
+
+function writeKnow(operation, args, { idempotencyKey, timeoutS = 30 }) {
+  const key = idempotencyKey == null ? randomUUID() : knowText(idempotencyKey, "idempotency_key");
+  const snapshot = JSON.parse(stringifyKnow(args));
+  return serializeKnowWrite(async () => {
+    const client = knowClient();
+    const row = { app: client.app, hub: client.hub, operation, idempotency_key: key, arguments: snapshot };
+    const prior = checkKnowKey(knowPending(client), row);
+    const deadline = performance.now() + hubTimeout(timeoutS) * 1000;
+    const { outcome } = await drainKnow(client, deadline, key);
+    const remaining = (deadline - performance.now()) / 1000;
+    const response = outcome || (remaining > 0 ? await sendKnowWrite(row, remaining) : fail("timeout", "write timed out"));
+    if (response.ok) return { ...knowOk(response), idempotency_key: key };
+    let queued = Boolean(prior);
+    if (knowRetryable(response) && client.app && client.file) {
+      try {
+        await editKnowOutbox(client.file, (rows) => checkKnowKey(rows, row) ? rows : [...rows, row]);
+      } catch (error) {
+        return { ...publicError(fail("client_error", error.message), MOPPLE), queued, idempotency_key: key, hub_error: response.error };
+      }
+      queued = true;
+    }
+    return { ...publicError(response, MOPPLE), queued, idempotency_key: key };
+  });
+}
+
+async function readKnow(operation, args, timeoutS = 30) {
+  const client = knowClient();
+  let token = "";
+  try { token = fs.readFileSync(client.tokenFile, "utf8").trim(); } catch { /* caller has no readable token */ }
+  const encoded = stringifyKnow(args);
+  const key = JSON.stringify([client.app, client.hub, client.file, token, operation, encoded]);
+  const generation = knowGeneration;
+  const response = await sendKnow(operation, JSON.parse(encoded), timeoutS);
+  if (response.ok) {
+    if (generation === knowGeneration) {
+      knowCache.delete(key);
+      if (knowCache.size >= 128) knowCache.delete(knowCache.keys().next().value);
+      knowCache.set(key, { until: performance.now() + CACHE_MS, value: JSON.stringify(response.data ?? null) });
+    }
+    return knowOk(response);
+  }
+  const cached = knowCache.get(key);
+  if (cached && knowRetryable(response)) {
+    if (cached.until > performance.now()) {
+      return { ok: true, via: MOPPLE, result: JSON.parse(cached.value), cached: true, offline_kind: response.kind };
+    }
+    knowCache.delete(key);
+  }
+  return publicError(response, MOPPLE);
+}
+
+function knowText(value, name) {
+  if (typeof value !== "string" || !value.trim()) throw new TypeError(`${name} must be a non-empty string`);
+  return value;
+}
+
+function knowObject(value, name) {
+  if (!isObj(value)) throw new TypeError(`${name} must be an object`);
+  return value;
+}
+
+export const knowRemember = safe(MOPPLE, (item, options = {}) =>
+  writeKnow("remember", { item: knowObject(item, "item") }, options));
+export const knowFact = safe(MOPPLE, (entity, attribute, value, { validFrom, evidence, ...options } = {}) => {
+  if (value === undefined) throw new TypeError("value is required");
+  return writeKnow("fact", {
+    entity: knowText(entity, "entity"), attribute: knowText(attribute, "attribute"), value,
+    valid_from: validFrom ?? undefined, evidence: evidence ?? undefined,
+  }, options);
+});
+export const knowRelate = safe(MOPPLE, (a, b, rel, { label, ...options } = {}) =>
+  writeKnow("relate", { a: knowText(a, "a"), b: knowText(b, "b"), rel: knowText(rel, "rel"), label: label ?? undefined }, options));
+export const knowRecall = safe(MOPPLE, (query, { scope, kinds, asOf, limit = 10, timeoutS } = {}) =>
+  readKnow("recall", { query: knowText(query, "query"), scope: scope ?? undefined, kinds: kinds ?? undefined,
+    as_of: asOf ?? undefined, limit: limit ?? undefined }, timeoutS));
+export const knowAsk = safe(MOPPLE, (question, { scope, timeoutS } = {}) =>
+  readKnow("ask", { question: knowText(question, "question"), scope: scope ?? undefined }, timeoutS));
+export const knowAround = safe(MOPPLE, (uri, { depth = 1, timeoutS } = {}) =>
+  readKnow("around", { uri: knowText(uri, "uri"), depth: depth ?? undefined }, timeoutS));
+export const knowWhere = safe(MOPPLE, (thing, { timeoutS } = {}) =>
+  readKnow("where", { thing: knowText(thing, "thing") }, timeoutS));
+export const knowRecommend = safe(MOPPLE, (context, { timeoutS } = {}) =>
+  readKnow("recommend", { context: knowObject(context, "context") }, timeoutS));
+export const knowEntity = safe(MOPPLE, (nameOrUri, { asOf, timeoutS } = {}) =>
+  readKnow("entity", { name_or_uri: knowText(nameOrUri, "name_or_uri"), as_of: asOf ?? undefined }, timeoutS));
+export const knowIngest = safe(MOPPLE, (pathOrUrl, { scope, timeoutS = 120, ...options } = {}) => {
+  const locator = knowText(pathOrUrl, "path_or_url");
+  return writeKnow("ingest", { path_or_url: /^https?:\/\//i.test(locator) ? locator : asPath(locator), scope: scope ?? undefined },
+    { ...options, timeoutS });
+});
+export const knowSilence = safe(MOPPLE, (uri, options = {}) => writeKnow("silence", { uri: knowText(uri, "uri") }, options));
+export const knowRestore = safe(MOPPLE, (uri, options = {}) => writeKnow("restore", { uri: knowText(uri, "uri") }, options));
+export const knowDeclare = safe(MOPPLE, (catalog, options = {}) => writeKnow("declare", { catalog: knowObject(catalog, "catalog") }, options));
