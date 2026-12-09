@@ -14,9 +14,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { faustusCandidates, forgetPlacement } from "./placement.js";
+import { currentPlacement, faustusCandidates, faustusDestination, forgetPlacement, hubUrl } from "./placement.js";
 
 export const LAUNCHER_PATH = "/api/copilot/launcher.js";
+/** Opens Faustus's settings through the relay: usable in metadata served before any endpoint is known. */
+export const SETTINGS_PATH = "/api/copilot/settings";
 // What an app's session guard must let through (the page loads the launcher before its cookie exists) and the
 // anti-CSRF header the launcher sends with /info and /proxy (same values as hoard_link/copilot.py).
 export const COPILOT_PUBLIC_PATHS = Object.freeze([LAUNCHER_PATH]);
@@ -79,11 +81,12 @@ export function resolveFaustus({ appId = "app", faustusUrls = null, token = null
   return { urls, token: secret || "" };
 }
 
-function spaceId(dataDir, legacyDataDir) {
+/** The data space identity of this app. A first start in `dataDir` keeps the identity an earlier version stored in
+ *  `legacyDataDir` (for example next to the token file), so an upgrade does not open a new, empty data space. */
+function spaceId(dataDir, legacyDataDir = null) {
   const file = path.join(dataDir, "copilot-space-id");
   try { return fs.readFileSync(file, "utf8").trim(); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
-
   let legacyId = "";
   if (legacyDataDir && path.resolve(legacyDataDir) !== path.resolve(dataDir)) {
     try { legacyId = fs.readFileSync(path.join(legacyDataDir, "copilot-space-id"), "utf8").trim(); }
@@ -144,9 +147,21 @@ async function readBody(req) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "null");
 }
 
-/** Build the copilot's Express handlers for an app without registering routes. */
-export function buildCopilot({ appId, appName = "", dataDir, legacyDataDir, faustusUrls = null, token = null, configPath = null,
-  inject = true, fetch: transport = globalThis.fetch, env = process.env } = {}) {
+/** Where a published endpoint runs, as the panel names it (the same names as the Python relays): `pc` (loopback),
+ *  `spark:N` / `spark` (a Spark, from the Hub's placement `document` or the host name), `remote`, or `unknown` before
+ *  any check. */
+export function copilotDestination(base, document = {}) {
+  if (!base) return "unknown";
+  try { new URL(base); } catch { return "remote"; }
+  return faustusDestination(base, document);
+}
+
+const RECHECK_VALUES = new Set(["1", "true", "on", "yes", "y", "t"]);
+
+/** The copilot's Express handlers for one app (no routes registered): `info`, `settings`, `panel`, `launcher`, `proxy`.
+ *  `legacyDataDir` names where an earlier version kept `copilot-space-id`, so an upgrade keeps that identity. */
+export function buildCopilot({ appId, appName = "", dataDir, legacyDataDir = null, faustusUrls = null, token = null,
+  configPath = null, inject = true, fetch: transport = globalThis.fetch, env = process.env } = {}) {
   if (!appId || !dataDir) throw new Error("installCopilot needs { appId, dataDir }");
   const faustus = resolveFaustus({ appId, faustusUrls, token, configPath, env });
   const auth = faustus.token ? { Authorization: "Bearer " + faustus.token } : {};
@@ -154,18 +169,37 @@ export function buildCopilot({ appId, appName = "", dataDir, legacyDataDir, faus
   const origin = { app_id: appId, data_space_id: space };
   let selected = null;
   let selectedUntil = 0;
+  let selectedDestination = "unknown";
+  let startedCheck = 0;
+  let completedCheck = 0;
 
-  async function locate() {
-    if (selected && Date.now() < selectedUntil) return selected;
+  async function locate({ recheck = false } = {}) {
+    if (!recheck && selected && Date.now() < selectedUntil) return selected;
+    const check = ++startedCheck;
     // Faustus may have been moved to a Spark by the Hub's "Run on": the placed address is tried after the
     // configured ones (they refuse at once when it is off here). The choice is re-checked every few seconds.
     const candidates = await faustusCandidates(faustus.urls, { env, configPath });
+    let found = null;
     for (const base of candidates) {
       try {
         const response = await transport(base + "/api/hoard-copilot/capabilities", { headers: auth, signal: AbortSignal.timeout(/^http:\/\/127\./.test(base) ? 3000 : 8000) });
-        if (response.ok && (await response.json())?.contract_version) { selectedUntil = Date.now() + 20_000; return (selected = base); }
+        if (response.ok && (await response.json())?.contract_version) { found = base; break; }
       } catch { /* next endpoint */ }
     }
+    let destination = copilotDestination(found);
+    if (found && destination !== "pc") {
+      // Name the Spark the Hub placed Faustus on (`spark:3`) from the same short-lived placement cache.
+      destination = copilotDestination(found, await currentPlacement(hubUrl({ env, configPath })).catch(() => ({})));
+    }
+    // Checks finish in any order: only the newest started one publishes. An older success still answers its own
+    // request with the current publication, if there is one.
+    if (check > completedCheck) {
+      completedCheck = check;
+      selected = found;
+      selectedUntil = found ? Date.now() + 20_000 : 0;
+      selectedDestination = destination;
+    }
+    if (found && selected) return selected;
     const error = new Error("Faustus copilot is unavailable on the configured endpoints");
     error.status = 503;
     throw error;
@@ -180,7 +214,7 @@ export function buildCopilot({ appId, appName = "", dataDir, legacyDataDir, faus
       upstream = await transport(base + route, { method, body, signal: controller.signal,
         headers: { ...auth, ...headers, "Content-Type": contentType } });
     } catch (cause) {
-      selected = null;
+      if (selected === base) selected = null;
       forgetPlacement();
       const error = new Error("Faustus copilot connection failed", { cause });
       error.status = 503;
@@ -209,12 +243,25 @@ export function buildCopilot({ appId, appName = "", dataDir, legacyDataDir, faus
   };
 
   const handlers = {};
-  handlers.info = (req, res) => res.json({
-    app_id: appId, app_name: appName || appId, data_space_id: space, panel_url: "/api/copilot/panel.js",
-    server: "/", tool_server_id: appId, settings_url: "/api/copilot/settings",
-  });
+  // A plain read answers from memory and starts no check, so a page or an agent is never held by the network; the
+  // panel asks with `recheck=1` to see which Faustus answers now. Before any publication the settings link is the
+  // relay's own redirect, which finds Faustus when it is opened.
+  handlers.info = async (req, res) => {
+    try {
+      const raw = new URL(req.originalUrl || req.url || "/", "http://relay.invalid").searchParams.getAll("recheck").pop();
+      const base = RECHECK_VALUES.has(String(raw ?? "").toLowerCase()) ? await locate({ recheck: true })
+        : selected;   // the last publication, even past its recheck time: a plain read never waits
+      res.json({ app_id: appId, app_name: appName || appId, data_space_id: space, panel_url: "/api/copilot/panel.js",
+        server: "/", tool_server_id: appId, settings_url: base ? base + "/studio/settings" : SETTINGS_PATH,
+        destination: base && base === selected ? selectedDestination : copilotDestination(base) });
+    } catch (error) { fail(res, error); }
+  };
   handlers.settings = async (req, res) => {
-    try { res.redirect((await locate()) + "/studio/settings"); } catch (error) { fail(res, error); }
+    try {
+      const base = await locate();
+      res.setHeader("Cache-Control", "no-store");
+      res.redirect(302, base + "/studio/settings");
+    } catch (error) { fail(res, error); }
   };
   handlers.panel = async (req, res) => {
     try { await relay(res, req, "/api/hoard-copilot/panel.js"); } catch (error) { fail(res, error); }
@@ -256,7 +303,7 @@ export function buildCopilot({ appId, appName = "", dataDir, legacyDataDir, faus
 
 function register(app, pick) {
   app.get("/api/copilot/info", (req, res, next) => pick("info", req, res, next));
-  app.get("/api/copilot/settings", (req, res, next) => pick("settings", req, res, next));
+  app.get(SETTINGS_PATH, (req, res, next) => pick("settings", req, res, next));
   app.get("/api/copilot/panel.js", (req, res, next) => pick("panel", req, res, next));
   app.get(LAUNCHER_PATH, (req, res, next) => pick("launcher", req, res, next));
   app.post("/api/copilot/proxy", (req, res, next) => pick("proxy", req, res, next));
