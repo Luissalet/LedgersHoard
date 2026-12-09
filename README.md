@@ -31,6 +31,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 - Reports: 12-month income vs expense, expense by category, yearly report by month and category, and detection of recurring charges. Recurring and unusual charge reports link to the movements behind each result.
 - "Unusual charges": a repeated charge within days, a spike against the merchant's median, an extra charge from a monthly merchant, a large first charge. Signals to review, not proof of fraud.
 - Forecast: named what-if scenarios with one-time, monthly or quarterly assumptions, compared against recorded balances or against each other. The interface offers 3, 6, 12 or 24 months. The API and MCP accept 1 to 24 months.
+- **Savings goals** track contributions and withdrawals against a target in its own currency, with an optional deadline and a suggested monthly contribution. Entries and account balances stay separate from goal contributions.
 - Budget and renewal alerts, charged-after-cancelling alerts, and a daily check of overdue invoices.
 
 **Mail**

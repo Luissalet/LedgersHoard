@@ -12,6 +12,7 @@ import { installReceivableRoutes } from "./receivable-routes.js";
 import { createMailScheduler } from "./mail-scheduler.js";
 import { TOOLS, AGENT_INSTRUCTIONS } from "./agent-tools.js";
 import { installFamilyRoutes } from "./family-routes.js";
+import { installSavingsRoutes } from "./savings-goals.js";
 import { installTxRelated } from "./related.js";
 import { agendaItems } from "./agenda.js";
 import { mailSource } from "./mail-source.js";
@@ -50,6 +51,7 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installMailRoutes(app);
   installReceivableRoutes(app);
   installFamilyRoutes(app);
+  installSavingsRoutes(app);
   // «Related across the family» on one movement and family links: the question is built here from the concept's words only.
   installTxRelated(app);
   makeAgentRoutes({ app: "ledger", tools: TOOLS, z, token, instructions: AGENT_INSTRUCTIONS, recordCall: family.recordCall }).install(app);

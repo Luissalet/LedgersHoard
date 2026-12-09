@@ -7,6 +7,10 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 `dock/changed` refreshes the mounted views without a page reload. Existing pending form fields are retained by the app's refresh handlers. The standalone interface continues to use its normal routes and controls. The Dock tools are exposed through the host's `app_view` and `app_act`; the existing backend tool catalogue is unchanged.
 
 
+## Objetivos de ahorro
+
+`savings_goals` lista los objetivos o devuelve uno con su historial. `savings_goal_create` fija un importe y una moneda, `savings_goal_update` cambia el objetivo o lo archiva, y `savings_goal_contribute` registra aportaciones positivas y retiradas negativas. El progreso y la aportación mensual estimada se devuelven en céntimos. La misma función está en Objetivos de ahorro y en `/api/savings-goals`.
+
 ## Collection mail service
 
 `receivable_send` and the Cobros Enviar control use `mailSend(..., {mode:"send"})` from shared `fam-services.js`. Only `ok:true, state:"sent", sent:true` marks the notice sent. Errors, saved drafts and uncertain SMTP replies retain its editable text and error for review. Concurrent sends of one notice are rejected, as are discarded notices and reminders for paused/paid invoices (a thank-you draft for a paid invoice is valid).

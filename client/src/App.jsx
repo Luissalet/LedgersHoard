@@ -15,6 +15,8 @@ import Correo from "./pages/Correo.jsx";
 import Suscripciones from "./pages/Suscripciones.jsx";
 import Cobros from "./pages/Cobros.jsx";
 import Ajustes from "./pages/Ajustes.jsx";
+import SavingsGoals from "./pages/SavingsGoals.jsx";
+import { isEnglish } from "./product-api.js";
 
 const PAGES = [
   { path: "resumen", label: "Resumen", icon: "M3 12h18M3 6h18M3 18h12", component: Resumen },
@@ -25,6 +27,7 @@ const PAGES = [
   { path: "importar", label: "Importar", icon: "M12 4v12m0 0l-4-4m4 4l4-4M4 20h16", component: Importar },
   { path: "informes", label: "Informes", icon: "M4 20V10m5 10V4m5 16v-8m5 8V7", component: Informes },
   { path: "prevision", label: "Previsión", icon: "M3 18l6-6 4 3 8-9M17 6h4v4", component: Prevision },
+  { path: "ahorro", label: "Objetivos de ahorro", englishLabel: "Savings goals", icon: "M4 8h16v12H4zM7 8V5h10v3M10 12h4", component: SavingsGoals },
   { path: "correo", label: "Correo", icon: "M3 6h18v12H3zM3 7l9 7 9-7", component: Correo },
   { path: "suscripciones", label: "Suscripciones", icon: "M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3M18 3v4h-4M6 21v-4h4", component: Suscripciones },
   { path: "cobros", label: "Cobros", icon: "M6 3h9l4 4v14H6zM9 12h7M9 16h5M9 8h3", component: Cobros },
@@ -92,7 +95,7 @@ export default function App() {
             {PAGES.map((p) => (
               <a key={p.path} href={`#/${p.path}`} className="nav-link shrink-0 text-[13px]" aria-current={p.path === page.path ? "page" : undefined}>
                 <Icon d={p.icon} />
-                {p.label}
+                {isEnglish() && p.englishLabel ? p.englishLabel : p.label}
               </a>
             ))}
           </nav>
