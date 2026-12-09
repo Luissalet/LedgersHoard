@@ -143,11 +143,14 @@ test("a payment in the ledger that matches an invoice is proposed, and accepting
   setDraftWriter(async () => null);
   try {
     const account = (await s.call("POST", "/api/accounts", { name: "Banco", type: "bank", opening_balance: 0 })).body;
-    const inv = (await s.call("POST", "/api/receivables", invoice())).body;
+    const paymentDate = addDays(today(), -1);
+    const inv = (await s.call("POST", "/api/receivables", invoice({
+      issued_date: addDays(paymentDate, -20), due_date: addDays(paymentDate, -2),
+    }))).body;
 
     // an income with the same amount and the client's name
     const entry = await s.call("POST", "/api/entries", {
-      date: "2026-10-22", amount: "1.250,00", account_id: account.id, counterparty: "Talleres Ejemplo", note: "Factura 2026-014",
+      date: paymentDate, amount: "1.250,00", account_id: account.id, counterparty: "Talleres Ejemplo", note: "Factura 2026-014",
     });
     assert.equal(entry.status, 201, JSON.stringify(entry.body));
 
@@ -163,7 +166,7 @@ test("a payment in the ledger that matches an invoice is proposed, and accepting
     const accepted = await s.call("POST", `/api/receivables/proposals/${proposal.id}/accept`, {});
     assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
     assert.equal(accepted.body.receivable.status, "paid");
-    assert.equal(accepted.body.receivable.paid_date, "2026-10-22");
+    assert.equal(accepted.body.receivable.paid_date, paymentDate);
     assert.equal(accepted.body.receivable.paid_entry_id, entry.body.id);
     assert.equal(accepted.body.notice.step, 0);
     assert.equal(accepted.body.notice.state, "draft");

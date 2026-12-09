@@ -231,10 +231,11 @@ test("a hub mail with a deep search re-reads from the start and leaves the water
 });
 
 test("accepting a mail from review records it, claims it and tells the family", async () => {
+  const nowMs = Date.parse("2026-10-09T12:00:00Z");
   const hub = fakeHub({ messages: [hubMessage(8, "netflix")] });
-  const router = createMailSource({ runHelper: helperOf(fakeSource([])) });
+  const router = createMailSource({ runHelper: helperOf(fakeSource([])), clock: () => nowMs });
   updateMailSettings({ auto_record: false });
-  const scan = await engine.scanMail({ trigger: "test", source: router, nowMs: Date.parse("2026-10-09T12:00:00Z") });
+  const scan = await engine.scanMail({ trigger: "test", source: router, nowMs });
   assert.equal(scan.review, 1);
   assert.equal(hub.claims.length, 0, "nothing is claimed while it waits for review");
   const out = await engine.acceptMail(MAIL.netflix.message_id, {});
