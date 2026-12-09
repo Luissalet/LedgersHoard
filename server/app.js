@@ -14,6 +14,7 @@ import { TOOLS, AGENT_INSTRUCTIONS } from "./agent-tools.js";
 import { installFamilyRoutes } from "./family-routes.js";
 import { installSavingsRoutes } from "./savings-goals.js";
 import { compareStatement } from "./balance-check.js";
+import { searchFamilyDocuments } from "./family-documents.js";
 import { installTxRelated } from "./related.js";
 import { agendaItems } from "./agenda.js";
 import { mailSource } from "./mail-source.js";
@@ -56,6 +57,9 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   app.post("/api/accounts/compare-statement", (req, res) => res.json(compareStatement(req.body)));
   // «Related across the family» on one movement and family links: the question is built here from the concept's words only.
   installTxRelated(app);
+  app.post("/api/family/documents/search", async (req, res, next) => {
+    try { res.json(await searchFamilyDocuments(req.body)); } catch (error) { next(error); }
+  });
   makeAgentRoutes({ app: "ledger", tools: TOOLS, z, token, instructions: AGENT_INSTRUCTIONS, recordCall: family.recordCall }).install(app);
   // the family agenda (the hub's Today view and calendar), answered with this app's own token; before the catch-alls below
   family.installAgenda(app, (from, to, sphere) => agendaItems(from, to, sphere));

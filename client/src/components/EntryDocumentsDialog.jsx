@@ -4,6 +4,7 @@ import { formatCents } from "../format.js";
 import { useCopilotContext } from "../copilot-hooks.js";
 import { rebaseForm } from "../copilot-context.js";
 import { Field } from "./ui.jsx";
+import FamilyDocumentSearch from "./FamilyDocumentSearch.jsx";
 
 export default function EntryDocumentsDialog({ entry, currency, onClose, onSaved }) {
   const dialog = useRef(null), alive = useRef(false), version = useRef(0), currentRef = useRef("");
@@ -67,6 +68,16 @@ export default function EntryDocumentsDialog({ entry, currency, onClose, onSaved
     } finally { if (alive.current) setBusy(false); }
   };
 
+  const linkCandidate = async ({ uri, title }) => {
+    setBusy(true);
+    try {
+      const result = await api.entries.addDoc(entry.id, uri, title);
+      onSaved(result);
+      if (alive.current) setDocs(result.docs);
+      return result;
+    } finally { if (alive.current) setBusy(false); }
+  };
+
   return <dialog ref={dialog} className="m-auto max-h-[calc(100dvh-32px)] overflow-y-auto" onClose={onClose} aria-labelledby="entry-documents-title">
     <h2 id="entry-documents-title" className="text-[19px] font-semibold">Vincular documento</h2>
     <p className="mt-1 break-words text-[13px]">{entry.counterparty || "Sin concepto"} · {formatCents(entry.amount_cents, currency)}</p>
@@ -80,6 +91,7 @@ export default function EntryDocumentsDialog({ entry, currency, onClose, onSaved
         <button type="button" className="btn btn-sm mt-1" onClick={() => choose(doc)} aria-label={`Cambiar etiqueta de ${doc.label || doc.ref}`}>Cambiar etiqueta</button>
       </li>)}
     </ul> : <p className="help mt-2">Este movimiento no tiene referencias guardadas.</p>}
+    <FamilyDocumentSearch docs={docs} disabled={busy} onLink={linkCandidate} />
     <form onSubmit={save} className="mt-4 space-y-3">
       <Field label="Referencia del documento" help={fixedRef ? "La referencia queda fija al cambiar su etiqueta. Para añadir otra, usa Nuevo vínculo." : "Formato hoard://app/tipo/id. Hasta 400 caracteres, sin espacios."}>
         <input className="field min-w-0" value={ref} readOnly={fixedRef !== null} maxLength={400} required autoFocus

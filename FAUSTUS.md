@@ -15,6 +15,10 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `compare_statement_balance` y `POST /api/accounts/compare-statement` comparan `statement_balance` con el saldo de `account_id` a fecha `at`. `from` indica el inicio del periodo que se quiere revisar. La diferencia es el saldo del extracto menos el del libro, en céntimos. La acción de Cuentas enlaza a los movimientos del periodo.
 
+## Buscar y vincular justificantes
+
+`find_family_documents` y `POST /api/family/documents/search` buscan documentos por el texto indicado en la memoria central. Devuelven título, app y dirección. El diálogo Vincular documento añade el resultado a un movimiento directamente. La dirección se puede introducir a mano y editar su etiqueta en el mismo diálogo.
+
 ## Collection mail service
 
 `receivable_send` and the Cobros Enviar control use `mailSend(..., {mode:"send"})` from shared `fam-services.js`. Only `ok:true, state:"sent", sent:true` marks the notice sent. Errors, saved drafts and uncertain SMTP replies retain its editable text and error for review. Concurrent sends of one notice are rejected, as are discarded notices and reminders for paused/paid invoices (a thank-you draft for a paid invoice is valid).

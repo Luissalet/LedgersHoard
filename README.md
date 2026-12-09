@@ -18,7 +18,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 - Entries table with filters (dates, account, category, free text, partial tag), quick-add row, inline edit, delete with confirmation, tag editor, "create a similar entry" and incremental loading with totals per currency.
 - Transfers between accounts (two linked entries): they change balances but are excluded from income, expense and budgets.
 - **Buscar pago** finds expenses of the exact amount up to five days before or after a date. You can filter by currency and use the merchant to rank matches.
-- Use **Vincular documento** to save a `hoard://app/kind/id` reference on a movement and edit its label. In **Movimientos**, click the document label next to the entry description. The owning app opens if the Hub can resolve its address.
+- In **Vincular documento**, search the central memory and link a supporting document in one step, or save a `hoard://app/kind/id` reference on a movement and edit its label. In **Movimientos**, click the document label next to the entry description. The owning app opens if the Hub can resolve its address.
 
 **Import**
 - Bank CSV: delimiter, header row, date formats, decimal comma and separate debit/credit columns are detected; the mapping can be corrected, the preview shows duplicates, and repeating an import is safe.
