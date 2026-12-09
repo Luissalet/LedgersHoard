@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { Field } from "./ui.jsx";
+import BalanceCheck from "./BalanceCheck.jsx";
 import { dateLabel, formatCents, today } from "../format.js";
 import { useCopilotContext } from "../copilot-hooks.js";
 
@@ -56,6 +57,7 @@ export default function AccountBalanceSnapshot() {
               {result.accounts.map((account) => <tr key={account.id}><th scope="row">{account.name}</th><td>{account.currency}</td><td>{account.archived ? "Archivada" : "Activa"}</td><td className="r num">{formatCents(account.balance, account.currency === "EUR" ? settings?.currency_symbol || "€" : account.currency)}</td></tr>)}
             </tbody></table>
           </div>}
+          {result.accounts.length > 0 && <BalanceCheck key={result.at} accounts={result.accounts} at={result.at} />}
         </div>}
       </div>
     </details>
