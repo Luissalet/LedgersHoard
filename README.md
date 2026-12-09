@@ -122,6 +122,8 @@ Read the catalogue with `GET /api/agent/tools` and call a tool with `POST /api/a
 
 All of these are optional: with the hub or Faustus away, every local feature still works and the ones that need another app say so.
 
+**Addresses, related records and family links.** A movement's family address is `hoard://ledger/tx/<id>`; the manifest (`x-family.open`) tells the Hub that it opens at `#/movimientos?tx=<id>`, the view of that single movement. That view shows **Related across the family**: what the other apps know about the shop or payee. The server builds the question from the stored movement and sends only the words of its concept, in the personal sphere: every token with a digit is dropped, so no amount, date, card or account number or reference travels, and neither do the account, the balance, the category, the note, the tags or the linked documents. Transfers between your own accounts, movements whose concept has no word left and addresses that are not a movement are refused without asking. A `hoard://` reference written in a movement's note is shown as a link that opens the record in the app that owns it. Code: `server/related.js`; tests: `tests/related.test.js`.
+
 ## Data and security
 
 - The data folder contains `ledgers-hoard.db`, a SQLite database with WAL and versioned migrations, and `mcp-token`, a random bearer token generated when needed and reused across restarts. The default `data/` folder is gitignored.

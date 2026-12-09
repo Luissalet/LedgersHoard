@@ -94,6 +94,9 @@
       }
     },
     "agenda": true,
+    "open": [
+      {"uri": "hoard://ledger/tx/{id}", "path": "/#/movimientos?tx={id}"}
+    ],
     "copilot": {
       "provider": "faustus",
       "contract": "1.0",

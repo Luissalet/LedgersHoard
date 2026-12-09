@@ -8,6 +8,7 @@ import PaymentLookup from "../components/PaymentLookup.jsx";
 import EntryTagsDialog from "../components/EntryTagsDialog.jsx";
 import EntryDocumentsDialog from "../components/EntryDocumentsDialog.jsx";
 import EntryRepeatDialog from "../components/EntryRepeatDialog.jsx";
+import FamilyRelated from "../components/FamilyRelated.jsx";
 import { formatCents, today, thisMonth } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 
@@ -240,6 +241,7 @@ export default function Movimientos() {
             : !tx && result.nextOffset !== null && <button type="button" className="btn" onClick={() => fetchPage(result.nextOffset, true)} disabled={loading || busy}>Cargar más movimientos</button>}
         </div>
       </Section>
+      {tx && result.items.length === 1 && !result.items[0].transfer_id && <FamilyRelated key={result.items[0].id} txId={result.items[0].id} />}
       <SplitDialog entry={splitting} symbol={currencyOf(splitting)} run={run} busy={busy} onClose={() => setSplitting(null)} onDone={(out) => { if (out) setSplitting(null); load(); }} />
       {repeating && <EntryRepeatDialog key={repeating.id} entry={repeating} accounts={accounts} categories={categories} onClose={() => setRepeating(null)} onCreated={created => { notify({ text: `Movimiento añadido: ${created.id}` }); repeatRefresh.current(); refresh(); }} />}
       {tagging && <EntryTagsDialog key={tagging.id} entry={result.items.find((entry) => entry.id === tagging.id) || tagging} currency={currencyOf(tagging)} onClose={() => setTagging(null)} onSaved={() => { tagsRefresh.current(); refresh(); }} />}

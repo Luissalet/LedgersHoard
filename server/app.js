@@ -12,6 +12,7 @@ import { installReceivableRoutes } from "./receivable-routes.js";
 import { createMailScheduler } from "./mail-scheduler.js";
 import { TOOLS, AGENT_INSTRUCTIONS } from "./agent-tools.js";
 import { installFamilyRoutes } from "./family-routes.js";
+import { installTxRelated } from "./related.js";
 import { agendaItems } from "./agenda.js";
 import { mailSource } from "./mail-source.js";
 import { PAYMENT_SUBJECT_TERMS } from "./mail-engine.js";
@@ -49,6 +50,8 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installMailRoutes(app);
   installReceivableRoutes(app);
   installFamilyRoutes(app);
+  // «Related across the family» on one movement and family links: the question is built here from the concept's words only.
+  installTxRelated(app);
   makeAgentRoutes({ app: "ledger", tools: TOOLS, z, token, instructions: AGENT_INSTRUCTIONS, recordCall: family.recordCall }).install(app);
   // the family agenda (the hub's Today view and calendar), answered with this app's own token; before the catch-alls below
   family.installAgenda(app, (from, to, sphere) => agendaItems(from, to, sphere));
