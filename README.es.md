@@ -122,6 +122,8 @@ Consulta el catálogo con `GET /api/agent/tools` y llama a una herramienta con `
 
 Todo esto es opcional: sin el hub o sin Faustus, las funciones locales siguen funcionando y las que necesitan otra app lo dicen.
 
+**Direcciones, elementos relacionados y enlaces de la familia.** La dirección de un movimiento en la familia es `hoard://ledger/tx/<id>`; el manifiesto (`x-family.open`) le dice al Hub que se abre en `#/movimientos?tx=<id>`, la vista de ese único movimiento. Esa vista enseña **Relacionado en la familia**: lo que las demás aplicaciones saben del comercio o del beneficiario. El servidor construye la consulta con el movimiento guardado y solo envía las palabras de su concepto, en la esfera personal: se descarta toda palabra que lleve una cifra, así que no sale ningún importe, fecha, número de tarjeta o de cuenta ni referencia, y tampoco la cuenta, el saldo, la categoría, la nota, las etiquetas ni los documentos vinculados. Los traspasos entre tus cuentas, los movimientos cuyo concepto se queda sin palabras y las direcciones que no son de un movimiento se rechazan sin preguntar. Una referencia `hoard://` escrita en la nota de un movimiento se enseña como un enlace que abre el elemento en la aplicación que lo guarda. Código: `server/related.js`; pruebas: `tests/related.test.js`.
+
 ## Datos y seguridad
 
 - La carpeta de datos contiene `ledgers-hoard.db`, una base SQLite con WAL y migraciones versionadas, y `mcp-token`, un token aleatorio que se genera cuando hace falta y se reutiliza al reiniciar. Git ignora la carpeta predeterminada `data/`.

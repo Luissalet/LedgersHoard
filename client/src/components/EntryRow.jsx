@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { changedFields, rebaseForm } from "../copilot-context.js";
 import { useCopilotContext } from "../copilot-hooks.js";
 import { formatCents, centsToText, dateLabel } from "../format.js";
+import FamilyLinks, { hasFamilyUri } from "./FamilyLinks.jsx";
 
 const CategorySelect = ({ value, onChange, categories, className = "" }) => (
   <select className={`field field-sm ${className}`} value={value || ""} onChange={(e) => onChange(e.target.value || null)} aria-label="Categoría">
@@ -115,7 +116,9 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
           {entry.tags.map((tag, index) => <span key={index} className="chip max-w-full break-words whitespace-normal">{tag}</span>)}
         </div>}
       </td>
-      <td className="hidden truncate lg:table-cell" title={entry.note}>{entry.note}</td>
+      {hasFamilyUri(entry.note)
+        ? <FamilyLinks as="td" key={entry.note} className="hidden lg:table-cell" style={{ overflowWrap: "anywhere" }}>{entry.note}</FamilyLinks>
+        : <td className="hidden truncate lg:table-cell" title={entry.note}>{entry.note}</td>}
       <td><div className="flex flex-wrap items-center gap-1">
         {onRepeat && !isTransfer && <button type="button" className="btn btn-sm" onClick={() => onRepeat(entry)}>Crear parecido</button>}
         {onDocuments && <button type="button" className="btn btn-sm" onClick={() => onDocuments(entry)}>Vincular documento</button>}
