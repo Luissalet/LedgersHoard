@@ -236,6 +236,25 @@ const MIGRATIONS = [
   CREATE UNIQUE INDEX IF NOT EXISTS receivable_proposals_pair ON receivable_proposals(receivable_id, entry_id);
   CREATE INDEX IF NOT EXISTS receivable_proposals_state ON receivable_proposals(state);
   `,
+  `
+  CREATE TABLE savings_goals (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    target_cents INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    due_date TEXT NULL,
+    archived INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE savings_contributions (
+    id TEXT PRIMARY KEY,
+    goal_id TEXT NOT NULL REFERENCES savings_goals(id) ON DELETE CASCADE,
+    amount_cents INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    note TEXT NOT NULL
+  );
+  CREATE INDEX savings_contributions_goal ON savings_contributions(goal_id, date);
+  `,
 ];
 
 /** The migration that re-keys the merchants (its number is what the tests replay). */

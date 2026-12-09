@@ -31,6 +31,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 - Informes de ingresos frente a gastos de 12 meses, gasto por categoría e informe anual por mes y categoría. Los informes de cargos recurrentes y fuera de lo normal enlazan a los movimientos en los que se basa cada resultado.
 - «Cargos fuera de lo normal»: un cargo repetido en pocos días, un pico frente a la mediana del comercio, un cargo extra de un comercio mensual, un primer cargo grande. Son señales para revisar, no prueba de fraude.
 - Previsión con escenarios con nombre y supuestos puntuales, mensuales o trimestrales, comparados con los saldos registrados o entre sí. La interfaz ofrece 3, 6, 12 o 24 meses. La API y MCP aceptan de 1 a 24 meses.
+- **Objetivos de ahorro** registra aportaciones y retiradas para alcanzar un importe en su moneda, con fecha opcional y un cálculo orientativo de la aportación mensual. Las aportaciones al objetivo se registran aparte de los movimientos del libro.
 - Avisos de presupuesto y de renovación, aviso de cargo tras cancelar y comprobación diaria de facturas vencidas.
 
 **Correo**
