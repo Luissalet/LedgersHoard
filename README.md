@@ -13,7 +13,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 ## What it does
 
 **Entries and accounts**
-- Accounts (cash, bank, card, savings, other) with a currency and opening balance. Archive accounts with entries or forecast assumptions attached. In **Cuentas > Consultar saldo a una fecha**, you can see each account's recorded balance through the selected date, inclusive, in its own currency.
+- Accounts (cash, bank, card, savings, other) with a currency and opening balance. Archive accounts with entries or forecast assumptions attached. In **Cuentas > Consultar saldo a una fecha**, you can see each account's recorded balance through the selected date, inclusive, in its own currency. Enter a statement's closing balance to see the difference and open the movements in that account and period.
 - Expense and income categories with optional parent, colour and an editable monthly budget; a Spanish default set is seeded on first run.
 - Entries table with filters (dates, account, category, free text, partial tag), quick-add row, inline edit, delete with confirmation, tag editor, "create a similar entry" and incremental loading with totals per currency.
 - Transfers between accounts (two linked entries): they change balances but are excluded from income, expense and budgets.
