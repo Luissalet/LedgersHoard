@@ -22,6 +22,8 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 
 - En la ficha de un gasto, **Conciliación de compras** muestra cantidades recibidas, líneas pagadas y pendientes, y el importe que queda por conciliar. Admite entregas parciales en la moneda del movimiento y abre sus justificantes.
 
+- En la ficha de un movimiento, **Enviar a análisis** crea una tabla en el proyecto elegido y envía esa revisión a análisis. La ficha permite abrir el conjunto confirmado o reintentar un envío pendiente.
+
 **Importación**
 - CSV del banco: se detectan separador, cabecera, formatos de fecha, coma decimal y columnas separadas de cargo/abono; el mapeo se puede corregir, la vista previa muestra duplicados y repetir una importación es seguro.
 - Extractos OFX/QFX.

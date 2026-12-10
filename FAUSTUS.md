@@ -23,6 +23,10 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `reconcile_purchase` y `POST /api/family/reconcile-purchase` aplican entregas parciales a un gasto en su propia moneda. La entrega v1 conserva las líneas con sus referencias, el origen, el justificante y sus revisiones y localizadores. Las líneas con importe cero quedan pendientes. `family_delivery_get` recupera por `request_id` el resultado confirmado. `purchase_reconciliations` lista el detalle de un movimiento, con el importe aplicado y el pendiente en unidades menores de su moneda. La ficha del movimiento muestra las líneas y permite conciliar y abrir el justificante.
 
+## Enviar un movimiento a análisis
+
+`movement_dataset_projects` lista proyectos personales, `send_movement_dataset` registra en Atlas una tabla de la revisión del movimiento y llama a `dataset_from_revision` con su esquema y clave de fila. `movement_datasets` lista los envíos y `retry_movement_dataset` consulta el resultado por su clave original antes de repetirlo. La ficha ofrece **Enviar a análisis** y el enlace devuelto por el destino. Los envíos pendientes conservan la revisión original en Ledger.
+
 ## Collection mail service
 
 `receivable_send` and the Cobros Enviar control use `mailSend(..., {mode:"send"})` from shared `fam-services.js`. Only `ok:true, state:"sent", sent:true` marks the notice sent. Errors, saved drafts and uncertain SMTP replies retain its editable text and error for review. Concurrent sends of one notice are rejected, as are discarded notices and reminders for paused/paid invoices (a thank-you draft for a paid invoice is valid).

@@ -22,6 +22,8 @@ It is one app of the Hoard family and works on its own. Through family services 
 
 - On an expense's detail, **Purchase reconciliation** shows quantities received, paid and pending lines, and the remaining amount. It accepts partial receipts in the movement's currency and links their supporting documents.
 
+- From the movement detail, **Send to analysis** creates a table for the selected project and sends that revision for analysis. Open the confirmed dataset or retry a pending delivery from the same movement.
+
 **Import**
 - Bank CSV: delimiter, header row, date formats, decimal comma and separate debit/credit columns are detected; the mapping can be corrected, the preview shows duplicates, and repeating an import is safe.
 - OFX/QFX statements.
