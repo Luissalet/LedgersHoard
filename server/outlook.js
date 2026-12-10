@@ -69,7 +69,13 @@ function recurringLines(currency, from, to, subscriptions, today) {
 
 /** Income that arrived in each of the last three months from the same payer, about the same amount and day. */
 function incomeLines(currency, from, to, today) {
-  const month = to.slice(0, 7); // the window sits in one month; the pattern is read from the three months before today's
+  const month = to.slice(0, 7);
+  const range = monthRange(month);
+  const received = new Set(db().prepare(`
+    SELECT counterparty AS payer FROM receivable_income WHERE currency = ? AND date BETWEEN ? AND ?
+    UNION
+    SELECT client AS payer FROM receivables WHERE status = 'paid' AND currency = ? AND paid_date BETWEEN ? AND ?`
+  ).all(currency, range.from, range.to, currency, range.from, range.to).map((row) => merchantKey(row.payer)));
   const last3 = [addMonths(today.slice(0, 7), -3), addMonths(today.slice(0, 7), -2), addMonths(today.slice(0, 7), -1)];
   const rows = db().prepare(
     `SELECT date, available_cents AS amount_cents, counterparty FROM receivable_income
@@ -90,11 +96,8 @@ function incomeLines(currency, from, to, today) {
     const typical = [...amounts].sort((a, b) => a - b)[1];
     if (Math.max(...amounts) - Math.min(...amounts) > Math.max(100, typical * 0.1) || Math.max(...days) - Math.min(...days) > 5) continue;
     const day = Math.round(days.reduce((a, b) => a + b, 0) / days.length);
-    const date = `${month}-${String(Math.min(day, Number(monthRange(month).to.slice(8)))).padStart(2, "0")}`;
-    const received = db().prepare("SELECT counterparty FROM receivable_income WHERE available_cents > 0 AND currency = ? AND date BETWEEN ? AND ?")
-      .all(currency, monthRange(month).from, monthRange(month).to)
-      .some((r) => merchantKey(r.counterparty) === key);
-    if (date > today && date >= from && date <= to && !received) lines.push({ kind: "income", label: list.at(-1).counterparty, date, amount_cents: typical, source: `income:${key}` });
+    const date = `${month}-${String(Math.min(day, Number(range.to.slice(8)))).padStart(2, "0")}`;
+    if (date > today && date >= from && date <= to && !received.has(key)) lines.push({ kind: "income", label: list.at(-1).counterparty, date, amount_cents: typical, source: `income:${key}` });
   }
   return lines;
 }
