@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import FamilyArrival, { addressTarget, useAddressParam } from "./FamilyArrival.jsx";
 import { StatementResult } from "./BalanceCheck.jsx";
 import MovementDataset from "./MovementDataset.jsx";
+import StatementDocumentReview from "./StatementDocumentReview.jsx";
 import { isEnglish, productRequest } from "../product-api.js";
 import { useCopilotRefresh } from "../copilot-hooks.js";
 
@@ -29,7 +30,7 @@ export default function StatementClosings({ version }) {
   useEffect(() => {
     if (!id) return;
     let active = true;
-    setDetail({ id, state: "loading" });
+    setDetail((current) => current?.id === id && current.closing ? current : { id, state: "loading" });
     productRequest(`${PATH}/${encodeURIComponent(id)}`)
       .then((closing) => { if (active) setDetail({ id, state: "ready", closing }); })
       .catch((failure) => { if (active) setDetail({ id, state: failure.status === 404 ? "missing" : "error" }); });
@@ -58,6 +59,7 @@ export default function StatementClosings({ version }) {
         <p className="help">{en ? "The account currency has changed since this closing." : "La moneda de la cuenta ha cambiado desde este cierre."}</p>
         <a className="btn" href={closing.csv_path} download>{en ? "Download period CSV" : "Descargar CSV del periodo"}</a>
       </div>}
+      <StatementDocumentReview key={`review-${closing.id}`} closingId={closing.id} currency={closing.current_currency} onChanged={reload} />
       <MovementDataset key={closing.id} statementId={closing.id} />
     </article>}
     <details className="panel mb-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
