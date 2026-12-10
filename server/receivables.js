@@ -146,12 +146,16 @@ export function receivableDetail(id, { today = todayLocal(), language } = {}) {
   return { receivable: present(r, { today }), notices, proposals, payments };
 }
 
+const invoiceMatches = (invoice, needle) => fold(
+  `${invoice.client} ${invoice.concept} ${invoice.reference} ${invoice.email} ${invoice.notes}`,
+).includes(needle);
+
 export function listReceivables({ status = null, q = "", sort = "due_date", order = "asc", today = todayLocal() } = {}) {
   const rows = db().prepare("SELECT * FROM receivable_balances ORDER BY due_date, client").all().map((r) => present(r, { today }));
   const needle = fold(String(q || "").trim());
   let items = rows;
   if (status) items = items.filter((r) => r.status === status);
-  if (needle) items = items.filter((r) => fold(`${r.client} ${r.concept} ${r.reference} ${r.email} ${r.notes}`).includes(needle));
+  if (needle) items = items.filter((r) => invoiceMatches(r, needle));
   const key = { due_date: "due_date", client: "client", amount: "amount_cents", days: "days_overdue", status: "status", issued: "issued_date" }[sort] || "due_date";
   const dir = order === "desc" ? -1 : 1;
   items.sort((a, b) => {
@@ -318,15 +322,40 @@ function receivablesForEntry(entryId) {
   }));
 }
 
+const presentAvailableIncome = (income) => income ? {
+  cents: income.available_cents, amount: money(income.available_cents, income.currency),
+} : null;
+
 export function receivableLinksForEntry(entryId) {
   const receivables = receivablesForEntry(entryId);
-  if (!receivables.length) return { receivable: null, receivables, receivable_available: null };
-  const { amount_cents, amount, ...receivable } = receivables[0];
-  const entry = incomeForPayment(entryId);
-  const receivable_available = entry && {
-    cents: entry.available_cents, amount: money(entry.available_cents, entry.currency),
+  const { amount_cents, amount, ...first } = receivables[0] || {};
+  return {
+    receivable: receivables.length ? first : null, receivables,
+    receivable_available: presentAvailableIncome(incomeForPayment(entryId)),
   };
-  return { receivable, receivables, receivable_available: receivable_available || null };
+}
+
+export function receivableCandidatesForIncome(entryId, q = "") {
+  const income = incomeForPayment(entryId);
+  const available = presentAvailableIncome(income);
+  if (!available?.cents) return { available, items: [] };
+  const needle = fold(String(q).trim());
+  const rows = db().prepare(`
+    SELECT r.* FROM receivable_balances r
+    WHERE r.currency = ? AND r.remaining_cents > 0
+      AND NOT EXISTS (SELECT 1 FROM receivable_payments p WHERE p.entry_id = ? AND p.receivable_id = r.id)
+    ORDER BY r.remaining_cents = ? DESC, r.due_date, r.client, r.id`
+  ).all(income.currency, income.id, income.available_cents);
+  const items = rows.filter((invoice) => !needle || invoiceMatches(invoice, needle)).slice(0, 30)
+    .map(({ id, client, concept, reference, due_date, currency, remaining_cents }) => {
+      const amount_cents = Math.min(remaining_cents, available.cents);
+      return {
+        id, client, concept, reference, due_date, currency, remaining_cents,
+        remaining_amount: money(remaining_cents, currency), amount_cents, amount: money(amount_cents, currency),
+        ...receivableAddress(id),
+      };
+    });
+  return { available, items };
 }
 
 function presentPayment(payment, currency) {

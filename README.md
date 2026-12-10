@@ -53,7 +53,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 **Cobros (invoices you issue)**
 - Invoices with client, concept, amount, due date, reference and payment instructions.
 - By default, Ledger drafts a plain reminder after 1 day overdue and a firmer one after 7, and raises an internal notification after 14 days. The thresholds are configurable. Edit and send drafts through the Hub's mail service. Automatic sending is off by default, and Ledger keeps the editable draft if the service cannot confirm sending.
-- Open an invoice and choose **Link income** to reconcile payments already in the ledger. The invoice shows the amount collected, the outstanding balance and a link to each movement. Proposals match the outstanding balance in the same currency. The financial agenda also shows the outstanding amount. One income movement can be allocated across several invoices. Enter the portion to apply or use the suggested amount. The movement detail shows every linked invoice, with the amount applied to each. Choose **Unlink** next to a payment to free the allocated amount. If the allocation settled the invoice, the invoice returns to the pending list.
+- Open an invoice and choose **Link income** to reconcile payments already in the ledger. The invoice shows the amount collected, the outstanding balance and a link to each movement. Proposals match the outstanding balance in the same currency. The financial agenda also shows the outstanding amount. One income movement can be allocated across several invoices. Enter the portion to apply or use the suggested amount. From the income movement, choose **Apply to invoice** to find and pay outstanding invoices by client, reference or description. The movement keeps the list of linked invoices, the amount applied to each and the balance available for the next allocation. Choose **Unlink** next to a payment to free the allocated amount. If the allocation settled the invoice, the invoice returns to the pending list.
 
 **Income from sales**
 - Books the income of a sales batch from the family's sales app, one entry per currency and day, idempotent.
@@ -114,7 +114,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 | Mail | `mail_status`, `mail_scan`, `mail_review`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
 | Subscriptions and alerts | `subscriptions_list`, `subscription_create`, `subscription_update`, `subscriptions_upcoming`, `subscription_delete`, `alert_settings`, `ledger_notifications` |
 | Shared expenses | `split_add`, `splits_balance`, `split_settle` |
-| Invoices issued | `receivables_list`, `receivable_add`, `receivable_update`, `receivables_check`, `receivable_drafts`, `receivable_send`, `receivable_record_payment`, `receivable_unlink_payment`, `receivable_mark_paid` |
+| Invoices issued | `receivables_list`, `receivable_add`, `receivable_update`, `receivables_check`, `receivable_drafts`, `receivable_send`, `receivable_payment_candidates`, `receivable_record_payment`, `receivable_unlink_payment`, `receivable_mark_paid` |
 | Sales | `income_from_sales` |
 | Savings goals | `savings_goals`, `savings_goal_create`, `savings_goal_update`, `savings_goal_contribute` |
 | Statement comparison and closings | `compare_statement_balance`, `save_statement_closing`, `statement_closings`, `statement_document_review` |

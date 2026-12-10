@@ -6,6 +6,7 @@ import FamilyLinks, { FamilyAnchor, hasFamilyUri } from "./FamilyLinks.jsx";
 import FamilyRelated from "./FamilyRelated.jsx";
 import PurchaseReconciliation from "./PurchaseReconciliation.jsx";
 import MovementDataset from "./MovementDataset.jsx";
+import IncomeAllocation from "./IncomeAllocation.jsx";
 import { addressTarget, familyLanguage } from "./FamilyArrival.jsx";
 
 const CategorySelect = ({ value, onChange, categories, className = "" }) => (
@@ -76,7 +77,7 @@ export function draftFromEntry(e) {
 }
 
 /** One entry: read-only row that switches to the inline editor. */
-export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete, onSplit, onTags, onDocuments, onRepeat, detail, busy }) {
+export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete, onSplit, onTags, onDocuments, onRepeat, onReceivablesChanged, detail, busy }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => draftFromEntry(entry));
   const [base, setBase] = useState(null);   // the entry as it was when editing began: only fields the user changed are saved
@@ -140,9 +141,6 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
                 {bill.amount && <span className="num">{bill.amount}</span>}
               </li>)}
             </ul>
-            {entry.receivable_available?.cents > 0 && <p className="help">
-              {en ? "Available to apply" : "Disponible para aplicar"} {entry.receivable_available.amount}
-            </p>}
           </dd>
         </>}
       </dl>
@@ -151,6 +149,7 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
       </ul>}
       {docs.length > 0 && <div className="flex flex-wrap gap-2">{docs}</div>}
       {actions}
+      {onReceivablesChanged && <IncomeAllocation entry={entry} onChanged={onReceivablesChanged} />}
       {entry.amount_cents < 0 && !isTransfer && <PurchaseReconciliation entryId={entry.id} />}
       <MovementDataset entryId={entry.id} />
       {!isTransfer && <FamilyRelated txId={entry.id} version={entry.updated_at} privateItem={!entry.family_related} />}

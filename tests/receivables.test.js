@@ -429,6 +429,31 @@ test("unlinking an allocation reopens a settled invoice and releases that share 
   assert.ok(agenda.items.some((row) => row.url === unlinked.body.receivable.uri));
 });
 
+test("an income address finds matching invoice balances and proposes an amount to apply", async (t) => {
+  const s = await bootServer();
+  t.after(() => s.stop());
+  const date = today();
+  const { body: account } = await s.call("POST", "/api/accounts", { name: "Example bank", type: "bank" });
+  const create = (amount, reference, currency) => s.call("POST", "/api/receivables", invoice({
+    amount, reference, currency, issued_date: date, due_date: date,
+  }));
+  const { body: first } = await create("60,00", "EXAMPLE-A", "EUR");
+  const { body: second } = await create("40,00", "EXAMPLE-B", "EUR");
+  await create("100,00", "EXAMPLE-C", "USD");
+  const { body: entry } = await s.call("POST", "/api/entries", { account_id: account.id, amount_cents: 10000 });
+  const base = "/api/entries/" + entry.id;
+  assert.equal((await s.call("GET", base)).body.receivable_available.cents, 10000);
+  const candidates = await s.call("GET", base + "/receivable-candidates?q=example");
+  assert.deepEqual(candidates.body.items.map((row) => row.uri), [first, second].map((r) => "hoard://ledger/receivable/" + r.id));
+  const result = await s.agent("receivable_payment_candidates", { entry_id: entry.id, q: "example-a" });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.items.map((row) => [row.id, row.amount_cents]), [[first.id, 6000]]);
+  await s.agent("receivable_record_payment", { ref: first.id, entry_id: entry.id, amount_cents: 5000 });
+  const rest = await s.call("GET", base + "/receivable-candidates");
+  assert.equal(rest.body.available.cents, 5000);
+  assert.deepEqual(rest.body.items.map((row) => row.id), [second.id]);
+});
+
 test("the detail of a payment movement links back to a legacy paid invoice", async (t) => {
   const s = await bootServer();
   t.after(() => s.stop());

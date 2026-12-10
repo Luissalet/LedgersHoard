@@ -1,5 +1,6 @@
 import FamilyArrival, { addressTarget, familyLanguage, useAddressParam } from "../components/FamilyArrival.jsx";
 import FamilyLinks from "../components/FamilyLinks.jsx";
+import ApplyPaymentAmount from "../components/ApplyPaymentAmount.jsx";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -127,40 +128,6 @@ function NoticeCard({ notice, onSave, onSend, onDiscard, busy }) {
   );
 }
 
-function PaymentCandidate({ payment, en, busy, onRecord }) {
-  const suggested = centsToText(payment.amount_cents);
-  const [custom, setCustom] = useState(false);
-  const [amount, setAmount] = useState("");
-  return (
-    <li className="py-2 text-[13px]">
-      <div className="flex flex-wrap items-center justify-between gap-y-1 gap-x-3">
-        <span className="min-w-0">
-          <span className="font-semibold">{payment.counterparty || payment.note || (en ? "Income" : "Ingreso")}</span>
-          <span className="help block">{dateLabel(payment.date)} · {payment.account}</span>
-          <span className="help block">{en ? "Available" : "Disponible"} {payment.available_amount}</span>
-        </span>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-sm" aria-expanded={custom} disabled={busy}
-            onClick={() => { setCustom(!custom); setAmount(suggested); }}>
-            {custom ? (en ? "Cancel" : "Cancelar") : (en ? "Change amount" : "Cambiar importe")}
-          </button>
-          {!custom && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onRecord(suggested)}>
-            {en ? "Link" : "Vincular"} {payment.amount}
-          </button>}
-        </div>
-      </div>
-      {custom && <form className="mt-2 flex flex-wrap items-end gap-2"
-        onSubmit={(event) => { event.preventDefault(); onRecord(amount); }}>
-        <label className="block">
-          <span className="label">{en ? "Amount to apply" : "Importe a aplicar"}</span>
-          <input type="text" inputMode="decimal" className="field field-sm w-32" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </label>
-        <button type="submit" className="btn btn-sm" disabled={busy}>{en ? "Link income" : "Vincular ingreso"}</button>
-      </form>}
-    </li>
-  );
-}
-
 function Payments({ invoice, payments, busy, onRecord, onUnlink }) {
   const language = familyLanguage();
   const en = language === "en";
@@ -225,11 +192,19 @@ function Payments({ invoice, payments, busy, onRecord, onUnlink }) {
           </p>
           : !search.items.length ? <p className="help" role="status">{en ? "No matching income available." : "No hay ingresos disponibles que encajen."}</p>
           : <ul className="max-h-64 overflow-auto divide-y divide-[var(--line)]">
-            {search.items.map((payment) => <PaymentCandidate key={payment.entry_id} payment={payment} en={en} busy={busy}
-              onRecord={async (amount) => {
+            {search.items.map((payment) => <ApplyPaymentAmount key={payment.entry_id} cents={payment.amount_cents}
+              amount={payment.amount} action={en ? "Link" : "Vincular"} submitLabel={en ? "Link income" : "Vincular ingreso"}
+              busy={busy} onApply={async (amount) => {
                 const result = await onRecord(payment.entry_id, amount, language);
                 if (result) setChoosing(false);
-              }} />)}
+                return result;
+              }}>
+              <span className="min-w-0">
+                <span className="font-semibold">{payment.counterparty || payment.note || (en ? "Income" : "Ingreso")}</span>
+                <span className="help block">{dateLabel(payment.date)} · {payment.account}</span>
+                <span className="help block">{en ? "Available" : "Disponible"} {payment.available_amount}</span>
+              </span>
+            </ApplyPaymentAmount>)}
           </ul>}
       </div>}
     </section>

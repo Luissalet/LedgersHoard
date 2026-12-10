@@ -110,6 +110,7 @@ export const api = {
     pause: (id, paused = true) => request("POST", `/api/receivables/${encodeURIComponent(id)}/pause`, { paused }),
     paid: (id, data) => request("POST", `/api/receivables/${encodeURIComponent(id)}/paid`, data || {}),
     paymentCandidates: (id, q) => request("GET", `/api/receivables/${encodeURIComponent(id)}/payment-candidates${qs({ q })}`),
+    candidatesForIncome: (id, q) => request("GET", `/api/entries/${encodeURIComponent(id)}/receivable-candidates${qs({ q })}`),
     recordPayment: (id, entry_id, amount, language) => request("POST", `/api/receivables/${encodeURIComponent(id)}/payments`, { entry_id, amount },
       { "Accept-Language": language }),
     unlinkPayment: (id, paymentId, language) => request("DELETE", `/api/receivables/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`,

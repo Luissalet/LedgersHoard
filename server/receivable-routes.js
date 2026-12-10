@@ -29,6 +29,9 @@ const listQuery = z.object({
 });
 
 export function installReceivableRoutes(app) {
+  app.get("/api/entries/:id/receivable-candidates", (req, res) => {
+    res.json(rec.receivableCandidatesForIncome(req.params.id, req.query.q));
+  });
   app.get("/api/receivables", (req, res) => {
     const query = listQuery.parse(req.query || {});
     res.json({

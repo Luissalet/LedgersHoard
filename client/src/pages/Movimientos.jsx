@@ -193,7 +193,7 @@ export default function Movimientos() {
         </div>
       </div>}
       {tx && result.items.map((e) => (
-        <EntryRow key={e.id} entry={e} accounts={accounts} categories={categories} symbol={currencyOf(e)} onSave={save} onDelete={setPendingDelete} onSplit={setSplitting} onTags={setTagging} onDocuments={setDocumenting} onRepeat={setRepeating} detail busy={busy} />
+        <EntryRow key={e.id} entry={e} accounts={accounts} categories={categories} symbol={currencyOf(e)} onSave={save} onDelete={setPendingDelete} onSplit={setSplitting} onTags={setTagging} onDocuments={setDocumenting} onRepeat={setRepeating} onReceivablesChanged={load} detail busy={busy} />
       ))}
       {tx && loading && <p role="status" className="help">Cargando movimiento…</p>}
       {tx && currentRequest?.error && <div className="panel" role="alert">
