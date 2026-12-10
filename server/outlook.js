@@ -163,12 +163,20 @@ export function forecastMonth({ month, today = todayLocal() } = {}) {
   const p = project(m, today);
   const sym = p.currency === "EUR" ? "€" : p.currency;
   const fmt = (c) => formatCents(c, sym);
+  const presentLine = (line) => ({ ...line, amount: dec(line.amount_cents), amount_text: fmt(line.amount_cents) });
+  const overdue = m === today.slice(0, 7)
+    ? outstandingReceivableLines({ currency: p.currency, to: addDays(today, -1) })
+    : [];
+  const overdueCents = overdue.reduce((sum, line) => sum + line.amount_cents, 0);
   return {
     ok: true, month: m, currency: p.currency, past: !!p.past,
     today_balance: dec(p.today_cents), expected_in: dec(p.expected_in), expected_out: dec(p.expected_out), projected_end: dec(p.end_cents),
     today_balance_cents: p.today_cents, expected_in_cents: p.expected_in, expected_out_cents: p.expected_out, projected_end_cents: p.end_cents,
     projected_end_text: fmt(p.end_cents),
-    lines: p.lines.map((l) => ({ ...l, amount: dec(l.amount_cents), amount_text: fmt(l.amount_cents) })),
+    lines: p.lines.map(presentLine),
+    ...(overdue.length ? { overdue: {
+      amount_cents: overdueCents, projected_end_cents: p.end_cents + overdueCents, lines: overdue.map(presentLine),
+    } } : {}),
     accounts: p.accounts.map((a) => ({ account_id: a.id, name: a.name, balance_cents: a.balance })),
     ...(p.others.length ? { other_currencies: p.others, note_currencies: `Las cuentas en ${p.others.join(", ")} no se suman.` } : {}),
     note: p.past

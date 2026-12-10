@@ -98,7 +98,33 @@ function ForecastCard({ forecast, symbol }) {
           )}
         </>
       )}
-      {forecast.note_currencies && <p className="help mt-2 text-[11px]">{forecast.note_currencies}</p>}
+      {forecast.overdue && (
+        <details className="mt-3 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+          <summary className="cursor-pointer text-[13px] [overflow-wrap:anywhere]">
+            {en ? "If overdue invoices are paid" : "Si cobras las facturas atrasadas"}{" "}
+            <strong className="num">{formatCents(forecast.overdue.projected_end_cents, sym)}</strong>
+          </summary>
+          <p className="help mt-2 text-[12px]">
+            {formatCents(forecast.overdue.amount_cents, sym)} {en ? "in overdue invoices" : "en facturas vencidas"}
+          </p>
+          <ul className="mt-1 divide-y divide-[var(--line)]">
+            {forecast.overdue.lines.map((line) => (
+              <li key={line.source} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-[13px]">
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <a className="btn-link font-semibold" href={line.path}>
+                    {line.label}{line.reference && ` · ${line.reference}`}
+                  </a>
+                  <div className="help">{dateLabel(line.date)}</div>
+                </div>
+                <span className="num">{formatCents(line.amount_cents, sym)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {forecast.note_currencies && <p className="help mt-2 text-[11px]">{en
+        ? `Accounts in ${forecast.other_currencies.join(", ")} are shown separately in Ledger.`
+        : forecast.note_currencies}</p>}
       <p className="help mt-2 text-[11px]">{en
         ? (forecast.past ? "Recorded balance at the end of the month."
           : "Includes invoices due from today, recurring income and payments, and a three-month average for other spending.")
