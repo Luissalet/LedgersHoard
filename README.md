@@ -53,7 +53,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 **Cobros (invoices you issue)**
 - Invoices with client, concept, amount, due date, reference and payment instructions.
 - By default, Ledger drafts a plain reminder after 1 day overdue and a firmer one after 7, and raises an internal notification after 14 days. The thresholds are configurable. Edit and send drafts through the Hub's mail service. Automatic sending is off by default, and Ledger keeps the editable draft if the service cannot confirm sending.
-- Open an invoice and choose **Link income** to reconcile payments already in the ledger. The invoice shows the amount collected, the outstanding balance and a link to each movement. Proposals match the outstanding balance in the same currency. The financial agenda also shows the outstanding amount.
+- Open an invoice and choose **Link income** to reconcile payments already in the ledger. The invoice shows the amount collected, the outstanding balance and a link to each movement. Proposals match the outstanding balance in the same currency. The financial agenda also shows the outstanding amount. The linked income opens the invoice directly from its movement detail.
 
 **Income from sales**
 - Books the income of a sales batch from the family's sales app, one entry per currency and day, idempotent.

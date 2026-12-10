@@ -6,7 +6,7 @@ import FamilyLinks, { FamilyAnchor, hasFamilyUri } from "./FamilyLinks.jsx";
 import FamilyRelated from "./FamilyRelated.jsx";
 import PurchaseReconciliation from "./PurchaseReconciliation.jsx";
 import MovementDataset from "./MovementDataset.jsx";
-import { addressTarget } from "./FamilyArrival.jsx";
+import { addressTarget, familyLanguage } from "./FamilyArrival.jsx";
 
 const CategorySelect = ({ value, onChange, categories, className = "" }) => (
   <select className={`field field-sm ${className}`} value={value || ""} onChange={(e) => onChange(e.target.value || null)} aria-label="Categoría">
@@ -130,6 +130,12 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
         <dt className="help">Cuenta</dt><dd>{entry.account_name}</dd>
         {entry.category_name && <><dt className="help">Categoría</dt><dd>{entry.category_name}</dd></>}
         {entry.note && <><dt className="help">Nota</dt><FamilyLinks as="dd" key={entry.note}>{entry.note}</FamilyLinks></>}
+        {entry.receivable && <>
+          <dt className="help">{familyLanguage() === "en" ? "Invoice" : "Factura"}</dt>
+          <dd><a className="btn-link font-semibold" href={entry.receivable.path}>
+            {entry.receivable.client}{entry.receivable.reference && ` · ${entry.receivable.reference}`}
+          </a></dd>
+        </>}
       </dl>
       {entry.tags?.length > 0 && <ul className="flex flex-wrap gap-1" aria-label="Etiquetas guardadas">
         {entry.tags.map((tag, index) => <li className="chip" key={index}>{tag}</li>)}

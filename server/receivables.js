@@ -78,6 +78,11 @@ const row = (r) => (r ? { ...r } : null);
 /** Days past the due date (negative: still to come), null without a due date. */
 const overdueDays = (r, today) => daysBetween(r.due_date, today);
 
+function receivableAddress(id) {
+  const encoded = encodeURIComponent(id);
+  return { uri: `hoard://ledger/receivable/${encoded}`, path: `#/cobros?receivable=${encoded}` };
+}
+
 export function present(r, { today = todayLocal() } = {}) {
   if (!r) return null;
   const days = overdueDays(r, today);
@@ -89,7 +94,7 @@ export function present(r, { today = todayLocal() } = {}) {
     paid_cents: r.amount_cents - r.remaining_cents,
     paid_amount: money(r.amount_cents - r.remaining_cents, r.currency),
     remaining_amount: money(r.remaining_cents, r.currency),
-    uri: `hoard://ledger/receivable/${encodeURIComponent(r.id)}`,
+    ...receivableAddress(r.id),
     status,
     days_overdue: r.status === "paid" ? 0 : Math.max(0, days ?? 0),
     days_to_due: Math.max(0, -(days ?? 0)),
@@ -303,6 +308,13 @@ const openPayments = `FROM entries e JOIN accounts a ON a.id = e.account_id
 function assignedPayment(entryId) {
   return db().prepare(`SELECT receivable_id FROM receivable_payments WHERE entry_id = ?
     UNION ALL SELECT id AS receivable_id FROM receivables WHERE paid_entry_id = ? LIMIT 1`).get(entryId, entryId);
+}
+
+export function receivableForEntry(entryId) {
+  const assigned = assignedPayment(entryId);
+  if (!assigned) return null;
+  const { id, client, reference } = getReceivable(assigned.receivable_id);
+  return { id, client, reference, ...receivableAddress(id) };
 }
 
 function presentPayment(payment, currency) {
