@@ -112,6 +112,8 @@ export const api = {
     paymentCandidates: (id, q) => request("GET", `/api/receivables/${encodeURIComponent(id)}/payment-candidates${qs({ q })}`),
     recordPayment: (id, entry_id, amount, language) => request("POST", `/api/receivables/${encodeURIComponent(id)}/payments`, { entry_id, amount },
       { "Accept-Language": language }),
+    unlinkPayment: (id, paymentId, language) => request("DELETE", `/api/receivables/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`,
+      undefined, { "Accept-Language": language }),
     check: (data) => request("POST", "/api/receivables/check", data || {}),
     sweep: () => request("POST", "/api/receivables/sweep", {}),
     drafts: () => request("GET", "/api/receivables/drafts"),
