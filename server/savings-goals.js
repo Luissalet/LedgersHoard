@@ -94,11 +94,11 @@ export function installSavingsRoutes(app) {
 }
 
 export const SAVINGS_TOOLS = [
-  tool("savings_goals", "List savings goals and their balances, or read one including its contribution history.", z.object({ id: idField.optional() }), RO,
+  tool("savings_goals", "List savings goals and their balances. Consultar objetivos de ahorro.\nPass an ID to include its contribution history.\nSinónimos: metas de ahorro, cuánto llevo ahorrado, aportaciones al objetivo", z.object({ id: idField.optional() }), RO,
     ({ id }) => id ? getSavingsGoal(id) : listSavingsGoals()),
-  tool("savings_goal_create", "Create a savings goal with a target amount, currency and optional deadline. Does not move money.", newGoal, {}, createSavingsGoal),
-  tool("savings_goal_update", "Change a savings goal's name, target, deadline or archived state.", goalPatch.extend({ id: idField }), { idempotentHint: true },
+  tool("savings_goal_create", "Create a savings goal. Crear objetivo de ahorro.\nSet a target, currency and optional date. Does not move money.\nSinónimos: crear meta de ahorro, objetivo nuevo, poner una fecha al ahorro", newGoal, {}, createSavingsGoal),
+  tool("savings_goal_update", "Change a savings goal. Editar objetivo de ahorro.\nEdit its name, target, deadline or archived state.\nSinónimos: cambiar meta de ahorro, editar fecha objetivo, archivar objetivo", goalPatch.extend({ id: idField }), { idempotentHint: true },
     ({ id, ...patch }) => updateSavingsGoal(id, patch)),
-  tool("savings_goal_contribute", "Record money set aside for a goal. Use a negative amount to record a withdrawal. Does not change account balances.", contribution.extend({ id: idField }), {},
+  tool("savings_goal_contribute", "Record a goal contribution. Registrar aportación a un objetivo.\nUse a negative amount to record a withdrawal. Account balances stay separate.\nSinónimos: aportar a una meta, apartar dinero, retirar del objetivo", contribution.extend({ id: idField }), {},
     ({ id, ...change }) => addSavingsContribution(id, change)),
 ];

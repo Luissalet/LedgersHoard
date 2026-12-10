@@ -125,10 +125,10 @@ export function installDatasetRoutes(app) {
 }
 
 export const DATASET_TOOLS = [
-  tool("movement_dataset_projects", "List personal projects for publishing a movement table.", z.object({}), RO, datasetProjects),
-  tool("movement_datasets", "List published and pending datasets for a movement.", historyInput, RO, movementDatasetHistory),
-  tool("send_movement_dataset", "Send the current revision of a movement as a typed dataset through its selected project, and return the destination address.", exportInput,
+  tool("movement_dataset_projects", "List projects for movement analysis. Listar proyectos para analizar movimientos.\nSinónimos: proyectos de análisis, elegir proyecto, destino de la tabla", z.object({}), RO, datasetProjects),
+  tool("movement_datasets", "List movement datasets. Consultar conjuntos de datos de un movimiento.\nShow pending and confirmed deliveries.\nSinónimos: conjuntos de datos enviados, destino del movimiento, envíos pendientes", historyInput, RO, movementDatasetHistory),
+  tool("send_movement_dataset", "Send a movement for analysis. Enviar movimiento a análisis.\nExport the current revision through a selected project and return its dataset address.\nSinónimos: exportar movimiento, crear conjunto de datos, enviar a análisis", exportInput,
     { idempotentHint: true, openWorldHint: true }, sendMovementDataset),
-  tool("retry_movement_dataset", "Recover or retry a dataset delivery with its original movement revision and request ID.", retryInput,
+  tool("retry_movement_dataset", "Retry a dataset delivery. Reintentar envío a análisis.\nUse the original movement revision and request ID to recover or retry.\nSinónimos: recuperar conjunto de datos, reanudar envío, reintentar exportación", retryInput,
     { idempotentHint: true, openWorldHint: true }, retryMovementDataset),
 ];
