@@ -365,6 +365,23 @@ test("an invoice tracks partial income up to settlement without adding movements
   assert.equal((await s.call("GET", "/api/receivables")).body.summary.paid_cents, 10000);
 });
 
+test("the detail of a payment movement links back to a legacy paid invoice", async (t) => {
+  const s = await bootServer();
+  t.after(() => s.stop());
+  const date = today();
+  const { body: account } = await s.call("POST", "/api/accounts", { name: "Example bank", type: "bank" });
+  const { body: bill } = await s.call("POST", "/api/receivables", invoice({ issued_date: date, due_date: date }));
+  const { body: entry } = await s.call("POST", "/api/entries", { account_id: account.id, amount_cents: bill.amount_cents });
+  const path = "/api/entries/" + entry.id;
+  assert.equal((await s.call("GET", path)).body.receivable, null);
+  const closed = await s.call("POST", "/api/receivables/" + bill.id + "/paid", { entry_id: entry.id });
+  assert.equal(closed.status, 200);
+  assert.deepEqual((await s.call("GET", path)).body.receivable, {
+    id: bill.id, client: bill.client, reference: bill.reference,
+    uri: "hoard://ledger/receivable/" + bill.id, path: "#/cobros?receivable=" + bill.id,
+  });
+});
+
 test("a legacy cross-currency payment proposal cannot settle an invoice", async () => {
   const s = await bootServer();
   try {
