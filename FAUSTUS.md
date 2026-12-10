@@ -17,7 +17,7 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 ## Buscar y vincular justificantes
 
-`find_family_documents` y `POST /api/family/documents/search` buscan documentos por el texto indicado en la memoria central. Devuelven título, app y dirección. El diálogo Vincular documento añade el resultado a un movimiento directamente. La dirección se puede introducir a mano y editar su etiqueta en el mismo diálogo.
+`find_family_documents` y `POST /api/family/documents/search` buscan documentos por el texto indicado en la memoria central. Devuelven título, app y dirección. El diálogo Vincular documento añade el resultado a un movimiento directamente. La dirección se puede introducir a mano y editar su etiqueta en el mismo diálogo. `publish_movement_document` y `POST /api/entries/:id/docs/publish` publican las dos direcciones como relación `purchase` en las referencias de la familia y en la memoria central. El diálogo informa de cada resultado por separado.
 
 ## Collection mail service
 

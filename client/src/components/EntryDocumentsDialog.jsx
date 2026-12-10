@@ -5,6 +5,7 @@ import { useCopilotContext } from "../copilot-hooks.js";
 import { rebaseForm } from "../copilot-context.js";
 import { Field } from "./ui.jsx";
 import FamilyDocumentSearch from "./FamilyDocumentSearch.jsx";
+import PublishDocumentLink from "./PublishDocumentLink.jsx";
 
 export default function EntryDocumentsDialog({ entry, currency, onClose, onSaved }) {
   const dialog = useRef(null), alive = useRef(false), version = useRef(0), currentRef = useRef("");
@@ -88,7 +89,10 @@ export default function EntryDocumentsDialog({ entry, currency, onClose, onSaved
       {docs.map(doc => <li key={doc.ref} className="text-[13px]">
         <div className="break-words">{doc.label || "Sin etiqueta"}</div>
         <div className="help [overflow-wrap:anywhere]">{doc.ref}</div>
-        <button type="button" className="btn btn-sm mt-1" onClick={() => choose(doc)} aria-label={`Cambiar etiqueta de ${doc.label || doc.ref}`}>Cambiar etiqueta</button>
+        <div className="mt-1 flex flex-wrap gap-2">
+          <button type="button" className="btn btn-sm" onClick={() => choose(doc)} aria-label={`Cambiar etiqueta de ${doc.label || doc.ref}`}>Cambiar etiqueta</button>
+          <PublishDocumentLink entryId={entry.id} address={doc.ref} />
+        </div>
       </li>)}
     </ul> : <p className="help mt-2">Este movimiento no tiene referencias guardadas.</p>}
     <FamilyDocumentSearch docs={docs} disabled={busy} onLink={linkCandidate} />
