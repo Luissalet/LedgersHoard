@@ -68,6 +68,9 @@ export function installReceivableRoutes(app) {
       .parse(withCents(req.body));
     res.json(rec.recordReceivablePayment(req.params.id, entry_id, { amount_cents, language: proposalLanguage(req, res) }));
   });
+  app.delete("/api/receivables/:id/payments/:paymentId", (req, res) => {
+    res.json(rec.unlinkReceivablePayment(req.params.id, req.params.paymentId, { language: proposalLanguage(req, res) }));
+  });
   app.patch("/api/receivables/:id", (req, res) => res.json(rec.present(rec.updateReceivable(req.params.id, withCents(req.body)))));
   app.delete("/api/receivables/:id", (req, res) => res.json(rec.deleteReceivable(req.params.id)));
   app.post("/api/receivables/:id/pause", (req, res) => {

@@ -399,6 +399,36 @@ test("a grouped income can be allocated across invoices and keeps its unapplied 
   assert.equal((await s.call("GET", "/api/entries")).body.total, 1);
 });
 
+test("unlinking an allocation reopens a settled invoice and releases that share of the income", async (t) => {
+  const s = await bootServer();
+  t.after(() => s.stop());
+  const date = today();
+  const { body: account } = await s.call("POST", "/api/accounts", { name: "Example bank", type: "bank" });
+  const create = (amount, reference) => s.call("POST", "/api/receivables", invoice({
+    amount, reference, issued_date: date, due_date: date,
+  }));
+  const { body: first } = await create("60,00", "EXAMPLE-A");
+  const { body: second } = await create("40,00", "EXAMPLE-B");
+  const base = (bill) => "/api/receivables/" + bill.id;
+  const { body: entry } = await s.call("POST", "/api/entries", { account_id: account.id, amount_cents: 10000 });
+  const firstLinked = await s.call("POST", base(first) + "/payments", { entry_id: entry.id });
+  assert.equal(firstLinked.body.receivable.status, "paid");
+  assert.equal((await s.call("POST", base(second) + "/payments", { entry_id: entry.id })).body.receivable.status, "paid");
+
+  const endpoint = base(first) + "/payments/" + firstLinked.body.payments[0].id;
+  const unlinked = await s.call("DELETE", endpoint);
+  assert.equal(unlinked.status, 200);
+  assert.equal(unlinked.body.receivable.status, "pending");
+  assert.equal(unlinked.body.receivable.remaining_cents, 6000);
+  assert.equal(unlinked.body.payments.length, 0);
+  assert.equal((await s.call("DELETE", endpoint)).body.receivable.remaining_cents, 6000);
+  const { body: movement } = await s.call("GET", "/api/entries/" + entry.id);
+  assert.deepEqual(movement.receivables.map((bill) => bill.id), [second.id]);
+  assert.equal(movement.receivable_available.cents, 6000);
+  const { body: agenda } = await s.call("GET", "/api/agenda/upcoming");
+  assert.ok(agenda.items.some((row) => row.url === unlinked.body.receivable.uri));
+});
+
 test("the detail of a payment movement links back to a legacy paid invoice", async (t) => {
   const s = await bootServer();
   t.after(() => s.stop());

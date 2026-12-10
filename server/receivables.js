@@ -386,6 +386,23 @@ export function recordReceivablePayment(id, entryId, { language, complete = fals
   return receivableDetail(id, { language });
 }
 
+export function unlinkReceivablePayment(id, paymentId, { language } = {}) {
+  transaction(() => {
+    const invoice = getReceivable(id) || fail("No existe esa factura.", 404);
+    const removed = db().prepare("DELETE FROM receivable_payments WHERE receivable_id = ? AND id = ?").run(invoice.id, paymentId);
+    if (!removed.changes) return;
+    if (invoice.status === "paid" && invoice.linked_cents === invoice.amount_cents) {
+      db().prepare(`UPDATE receivables SET status = 'pending', paid_date = NULL, paid_entry_id = NULL, updated_at = ?
+        WHERE id = ?`).run(now(), invoice.id);
+      db().prepare(`UPDATE receivable_notices SET state = 'discarded'
+        WHERE receivable_id = ? AND step = 0 AND state = 'draft'`).run(invoice.id);
+    } else {
+      db().prepare("UPDATE receivables SET updated_at = ? WHERE id = ?").run(now(), invoice.id);
+    }
+  });
+  return receivableDetail(id, { language });
+}
+
 export function deleteReceivable(id) {
   const current = getReceivable(id) || fail("No existe esa factura.", 404);
   db().prepare("DELETE FROM receivables WHERE id = ?").run(current.id);
@@ -683,7 +700,10 @@ export async function acceptProposal(id, { settings = receivableSettings(), lang
   const r = getReceivable(p.receivable_id) || fail("La factura de esa propuesta ya no existe.", 404);
   const { receivable } = recordReceivablePayment(r.id, p.entry_id, { language, complete: true });
   const draft = templateFor(receivable, 0, 0, settings);
-  const notice = insertNotice({ receivable_id: r.id, step: 0, channel: "email", subject: draft.subject, body: draft.body, state: "draft" });
+  const notice = insertNotice({ receivable_id: r.id, step: 0, channel: "email", subject: draft.subject, body: draft.body, state: "draft" })
+    || db().prepare(`UPDATE receivable_notices SET state = 'draft', subject = ?, body = ?, error = '', ts = ?
+      WHERE receivable_id = ? AND step = 0 AND state = 'discarded' RETURNING *`)
+      .get(draft.subject, draft.body, now(), r.id);
   return { receivable, notice: presentNotice(notice), entry_id: p.entry_id };
 }
 

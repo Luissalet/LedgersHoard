@@ -161,7 +161,7 @@ function PaymentCandidate({ payment, en, busy, onRecord }) {
   );
 }
 
-function Payments({ invoice, payments, busy, onRecord }) {
+function Payments({ invoice, payments, busy, onRecord, onUnlink }) {
   const language = familyLanguage();
   const en = language === "en";
   const [choosing, setChoosing] = useState(false);
@@ -203,7 +203,12 @@ function Payments({ invoice, payments, busy, onRecord }) {
               </a> : <span>{en ? "Deleted movement" : "Movimiento eliminado"}</span>}
               <span className="help block">{dateLabel(payment.date)}{payment.account && ` · ${payment.account}`}</span>
             </span>
-            <span className="income num">{payment.amount}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="income num">{payment.amount}</span>
+              <button type="button" className="btn btn-sm" disabled={busy}
+                aria-label={`${en ? "Unlink payment" : "Desvincular abono"} ${payment.amount}`}
+                onClick={() => onUnlink(payment.id, language)}>{en ? "Unlink" : "Desvincular"}</button>
+            </div>
           </li>
         ))}
       </ul>}
@@ -273,8 +278,11 @@ function Detail({ id, updatedAt, onChanged, busy, run }) {
         {r.notes && <><dt className="help">Notas</dt><FamilyLinks as="dd" key={r.notes}>{r.notes}</FamilyLinks></>}
       </dl>
 
-      <Payments invoice={r} payments={data.payments} busy={busy} onRecord={(entryId, amount, language) =>
-        act(() => api.receivables.recordPayment(r.id, entryId, amount, language), language === "en" ? "Income linked." : "Ingreso vinculado.")} />
+      <Payments invoice={r} payments={data.payments} busy={busy}
+        onRecord={(entryId, amount, language) =>
+          act(() => api.receivables.recordPayment(r.id, entryId, amount, language), language === "en" ? "Income linked." : "Ingreso vinculado.")}
+        onUnlink={(paymentId, language) =>
+          act(() => api.receivables.unlinkPayment(r.id, paymentId, language), language === "en" ? "Payment unlinked." : "Abono desvinculado.")} />
 
       {data.proposals.filter((p) => p.state === "pending").length > 0 && (
         <div className="rounded-md border p-3" style={{ background: "var(--warn-bg)", borderColor: "var(--line)" }}>
