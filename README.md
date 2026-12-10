@@ -30,7 +30,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 - A bank row that matches a movement already recorded from mail or typed by hand joins it instead of creating a second entry.
 
 **Reports and planning**
-- Summary: month picker, income / expense / net / balance tiles, budget bars per category, account balances, what the mail recorded this month and a projected balance at month end with its lines. The forecast includes outstanding invoice balances due from today. Each invoice line opens the bill, and a recurring income estimate for the same payer is skipped in that month.
+- Summary: month picker, income / expense / net / balance tiles, budget bars per category, account balances, what the mail recorded this month and a projected balance at month end with its lines. The forecast includes outstanding invoice balances due from today. Each invoice line opens the bill, and a recurring income estimate for the same payer is skipped in that month. For the current month, expand **If overdue invoices are paid** to see how collecting them would change the balance.
 - Month comparison against the previous month and the three-month average, total and per category.
 - Reports: 12-month income vs expense, expense by category, yearly report by month and category, and detection of recurring charges. Recurring and unusual charge reports link to the movements behind each result.
 - "Unusual charges": a repeated charge within days, a spike against the merchant's median, an extra charge from a monthly merchant, a large first charge. Signals to review, not proof of fraud.

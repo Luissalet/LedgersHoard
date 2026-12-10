@@ -30,7 +30,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 - Una fila del banco que coincide con un movimiento ya registrado desde el correo o a mano se une a él en lugar de crear un segundo movimiento.
 
 **Informes y previsión**
-- Resumen: selector de mes, tarjetas de ingresos / gastos / neto / saldo, barras de presupuesto por categoría, saldos de cuentas, lo que registró el correo este mes y el saldo previsto a fin de mes con sus partidas. La previsión incluye lo que queda por cobrar de las facturas que vencen desde hoy. Cada partida abre la factura y sustituye la estimación de ingreso del mismo pagador en ese mes.
+- Resumen: selector de mes, tarjetas de ingresos / gastos / neto / saldo, barras de presupuesto por categoría, saldos de cuentas, lo que registró el correo este mes y el saldo previsto a fin de mes con sus partidas. La previsión incluye lo que queda por cobrar de las facturas que vencen desde hoy. Cada partida abre la factura y sustituye la estimación de ingreso del mismo pagador en ese mes. En el mes actual, abre **Si cobras las facturas atrasadas** para ver cuánto cambiaría el saldo si llegan esos cobros.
 - Comparación del mes con el anterior y con la media de los tres anteriores, total y por categoría.
 - Informes de ingresos frente a gastos de 12 meses, gasto por categoría e informe anual por mes y categoría. Los informes de cargos recurrentes y fuera de lo normal enlazan a los movimientos en los que se basa cada resultado.
 - «Cargos fuera de lo normal»: un cargo repetido en pocos días, un pico frente a la mediana del comercio, un cargo extra de un comercio mensual, un primer cargo grande. Son señales para revisar, no prueba de fraude.

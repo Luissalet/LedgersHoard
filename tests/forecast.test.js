@@ -24,6 +24,27 @@ test("the monthly outlook counts outstanding invoice amounts instead of an estim
   assert.equal((await s.call("GET", "/api/entries")).body.total, 4);
 });
 
+test("overdue invoices provide a current-month collection alternative with direct addresses", async (t) => {
+  const s = await bootServer();
+  t.after(() => s.stop());
+  await s.call("POST", "/api/accounts", { name: "Example account", opening_balance: 100000 });
+  const create = (client, amount_cents, due_date) => s.call("POST", "/api/receivables", {
+    client, amount_cents, due_date, issued_date: "2026-10-01",
+  });
+  const { body: late } = await create("Example late invoice", 2500, "2026-10-07");
+  const { body: paused } = await create("Example paused invoice", 3500, "2026-10-06");
+  await s.call("POST", "/api/receivables/" + paused.id + "/pause", { paused: true });
+  await create("Example current invoice", 6000, "2026-10-10");
+
+  const forecast = forecastMonth({ month: "2026-10", today: "2026-10-10" });
+  assert.equal(forecast.expected_in_cents, 6000);
+  assert.equal(forecast.projected_end_cents, 106000);
+  assert.equal(forecast.overdue.amount_cents, 2500);
+  assert.equal(forecast.overdue.projected_end_cents, 108500);
+  assert.deepEqual(forecast.overdue.lines.map((line) => line.uri), ["hoard://ledger/receivable/" + late.id]);
+  assert.equal(forecastMonth({ month: "2026-11", today: "2026-10-10" }).overdue, undefined);
+});
+
 test("saved scenario projects by account without changing recorded entries", async () => {
   const s = await bootServer();
   try {

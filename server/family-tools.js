@@ -45,7 +45,7 @@ export const FAMILY_TOOLS = [
     (a) => attachDoc(a.tx_id, a.doc_ref, a.label)),
 
   tool("forecast_month",
-    "Projected balance at the end of a month: today, expected in and out, lines. Previsión del mes.\nmonth YYYY-MM (default current, up to 12 ahead). Starts from the recorded balance and adds outstanding amounts of invoices due from today, recurring income and spending, and the 3-month average of other spending. Invoice lines include the exact family URI. Amounts as numbers (and *_cents).\nSinónimos: cuánto me quedará a fin de mes, saldo previsto, proyección del mes, llegaré a fin de mes, previsión de caja",
+    "Projected balance at the end of a month: today, expected in and out, lines. Previsión del mes.\nmonth YYYY-MM (default current, up to 12 ahead). Starts from the recorded balance and adds outstanding amounts of invoices due from today, recurring income and spending, and the 3-month average of other spending. Invoice lines include the exact family URI. For the current month, overdue includes an alternative balance if overdue invoices are collected. Amounts as numbers (and *_cents).\nSinónimos: cuánto me quedará a fin de mes, saldo previsto, proyección del mes, llegaré a fin de mes, previsión de caja",
     z.object({ month: monthField }), RO,
     ({ month }) => forecastMonth({ month: month || thisMonth() })),
 
