@@ -9,12 +9,14 @@ const PATH = "/api/statement-closings";
 export default function StatementClosings({ version }) {
   const en = isEnglish();
   const id = useAddressParam("statement");
+  const historyRequested = useAddressParam("closings");
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(null);
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useCopilotRefresh(() => setAttempt((n) => n + 1));
+  useEffect(() => { if (historyRequested) setOpen(true); }, [historyRequested]);
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -43,7 +45,7 @@ export default function StatementClosings({ version }) {
 
   return <>
     <FamilyArrival id={id ? "statement-" + id : ""} title={closing ? `${closing.account_name} · ${formatDate(closing.at)}` : null}
-      ready={selected?.state === "missing" || selected?.state === "ready"} list="#/cuentas" uri={closing?.uri} />
+      ready={selected?.state === "missing" || selected?.state === "ready"} list="#/cuentas?closings=1" uri={closing?.uri} />
     {id && (!selected || selected.state === "loading") && <p className="help mb-3" role="status">{en ? "Loading statement…" : "Cargando cierre…"}</p>}
     {selected?.state === "error" && <p className="expense mb-3" role="alert">{en ? "Could not load the closing." : "No se pudo cargar el cierre."} <button type="button" className="btn-link" onClick={reload}>{retry}</button></p>}
     {closing && <article {...addressTarget("statement-" + closing.id)} className="panel mb-4 space-y-3">
@@ -52,7 +54,7 @@ export default function StatementClosings({ version }) {
       {closing.comparison ? <StatementResult result={closing.comparison} /> :
         <p className="help">{en ? "The account currency has changed since this closing." : "La moneda de la cuenta ha cambiado desde este cierre."}</p>}
     </article>}
-    <details className="panel mb-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details className="panel mb-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer font-semibold">{name}</summary>
       <div className="mt-3 space-y-2">
         {error && <p className="expense" role="alert">{en ? "Could not load closings." : "No se pudo cargar el historial."} <button type="button" className="btn-link" onClick={reload}>{retry}</button></p>}

@@ -48,15 +48,15 @@ export default function PaymentLookup({ accounts, onLinked }) {
       <Section title={en ? "Find a payment by amount" : "Buscar el pago de un importe"}>
         <p className="help mb-3">{en ? "Search five days either side of the date. A supporting document can be attached to a unique exact match."
           : "Busca gastos del mismo importe hasta cinco días antes o después de la fecha. Si indicas un justificante, se vincula cuando la coincidencia del día es única."}</p>
-        <form onSubmit={(event) => { event.preventDefault(); void search(); }} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[140px_160px_minmax(0,1fr)_160px] lg:items-end">
-          <Field label={en ? "Payment amount" : "Importe del pago"}><input className="field num" inputMode="decimal" placeholder={en ? "54.99" : "54,99"} value={form.amount} onChange={change("amount")} required /></Field>
-          <Field label={en ? "Reference date" : "Fecha de referencia"}><input className="field" type="date" value={form.date} onChange={change("date")} required /></Field>
-          <Field label={en ? "Merchant (optional)" : "Comercio (opcional)"}><input className="field" value={form.merchant} onChange={change("merchant")} maxLength={120} /></Field>
-          <Field label={en ? "Currency" : "Moneda"}><select className="field" value={form.currency} onChange={change("currency")}><option value="">{en ? "All currencies" : "Todas las monedas"}</option>{currencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select></Field>
-          <Field label={en ? "Document address (optional)" : "Dirección del justificante (opcional)"} className="lg:col-span-3">
+        <form onSubmit={(event) => { event.preventDefault(); void search(); }} className="grid grid-cols-2 gap-3 lg:grid-cols-[140px_160px_minmax(0,1fr)_160px] lg:items-end">
+          <Field className="min-w-0" label={en ? "Payment amount" : "Importe del pago"}><input className="field num" inputMode="decimal" placeholder={en ? "54.99" : "54,99"} value={form.amount} onChange={change("amount")} required /></Field>
+          <Field className="min-w-0" label={en ? "Reference date" : "Fecha de referencia"}><input className="field" type="date" value={form.date} onChange={change("date")} required /></Field>
+          <Field className="min-w-0" label={en ? "Merchant (optional)" : "Comercio (opcional)"}><input className="field" value={form.merchant} onChange={change("merchant")} maxLength={120} /></Field>
+          <Field className="min-w-0" label={en ? "Currency" : "Moneda"}><select className="field" value={form.currency} onChange={change("currency")}><option value="">{en ? "All currencies" : "Todas las monedas"}</option>{currencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select></Field>
+          <Field label={en ? "Document address (optional)" : "Dirección del justificante (opcional)"} className="col-span-2 lg:col-span-3">
             <input className="field min-w-0" value={form.doc_ref} onChange={change("doc_ref")} placeholder="hoard://" />
           </Field>
-          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? (en ? "Looking up payment…" : "Buscando…") :
+          <button type="submit" className="btn btn-primary col-span-2 lg:col-span-1" disabled={busy}>{busy ? (en ? "Looking up payment…" : "Buscando…") :
             form.doc_ref.trim() ? (en ? "Find and link" : "Buscar y vincular") : (en ? "Find matches" : "Buscar coincidencias")}</button>
         </form>
         {error && <p className="expense mt-3 text-[13px]" role="alert">{en ? "Could not finish the search or link." : "No se pudo completar la búsqueda o el vínculo."}</p>}
@@ -68,20 +68,23 @@ export default function PaymentLookup({ accounts, onLinked }) {
           {current.data.count > 0 && <p className="help mb-2">{current.data.state === "choose"
             ? (en ? "Choose the movement for this document." : "Elige el movimiento al que corresponde el justificante.")
             : (en ? `${current.data.count} matches, best scores first.` : `${current.data.count} coincidencias, ordenadas por puntuación.`)}</p>}
-          {current.data.matches.length ? <div className="overflow-x-auto"><table className="table">
-            <thead><tr><th>{en ? "Date" : "Fecha"}</th><th>{en ? "Merchant and account" : "Comercio y cuenta"}</th><th className="r">{en ? "Amount" : "Importe"}</th><th className="r">{en ? "Score" : "Puntuación"}</th><th></th></tr></thead>
-            <tbody>{current.data.matches.map((match) => <tr key={match.tx_id}>
-              <td className="num whitespace-nowrap">{dateLabel(match.date)}</td>
-              <td><strong>{match.merchant || (en ? "No description" : "Sin concepto")}</strong><div className="help">{match.account}</div></td>
-              <td className="r num whitespace-nowrap">{en ? new Intl.NumberFormat("en-GB", { style: "currency", currency: match.currency }).format(match.amount_cents / 100)
-                : formatCents(match.amount_cents, match.currency)}</td>
-              <td className="r num">{match.score}</td>
-              <td><div className="flex flex-wrap gap-2">
-                <a className="btn-link whitespace-nowrap" href={`#/movimientos?tx=${encodeURIComponent(match.tx_id)}`}>{en ? "Open movement" : "Abrir movimiento"}</a>
-                {current.data.state === "choose" && <button className="btn btn-sm whitespace-nowrap" type="button" disabled={busy} onClick={() => search(match.tx_id)}>{en ? "Link here" : "Vincular aquí"}</button>}
-              </div></td>
-            </tr>)}</tbody>
-          </table></div> : <p className="help">{en ? "No matching payments for this amount, date and currency." : "No hay pagos que coincidan con el importe, la fecha y la moneda."}</p>}
+          {current.data.matches.length ? <ul className="divide-y border-y" style={{ borderColor: "var(--line)" }} aria-label={en ? "Matching payments" : "Pagos candidatos"}>
+            {current.data.matches.map((match) => <li className="grid gap-x-4 gap-y-2 py-3 text-[13px] lg:grid-cols-[minmax(0,1fr)_auto_auto]" key={match.tx_id}>
+              <div className="min-w-0">
+                <strong className="break-words">{match.merchant || (en ? "No description" : "Sin concepto")}</strong>
+                <div className="help break-words"><time dateTime={match.date}>{dateLabel(match.date)}</time> · {match.account}</div>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-3 lg:flex-col lg:items-end">
+                <strong className="num">{en ? new Intl.NumberFormat("en-GB", { style: "currency", currency: match.currency }).format(match.amount_cents / 100)
+                  : formatCents(match.amount_cents, match.currency)}</strong>
+                <span className="help">{en ? "Score" : "Puntuación"} · {match.score}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <a className="btn btn-sm" href={`#/movimientos?tx=${encodeURIComponent(match.tx_id)}`}>{en ? "Open movement" : "Abrir movimiento"}</a>
+                {current.data.state === "choose" && <button className="btn btn-sm btn-primary" type="button" disabled={busy} onClick={() => search(match.tx_id)}>{en ? "Link here" : "Vincular aquí"}</button>}
+              </div>
+            </li>)}
+          </ul> : <p className="help">{en ? "No matching payments for this amount, date and currency." : "No hay pagos que coincidan con el importe, la fecha y la moneda."}</p>}
         </div>}
       </Section>
     </div>}
