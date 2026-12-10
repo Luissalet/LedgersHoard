@@ -21,6 +21,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 - En **Vincular documento**, busca en la memoria central y vincula un justificante en un paso. También puedes guardar una referencia `hoard://app/tipo/id` en un movimiento y editar su etiqueta. En **Movimientos**, pulsa la etiqueta del documento junto al concepto del movimiento. La app propietaria se abre si el Hub puede resolver su dirección. **Publicar vínculo** registra el enlace de vuelta al movimiento en las referencias de la familia y en la memoria central.
 
 - En la ficha de un gasto, **Conciliación de compras** muestra cantidades recibidas, líneas pagadas y pendientes, y el importe que queda por conciliar. Admite entregas parciales en la moneda del movimiento y abre sus justificantes.
+- El manifiesto anuncia que `reconcile_purchase` acepta entregas y artículos del inventario que envía la app de la casa (`homehoard/delivery`, `homehoard/item`), para que la familia pueda dirigirlos aquí.
 
 - En la ficha de un movimiento, **Enviar a análisis** crea una tabla en el proyecto elegido y envía esa revisión a análisis. La ficha permite abrir el conjunto confirmado o reintentar un envío pendiente.
 
