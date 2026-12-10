@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Field } from "./ui.jsx";
+import StatementEvidence from "./StatementEvidence.jsx";
 import { isEnglish, productRequest } from "../product-api.js";
 
 export default function BalanceCheck({ accounts, at }) {
@@ -37,13 +38,14 @@ export default function BalanceCheck({ accounts, at }) {
       </fieldset>
     </form>
     {error && <p className="expense" role="alert">{en ? "Could not compare balances. Check the amount and period and try again." : "No se pudieron comparar los saldos. Revisa el importe y el periodo y vuelve a intentarlo."}</p>}
-    {result && <div className="space-y-2" role="status">
-      <dl className="flex flex-wrap gap-x-6 gap-y-2 text-[13px]">
+    {result && <div className="space-y-3">
+      <dl className="flex flex-wrap gap-x-6 gap-y-2 text-[13px]" role="status">
         <div><dt className="help">{en ? "Statement" : "Extracto"}</dt><dd className="num font-semibold">{money(result.statement_cents)}</dd></div>
         <div><dt className="help">{en ? "Recorded" : "Registrado"}</dt><dd className="num font-semibold">{money(result.recorded_cents)}</dd></div>
         <div><dt className="help">{en ? "Difference (statement minus ledger)" : "Diferencia (extracto menos libro)"}</dt><dd className="num font-semibold">{result.matches ? (en ? "Balances match" : "Saldos cuadrados") : money(result.difference_cents)}</dd></div>
       </dl>
       <a className="btn" href={result.movements_path}>{en ? "Review entries in this period" : "Revisar movimientos del periodo"}</a>
+      <StatementEvidence result={result} money={money} />
     </div>}
   </section>;
 }
