@@ -136,8 +136,8 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
       </ul>}
       {docs.length > 0 && <div className="flex flex-wrap gap-2">{docs}</div>}
       {actions}
-      {entry.amount_cents < 0 && !isTransfer && <PurchaseReconciliation key={entry.id} entryId={entry.id} />}
-      <MovementDataset key={entry.id} entryId={entry.id} />
+      {entry.amount_cents < 0 && !isTransfer && <PurchaseReconciliation entryId={entry.id} />}
+      <MovementDataset entryId={entry.id} />
       {!isTransfer && <FamilyRelated txId={entry.id} version={entry.updated_at} privateItem={!entry.family_related} />}
       <div>{remove}</div>
     </article>
