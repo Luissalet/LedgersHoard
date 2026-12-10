@@ -97,7 +97,7 @@
     },
     "agenda": true,
     "handoffs": [
-      {"v": 1, "tool": "reconcile_purchase", "accepts": ["hermes/shipment", "cookhoard/collection", "homehoard/collection"], "result_kind": "ledger/tx"}
+      {"v": 1, "tool": "reconcile_purchase", "accepts": ["hermes/shipment", "cookhoard/collection", "homehoard/collection", "homehoard/delivery", "homehoard/item"], "result_kind": "ledger/tx"}
     ],
     "open": [
       {"uri": "hoard://ledger/tx/{id}", "path": "/#/movimientos?tx={id}"},
