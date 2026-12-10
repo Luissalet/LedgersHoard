@@ -1,4 +1,4 @@
-import { useAddressParam } from "../components/FamilyArrival.jsx";
+import { familyLanguage, useAddressParam } from "../components/FamilyArrival.jsx";
 import ImportBatch from "../components/ImportBatch.jsx";
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
@@ -20,6 +20,7 @@ export default function Importar() {
   const { accounts, categories, settings, refresh, notify } = useApp();
   const symbol = settings?.currency_symbol || "€";
   const active = accounts.filter((a) => !a.archived);
+  const en = familyLanguage() === "en";
   const [csv, setCsv] = useState("");
   const [filename, setFilename] = useState("");
   const [accountId, setAccountId] = useState(active[0]?.id || "");
@@ -78,6 +79,9 @@ export default function Importar() {
   };
 
   if (addressed) return <ImportBatch key={addressed} id={addressed} />;
+  const newRows = preview && preview.rows_new + (preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0);
+  const hasClosingBalance = preview?.ofx_statement?.statement_cents != null
+    && preview.ofx_currency === accounts.find((account) => account.id === accountId)?.currency;
 
   return (
     <Page title="Importar extracto" description="Pega el CSV del banco o elige el archivo CSV u OFX/QFX. Se detectan separador, cabecera, fechas y decimales; ajusta el mapeo si hace falta. Las filas ya importadas se omiten y los pagos que ya tenías apuntados (del correo o a mano) se casan con su fila del banco en vez de duplicarse.">
@@ -159,10 +163,11 @@ export default function Importar() {
                 {preview.rows_total > 20 && <p className="help mt-2">Se muestran las 20 primeras filas.</p>}
               </div>
               <div className="mt-4 flex items-center gap-3">
-                <button type="button" className="btn btn-primary" onClick={commit} disabled={busy || (preview.rows_new + (preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0)) === 0}>
-                  {preview.rows_new > 0 ? `Importar ${preview.rows_new} movimientos` : "Casar con lo apuntado"}{(preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0) > 0 && preview.rows_new > 0 ? ` y casar ${(preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0)}` : ""}
+                <button type="button" className="btn btn-primary" onClick={commit} disabled={busy || (!newRows && !hasClosingBalance)}>
+                  {!newRows && hasClosingBalance ? (en ? "Save statement for reconciliation" : "Guardar extracto para cuadrar")
+                    : preview.rows_new > 0 ? `Importar ${preview.rows_new} movimientos` : "Casar con lo apuntado"}{(preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0) > 0 && preview.rows_new > 0 ? ` y casar ${(preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0)}` : ""}
                 </button>
-                {(preview.rows_new + (preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0)) === 0 && <span className="help">Nada nuevo que importar.</span>}
+                {!newRows && !hasClosingBalance && <span className="help">Nada nuevo que importar.</span>}
               </div>
             </Section>
           )}

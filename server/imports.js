@@ -65,7 +65,7 @@ function analyse({ csv, mapping = {}, account_id = "" }) {
   }
   if (!ofx && mapping.amount) { delete merged.debit; delete merged.credit; }
   if (!ofx && (mapping.debit || mapping.credit)) delete merged.amount;
-  merged.delimiter = table.delimiter;
+  if (!ofx) merged.delimiter = table.delimiter;
   merged.hasHeader = table.hasHeader;
   const rows = mapRows(table.columns, table.data, merged);
   const seenInFile = new Set();
@@ -96,7 +96,7 @@ export function previewImport(input) {
   const manual = valid.filter((r) => !r.duplicate && r.manual_entry_id);
   return {
     format: table.format || "csv",
-    ...(table.format === "ofx" ? { ofx_currency: table.currency, ofx_account: table.account } : {}),
+    ...(table.format === "ofx" ? { ofx_currency: table.currency, ofx_account: table.account, ofx_statement: table.statement } : {}),
     delimiter: table.delimiter,
     hasHeader: table.hasHeader,
     columns: table.columns,
@@ -115,11 +115,12 @@ export function previewImport(input) {
 
 export function commitImport(input) {
   const data = importInput.parse(input);
-  if (!data.account_id || !getAccount(data.account_id)) throw Object.assign(new Error("Indica una cuenta existente para importar."), { status: 400 });
+  const account = data.account_id && getAccount(data.account_id);
+  if (!account) throw Object.assign(new Error("Indica una cuenta existente para importar."), { status: 400 });
   let category_id = data.category_id || null;
   if (category_id && !resolveCategory(category_id).category) category_id = null;
   return transaction(() => {
-    const { mapping, rows } = analyse(data);
+    const { mapping, rows, table } = analyse(data);
     let added = 0, skipped = 0, invalid = 0;
     const entries = [];
     const matchedEntries = [];
@@ -151,9 +152,14 @@ export function commitImport(input) {
     const insert = db().prepare("INSERT INTO import_movements (import_id, position, entry_id, outcome) VALUES (?, ?, ?, ?)");
     for (const link of linked) insert.run(id, ...link);
     const dates = rows.filter((row) => !row.error).map((row) => row.date).sort();
-    if (dates.length) db().prepare(`
-      INSERT INTO import_statement_context (import_id, account_id, period_from, closing_date) VALUES (?, ?, ?, ?)`
-    ).run(id, data.account_id, dates[0], dates.at(-1));
+    const statement = table.currency === account.currency ? table.statement : null;
+    const at = statement?.at || dates.at(-1);
+    if (at) {
+      const from = statement?.from || dates[0] || `${at.slice(0, 7)}-01`;
+      db().prepare(`
+        INSERT INTO import_statement_context (import_id, account_id, period_from, closing_date, statement_cents) VALUES (?, ?, ?, ?, ?)`
+      ).run(id, account.id, from <= at ? from : at, at, statement?.statement_cents ?? null);
+    }
     return {
       id, ...importAddress(id), rows_total: rows.length, rows_added: added, rows_skipped: skipped, rows_invalid: invalid, matched_mail: matchedEntries.length, matched_manual: manualEntries.length, mapping,
       entries: entries.slice(0, 50), matched_entries: matchedEntries.slice(0, 50), matched_manual_entries: manualEntries.slice(0, 50),

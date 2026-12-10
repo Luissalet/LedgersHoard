@@ -2,6 +2,8 @@
 // memo and the bank's transaction id. The import turns the rows into the same table a CSV gives, so duplicates, the
 // match with payments already recorded and the result are the same for both formats.
 
+import { parseAmount } from "./money.js";
+
 /** True when the text is an OFX/QFX statement rather than a CSV. */
 export function looksLikeOfx(text) {
   const head = String(text || "").slice(0, 4000).toUpperCase();
@@ -51,7 +53,18 @@ export function parseOfx(text) {
       type: tag(block, "TRNTYPE"),
     });
   }
-  return { currency, account, transactions };
+  const balances = [...body.matchAll(/<LEDGERBAL>([\s\S]*?)(?=<\/LEDGERBAL>|<AVAILBAL>|<\/(?:CC)?STMTRS>|$)/gi)];
+  const singleStatement = (body.match(/<(?:CC)?STMTRS>/gi) || []).length <= 1;
+  let statement = null;
+  if (singleStatement && balances.length <= 1) {
+    const ledger = balances[0]?.[1] || "";
+    const at = ofxDate(tag(ledger, "DTASOF")) || ofxDate(tag(body, "DTEND"));
+    if (at) statement = {
+      at, from: ofxDate(tag(body, "DTSTART")),
+      statement_cents: parseAmount(ofxAmount(tag(ledger, "BALAMT")), { decimal: "." }),
+    };
+  }
+  return { currency, account, transactions, statement };
 }
 
 export const OFX_COLUMNS = ["Fecha", "Importe", "Concepto", "Contraparte", "Id del banco"];
@@ -59,7 +72,7 @@ export const OFX_MAPPING = { date: "Fecha", amount: "Importe", description: "Con
 
 /** The statement as the table a CSV would give (see csv.js tabulate). */
 export function ofxTable(text) {
-  const { currency, account, transactions } = parseOfx(text);
+  const { currency, account, transactions, statement } = parseOfx(text);
   const data = transactions.map((t) => [t.date || "", t.amount, t.memo || t.payee, t.payee || t.memo, t.fitid]);
-  return { delimiter: "ofx", hasHeader: true, columns: OFX_COLUMNS, data, format: "ofx", currency, account };
+  return { delimiter: "ofx", hasHeader: true, columns: OFX_COLUMNS, data, format: "ofx", currency, account, statement };
 }
