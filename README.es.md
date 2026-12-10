@@ -17,7 +17,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 - Categorías de gasto e ingreso con categoría padre opcional, color y presupuesto mensual editable; la primera vez se crea un conjunto por defecto en español.
 - Tabla de movimientos con filtros (fechas, cuenta, categoría, texto libre, etiqueta parcial), fila de alta rápida, edición en línea, borrado con confirmación, editor de etiquetas, «Crear parecido» y carga progresiva con totales por moneda.
 - Transferencias entre cuentas (dos movimientos enlazados): cambian saldos, pero quedan fuera de ingresos, gastos y presupuestos.
-- **Buscar pago** encuentra gastos del mismo importe hasta cinco días antes o después de una fecha. Puedes filtrar por moneda y usar el comercio para ordenar las coincidencias.
+- **Buscar pago** encuentra gastos del mismo importe hasta cinco días antes o después de una fecha. Puedes filtrar por moneda y usar el comercio para ordenar las coincidencias. Si indicas la dirección de un justificante, se vincula al pago exacto o puedes elegir un candidato en los resultados.
 - En **Vincular documento**, busca en la memoria central y vincula un justificante en un paso. También puedes guardar una referencia `hoard://app/tipo/id` en un movimiento y editar su etiqueta. En **Movimientos**, pulsa la etiqueta del documento junto al concepto del movimiento. La app propietaria se abre si el Hub puede resolver su dirección. **Publicar vínculo** registra el enlace de vuelta al movimiento en las referencias de la familia y en la memoria central.
 
 - En la ficha de un gasto, **Conciliación de compras** muestra cantidades recibidas, líneas pagadas y pendientes, y el importe que queda por conciliar. Admite entregas parciales en la moneda del movimiento y abre sus justificantes.
@@ -99,7 +99,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 }
 ```
 
-`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 75 herramientas:
+`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 76 herramientas:
 
 | Área | Herramientas |
 | --- | --- |
@@ -115,7 +115,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 | Ventas | `income_from_sales` |
 | Objetivos de ahorro | `savings_goals`, `savings_goal_create`, `savings_goal_update`, `savings_goal_contribute` |
 | Cuadre y cierres de extractos | `compare_statement_balance`, `save_statement_closing`, `statement_closings` |
-| Justificantes | `find_family_documents`, `publish_movement_document` |
+| Justificantes | `find_family_documents`, `publish_movement_document`, `link_payment_document` |
 | Conciliación de compras | `reconcile_purchase`, `purchase_reconciliations`, `family_delivery_get` |
 | Envío a análisis | `movement_dataset_projects`, `movement_datasets`, `send_movement_dataset`, `retry_movement_dataset` |
 

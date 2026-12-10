@@ -13,9 +13,9 @@ import { BALANCE_CHECK_TOOL } from "./balance-check.js";
 import { STATEMENT_CLOSING_TOOLS } from "./statement-closings.js";
 import { PURCHASE_TOOLS } from "./purchase-reconciliation.js";
 import { DATASET_TOOLS } from "./movement-dataset.js";
-import { FAMILY_DOCUMENT_PUBLISH, FAMILY_DOCUMENT_SEARCH } from "./family-documents.js";
+import { FAMILY_DOCUMENT_PUBLISH, FAMILY_DOCUMENT_SEARCH, FAMILY_PAYMENT_DOCUMENT } from "./family-documents.js";
 
-export const FAMILY_INSTRUCTIONS = `Family: tx_find looks a movement up by amount and date (an invoice's, for example) and tx_attach_doc keeps the reference of a document of another app on it. forecast_month projects the balance at the end of a month from what repeats (subscriptions, recurring charges and income) plus the average of the other spending; it is a projection, not a promise. Shared expenses: split_add divides a movement the user paid among people (People's address book resolves names; a name that is not there is kept as written), splits_balance says who owes whom (positive: they owe the user) and split_settle records a payback; never settle more than is owed. income_from_sales books the sales of a Mercator import as income and is safe to repeat. report_year gives income and expense by month and category for a year. budget_status takes an optional category. Use savings_goals to see what the user has set aside and savings_goal_create, savings_goal_update or savings_goal_contribute to plan their saving without changing their accounts.`;
+export const FAMILY_INSTRUCTIONS = `Family: tx_find looks a movement up by amount and date (an invoice's, for example) and tx_attach_doc keeps the reference of a document of another app on it. forecast_month projects the balance at the end of a month from what repeats (subscriptions, recurring charges and income) plus the average of the other spending; it is a projection, not a promise. Shared expenses: split_add divides a movement the user paid among people (People's address book resolves names; a name that is not there is kept as written), splits_balance says who owes whom (positive: they owe the user) and split_settle records a payback; never settle more than is owed. income_from_sales books the sales of a Mercator import as income and is safe to repeat. report_year gives income and expense by month and category for a year. budget_status takes an optional category. Use link_payment_document to link a supporting document by the payment criteria or by its movement ID. Use savings_goals to see what the user has set aside and savings_goal_create, savings_goal_update or savings_goal_contribute to plan their saving without changing their accounts.`;
 
 const personSpec = z.object({
   person: z.string().trim().min(1).max(200).describe("People id (or hoard://people/person/<id>) or name"),
@@ -31,6 +31,7 @@ export const FAMILY_TOOLS = [
   ...STATEMENT_CLOSING_TOOLS,
   FAMILY_DOCUMENT_SEARCH,
   FAMILY_DOCUMENT_PUBLISH,
+  FAMILY_PAYMENT_DOCUMENT,
   tool("tx_find",
     "Find the movement that matches an amount and date, with a score. Buscar el movimiento de una factura.\nLooks for expense movements of exactly that amount within `days` (5) of the date; merchant and currency narrow it. matches[] is best first: score 1 is the same day and merchant, 0.8 or more is a strong match. amount is positive text or number; tx_id is the movement id.\nSinónimos: buscar movimiento, encontrar el pago de esta factura, a qué gasto corresponde, localizar cargo",
     z.object({ amount: amountField, date: z.string().min(8).max(30).describe("YYYY-MM-DD or DD/MM/YYYY"), merchant: z.string().max(120).optional(), days: z.number().int().min(0).max(60).default(5), currency: z.string().length(3).optional() }), RO,

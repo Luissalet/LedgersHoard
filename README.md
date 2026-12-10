@@ -17,7 +17,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 - Expense and income categories with optional parent, colour and an editable monthly budget; a Spanish default set is seeded on first run.
 - Entries table with filters (dates, account, category, free text, partial tag), quick-add row, inline edit, delete with confirmation, tag editor, "create a similar entry" and incremental loading with totals per currency.
 - Transfers between accounts (two linked entries): they change balances but are excluded from income, expense and budgets.
-- **Buscar pago** finds expenses of the exact amount up to five days before or after a date. You can filter by currency and use the merchant to rank matches.
+- **Buscar pago** finds expenses of the exact amount up to five days before or after a date. You can filter by currency and use the merchant to rank matches. Include a document address to attach it to the matching payment or choose a candidate from the results.
 - In **Vincular documento**, search the central memory and link a supporting document in one step, or save a `hoard://app/kind/id` reference on a movement and edit its label. In **Movimientos**, click the document label next to the entry description. The owning app opens if the Hub can resolve its address. Use **Publish link** to make the movement discoverable from the document through shared references and central memory.
 
 - On an expense's detail, **Purchase reconciliation** shows quantities received, paid and pending lines, and the remaining amount. It accepts partial receipts in the movement's currency and links their supporting documents.
@@ -99,7 +99,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 }
 ```
 
-`faustus-plugin.json` describes the app for Faustus, including the health check at `GET /api/health`, the launch hint and the MCP command. Ledger registers 75 tools:
+`faustus-plugin.json` describes the app for Faustus, including the health check at `GET /api/health`, the launch hint and the MCP command. Ledger registers 76 tools:
 
 | Area | Tools |
 | --- | --- |
@@ -115,7 +115,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 | Sales | `income_from_sales` |
 | Savings goals | `savings_goals`, `savings_goal_create`, `savings_goal_update`, `savings_goal_contribute` |
 | Statement comparison and closings | `compare_statement_balance`, `save_statement_closing`, `statement_closings` |
-| Supporting documents | `find_family_documents`, `publish_movement_document` |
+| Supporting documents | `find_family_documents`, `publish_movement_document`, `link_payment_document` |
 | Purchase reconciliation | `reconcile_purchase`, `purchase_reconciliations`, `family_delivery_get` |
 | Analysis datasets | `movement_dataset_projects`, `movement_datasets`, `send_movement_dataset`, `retry_movement_dataset` |
 
