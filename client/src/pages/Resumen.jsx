@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { Page, Section, MonthPicker, Empty } from "../components/ui.jsx";
+import UpcomingFinances from "../components/UpcomingFinances.jsx";
 import { formatCents, dateLabel, monthLabel, monthEnd, thisMonth, ACCOUNT_TYPES } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 
@@ -186,6 +187,11 @@ export default function Resumen() {
             <Tile label="Neto del mes" value={formatCents(summary.net, symbol)} tone={summary.net < 0 ? "expense" : "income"} />
             <Tile label="Saldo total" value={formatCents(total, symbol)} />
           </div>
+        </>
+      )}
+      <UpcomingFinances refreshToken={tick} />
+      {summary && (
+        <>
           <ForecastCard forecast={forecast} symbol={symbol} />
           {mail && mail.count > 0 && (
             <a href="#/correo" className="panel mb-5 flex flex-wrap items-baseline justify-between gap-2 no-underline" style={{ color: "inherit" }}>

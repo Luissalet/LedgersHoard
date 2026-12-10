@@ -19,7 +19,7 @@ import { installPurchaseRoutes } from "./purchase-reconciliation.js";
 import { installDatasetRoutes } from "./movement-dataset.js";
 import { linkPaymentDocument, publishMovementDocument, searchFamilyDocuments } from "./family-documents.js";
 import { installTxRelated } from "./related.js";
-import { agendaItems } from "./agenda.js";
+import { agendaItems, upcomingFinances } from "./agenda.js";
 import { mailSource } from "./mail-source.js";
 import { PAYMENT_SUBJECT_TERMS } from "./mail-engine.js";
 import { budgetWatch, startAlertLoop } from "./alerts.js";
@@ -73,6 +73,7 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   });
   makeAgentRoutes({ app: "ledger", tools: TOOLS, z, token, instructions: AGENT_INSTRUCTIONS, recordCall: family.recordCall }).install(app);
   // the family agenda (the hub's Today view and calendar), answered with this app's own token; before the catch-alls below
+  app.get("/api/agenda/upcoming", (req, res) => res.json(upcomingFinances(req.query)));
   family.installAgenda(app, (from, to, sphere) => agendaItems(from, to, sphere));
   const DIST = path.join(ROOT, "dist");
   if (serveStatic) installSpa(app, DIST, { express }); // also answers a JSON 404 for unknown /api routes

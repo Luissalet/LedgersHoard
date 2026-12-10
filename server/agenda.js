@@ -1,5 +1,8 @@
 // What Ledger puts on the family agenda (the hub's "Hoy" and the family calendar): subscription renewals and trial ends,
-// charges that repeat every month and are expected in the window, and money people have owed the user for over 30 days.
+// invoices due or overdue, recurring charges expected in the window, and shared debts older than 30 days.
+import { z } from "zod";
+import { db } from "./db.js";
+import { RO, tool } from "./agent-helpers.js";
 import { today as todayLocal, daysBetween, addMonthsToDate, addDays } from "./dates.js";
 import { formatCents } from "./money.js";
 import { listSubscriptions } from "./subscriptions.js";
@@ -9,9 +12,13 @@ import { oldDebts } from "./splits.js";
 import { appLink } from "./family.js";
 
 export const DEBT_AFTER_DAYS = 30;
-const money = (cents, currency = "EUR") => formatCents(cents, currency === "EUR" ? "€" : currency);
 const inRange = (day, from, to) => day >= from && day <= to;
-const PERIOD_TEXT = { monthly: "al mes", yearly: "al año", weekly: "a la semana", unknown: "" };
+const PERIOD_TEXT = {
+  es: { monthly: "al mes", yearly: "al año", weekly: "a la semana" },
+  en: { monthly: "per month", yearly: "per year", weekly: "per week" },
+};
+const PRIORITY_ORDER = { urgent: 0, high: 1, normal: 2, low: 3 };
+const target = (path) => ({ path, url: appLink(path) });
 
 export const LATE_GRACE_DAYS = 5;
 
@@ -32,49 +39,83 @@ export function renewalPriority(period, daysLeft) {
   return daysLeft <= 1 ? "normal" : "low";
 }
 
-export function agendaItems(from, to, _sphere = "", { today = todayLocal() } = {}) {
+export function agendaItems(from, to, _sphere = "", { today = todayLocal(), language = "es" } = {}) {
+  const en = language.toLowerCase().startsWith("en");
+  const periodText = PERIOD_TEXT[en ? "en" : "es"];
+  const money = (cents, currency = "EUR") => en
+    ? new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(cents / 100)
+    : formatCents(cents, currency === "EUR" ? "€" : currency);
   const items = [];
   const subs = listSubscriptions();
   for (const s of subs) {
-    const url = appLink("#/suscripciones?subscription=" + encodeURIComponent(s.id));
+    const link = target("#/suscripciones?subscription=" + encodeURIComponent(s.id));
     if (s.status === "cancelled" || s.status === "paused") continue;
-    const text = s.amount_cents ? `${money(s.amount_cents, s.currency)} ${PERIOD_TEXT[s.period] || ""}`.trim() : "";
+    const text = s.amount_cents ? `${money(s.amount_cents, s.currency)} ${periodText[s.period] || ""}`.trim() : "";
     if (s.trial_end_date && inRange(s.trial_end_date, from, to)) {
       const left = daysBetween(today, s.trial_end_date);
-      items.push({ id: `ledger:trial:${s.id}:${s.trial_end_date}`, title: `Termina la prueba de ${s.merchant}`, start: s.trial_end_date, all_day: true, kind: "deadline",
-        priority: left <= 1 ? "urgent" : left <= 3 ? "high" : "normal", url, detail: text ? `Después se cobra ${text}` : "Cancela antes si no quieres seguir" });
+      items.push({ id: `ledger:trial:${s.id}:${s.trial_end_date}`, title: en ? `Trial ends for ${s.merchant}` : `Termina la prueba de ${s.merchant}`, start: s.trial_end_date, all_day: true, kind: "deadline",
+        priority: left <= 1 ? "urgent" : left <= 3 ? "high" : "normal", ...link,
+        detail: text ? (en ? `Then ${text}` : `Después se cobra ${text}`) : (en ? "Review before the trial ends" : "Cancela antes si no quieres seguir") });
     }
     if (s.next_charge_date && s.next_charge_date !== s.trial_end_date) {
       const late = s.next_charge_date < today ? daysBetween(s.next_charge_date, today) : 0;
       if (late > 0 && late <= LATE_GRACE_DAYS && inRange(today, from, to)) {
         // a charge that was due a few days ago and has not shown up: worth a look, today
-        items.push({ id: `ledger:late:${s.id}:${s.next_charge_date}`, title: `No ha llegado el cobro de ${s.merchant}`, start: today, all_day: true, kind: "followup",
-          priority: "normal", url, detail: `Se esperaba el ${s.next_charge_date}${text ? " · " + text : ""}` });
+        items.push({ id: `ledger:late:${s.id}:${s.next_charge_date}`, title: en ? `Charge not seen for ${s.merchant}` : `No ha llegado el cobro de ${s.merchant}`, start: today, all_day: true, kind: "followup",
+          priority: "normal", ...link, detail: `${en ? "Expected on" : "Se esperaba el"} ${s.next_charge_date}${text ? " · " + text : ""}` });
       } else {
         const next = nextChargeFrom(s.next_charge_date, s.period, today);
         if (inRange(next.date, from, to)) {
-          items.push({ id: `ledger:renewal:${s.id}:${next.date}`, title: `${s.merchant} se renueva`, start: next.date, all_day: true, kind: "renewal",
-            priority: renewalPriority(s.period, daysBetween(today, next.date)), url,
-            detail: next.estimated ? `${text}${text ? " · " : ""}fecha estimada` : text });
+          items.push({ id: `ledger:renewal:${s.id}:${next.date}`, title: en ? `${s.merchant} renews` : `${s.merchant} se renueva`, start: next.date, all_day: true, kind: "renewal",
+            priority: renewalPriority(s.period, daysBetween(today, next.date)), ...link,
+            detail: next.estimated ? `${text}${text ? " · " : ""}${en ? "Estimated date" : "fecha estimada"}` : text });
         }
       }
     }
+  }
+  const receivables = db().prepare(`SELECT id, client, due_date, amount_cents, currency FROM receivables
+    WHERE status = 'pending' AND ((due_date >= ? AND due_date BETWEEN ? AND ?) OR (? AND due_date < ?))`)
+    .all(today, from, to, Number(inRange(today, from, to)), today);
+  for (const invoice of receivables) {
+    const overdue = invoice.due_date < today;
+    const id = encodeURIComponent(invoice.id);
+    const label = overdue ? (en ? "Overdue invoice" : "Cobro vencido") : (en ? "Invoice due" : "Vence un cobro");
+    const amount = money(invoice.amount_cents, invoice.currency);
+    items.push({ id: `ledger:receivable:${invoice.id}`, title: `${label}: ${invoice.client}`, start: overdue ? today : invoice.due_date,
+      all_day: true, kind: overdue ? "followup" : "deadline", priority: overdue || invoice.due_date === today ? "urgent" : "normal",
+      path: `#/cobros?receivable=${id}`, url: `hoard://ledger/receivable/${id}`,
+      detail: overdue ? `${amount} · ${en ? "Due on" : "Venció el"} ${invoice.due_date}` : amount });
   }
   // charges that repeat without being a subscription: the next one after the last seen, when it falls in the window
   for (const c of recurringCandidates({ to: today.slice(0, 7), months: 12 }).candidates) {
     if (c.variable || subs.some((s) => merchantMatches(c.counterparty, s.merchant) || merchantKey(c.counterparty) === s.merchant_key)) continue;
     const next = addMonthsToDate(c.last_date, c.frequency === "quarterly" ? 3 : 1);
     if (!inRange(next, from, to) || next < today) continue;
-    items.push({ id: `ledger:expected:${merchantKey(c.counterparty)}:${next}`, title: `Cargo previsto: ${c.counterparty}`, start: next, all_day: true, kind: "other",
-      priority: "low", url: appLink("#/movimientos"), detail: money(c.latest_amount_cents, c.currency) });
+    items.push({ id: `ledger:expected:${merchantKey(c.counterparty)}:${next}`, title: en ? `Expected charge: ${c.counterparty}` : `Cargo previsto: ${c.counterparty}`, start: next, all_day: true, kind: "other",
+      priority: "low", ...target(`#/movimientos?${new URLSearchParams({ from: "", text: c.counterparty })}`),
+      detail: money(c.latest_amount_cents, c.currency) });
   }
   // what people owe the user for over a month: shown today (and every day it stays open) while the window reaches today
   if (inRange(today, from, to)) {
     for (const d of oldDebts(DEBT_AFTER_DAYS, today)) {
-      items.push({ id: `ledger:debt:${d.person_ref || d.person}:${d.since}`, title: `${d.person} te debe ${d.balance}`, start: today, all_day: true, kind: "followup",
-        priority: daysBetween(d.since, today) > 90 ? "high" : "normal", url: appLink("#/compartidos"), detail: `Desde el ${d.since}` });
+      items.push({ id: `ledger:debt:${d.person_ref || d.person}:${d.since}`, title: en ? `${d.person} owes you ${d.balance}` : `${d.person} te debe ${d.balance}`, start: today, all_day: true, kind: "followup",
+        priority: daysBetween(d.since, today) > 90 ? "high" : "normal", ...target("#/compartidos"),
+        detail: `${en ? "Since" : "Desde el"} ${d.since}` });
     }
   }
-  return items.sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
+  return items.sort((a, b) => a.start.localeCompare(b.start) ||
+    PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || a.title.localeCompare(b.title));
 }
+
+const agendaInput = z.object({ language: z.string().default("es") });
+
+export function upcomingFinances(input = {}) {
+  const { language } = agendaInput.parse(input);
+  const from = todayLocal();
+  const to = addDays(from, 14);
+  return { from, to, items: agendaItems(from, to, "", { today: from, language }) };
+}
+
+export const UPCOMING_FINANCES_TOOL = tool("upcoming_finances",
+  "Upcoming financial due dates. Próximos vencimientos de Ledger.\nLists invoices, subscriptions, expected charges and shared debts with direct links.\nSinónimos: agenda de pagos, cobros vencidos, recibos próximos", agendaInput, RO, upcomingFinances);
 

@@ -10,6 +10,7 @@ import { amountField, monthField, tool, RO } from "./agent-helpers.js";
 import { thisMonth } from "./dates.js";
 import { SAVINGS_TOOLS } from "./savings-goals.js";
 import { BALANCE_CHECK_TOOL } from "./balance-check.js";
+import { UPCOMING_FINANCES_TOOL } from "./agenda.js";
 import { STATEMENT_CLOSING_TOOLS } from "./statement-closings.js";
 import { PURCHASE_TOOLS } from "./purchase-reconciliation.js";
 import { DATASET_TOOLS } from "./movement-dataset.js";
@@ -28,6 +29,7 @@ export const FAMILY_TOOLS = [
   ...PURCHASE_TOOLS,
   ...DATASET_TOOLS,
   BALANCE_CHECK_TOOL,
+  UPCOMING_FINANCES_TOOL,
   ...STATEMENT_CLOSING_TOOLS,
   FAMILY_DOCUMENT_SEARCH,
   FAMILY_DOCUMENT_PUBLISH,
