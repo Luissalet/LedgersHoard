@@ -96,6 +96,9 @@
       }
     },
     "agenda": true,
+    "handoffs": [
+      {"v": 1, "tool": "reconcile_purchase", "accepts": ["hermes/shipment", "cookhoard/collection", "homehoard/collection"], "result_kind": "ledger/tx"}
+    ],
     "open": [
       {"uri": "hoard://ledger/tx/{id}", "path": "/#/movimientos?tx={id}"},
       {"uri": "hoard://ledger/account/{id}", "path": "/#/cuentas?account={id}"},

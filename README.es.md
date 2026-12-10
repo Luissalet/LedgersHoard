@@ -20,6 +20,8 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 - **Buscar pago** encuentra gastos del mismo importe hasta cinco días antes o después de una fecha. Puedes filtrar por moneda y usar el comercio para ordenar las coincidencias.
 - En **Vincular documento**, busca en la memoria central y vincula un justificante en un paso. También puedes guardar una referencia `hoard://app/tipo/id` en un movimiento y editar su etiqueta. En **Movimientos**, pulsa la etiqueta del documento junto al concepto del movimiento. La app propietaria se abre si el Hub puede resolver su dirección. **Publicar vínculo** registra el enlace de vuelta al movimiento en las referencias de la familia y en la memoria central.
 
+- En la ficha de un gasto, **Conciliación de compras** muestra cantidades recibidas, líneas pagadas y pendientes, y el importe que queda por conciliar. Admite entregas parciales en la moneda del movimiento y abre sus justificantes.
+
 **Importación**
 - CSV del banco: se detectan separador, cabecera, formatos de fecha, coma decimal y columnas separadas de cargo/abono; el mapeo se puede corregir, la vista previa muestra duplicados y repetir una importación es seguro.
 - Extractos OFX/QFX.

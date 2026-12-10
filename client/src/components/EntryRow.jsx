@@ -4,6 +4,7 @@ import { useCopilotContext } from "../copilot-hooks.js";
 import { formatCents, centsToText, dateLabel } from "../format.js";
 import FamilyLinks, { FamilyAnchor, hasFamilyUri } from "./FamilyLinks.jsx";
 import FamilyRelated from "./FamilyRelated.jsx";
+import PurchaseReconciliation from "./PurchaseReconciliation.jsx";
 import { addressTarget } from "./FamilyArrival.jsx";
 
 const CategorySelect = ({ value, onChange, categories, className = "" }) => (
@@ -134,6 +135,7 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
       </ul>}
       {docs.length > 0 && <div className="flex flex-wrap gap-2">{docs}</div>}
       {actions}
+      {entry.amount_cents < 0 && !isTransfer && <PurchaseReconciliation key={entry.id} entryId={entry.id} />}
       {!isTransfer && <FamilyRelated txId={entry.id} version={entry.updated_at} privateItem={!entry.family_related} />}
       <div>{remove}</div>
     </article>
