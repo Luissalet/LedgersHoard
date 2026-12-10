@@ -22,6 +22,13 @@ test("the monthly outlook counts outstanding invoice amounts instead of an estim
   assert.deepEqual(projected.lines.map((line) => [line.kind, line.amount_cents, line.uri]),
     [["receivable", 6000, "hoard://ledger/receivable/" + invoice.id]]);
   assert.equal((await s.call("GET", "/api/entries")).body.total, 4);
+
+  const { body: finalPayment } = await entry("2026-10-10", 6000, "Example second transfer");
+  const settled = await s.call("POST", "/api/receivables/" + invoice.id + "/payments", { entry_id: finalPayment.id });
+  assert.equal(settled.body.receivable.status, "paid");
+  const afterSettlement = forecastMonth({ month: "2026-10", today: "2026-10-10" });
+  assert.equal(afterSettlement.expected_in_cents, 0);
+  assert.equal(afterSettlement.projected_end_cents, 140000);
 });
 
 test("overdue invoices provide a current-month collection alternative with direct addresses", async (t) => {
