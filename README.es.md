@@ -53,7 +53,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 **Cobros (facturas que emites)**
 - Facturas con cliente, concepto, importe, vencimiento, referencia e instrucciones de pago.
 - Por defecto, Ledger prepara un recordatorio sencillo tras 1 día de retraso y otro más firme tras 7, y genera una notificación interna tras 14 días. Los plazos se pueden cambiar. Puedes editar y enviar los borradores mediante el servicio de correo del Hub. El envío automático está desactivado por defecto y Ledger conserva el borrador editable si el servicio no confirma el envío.
-- Abre una factura y elige **Vincular ingreso** para conciliar abonos ya registrados en el libro. La ficha muestra lo cobrado, lo que queda por cobrar y un enlace a cada movimiento. Las propuestas buscan ingresos que coincidan con el saldo pendiente en la misma divisa. La agenda financiera muestra el saldo pendiente. Puedes repartir un ingreso entre varias facturas con el importe sugerido o con el que elijas. La ficha del ingreso muestra las facturas vinculadas y el importe aplicado a cada una. Pulsa **Desvincular** junto a un abono para recuperar ese importe. Si el abono había liquidado la factura, esta vuelve a la lista de pendientes.
+- Abre una factura y elige **Vincular ingreso** para conciliar abonos ya registrados en el libro. La ficha muestra lo cobrado, lo que queda por cobrar y un enlace a cada movimiento. Las propuestas buscan ingresos que coincidan con el saldo pendiente en la misma divisa. La agenda financiera muestra el saldo pendiente. Puedes repartir un ingreso entre varias facturas con el importe sugerido o con el que elijas. Desde la ficha del ingreso, usa **Aplicar a factura** para buscar y pagar facturas pendientes por cliente, referencia o concepto. La ficha muestra las facturas vinculadas, lo aplicado a cada una y cuánto queda para otro abono. Pulsa **Desvincular** junto a un abono para recuperar ese importe. Si el abono había liquidado la factura, esta vuelve a la lista de pendientes.
 
 **Ingresos por ventas**
 - Registra el ingreso de un lote de ventas de la app de ventas de la familia, un movimiento por moneda y día, de forma idempotente.
@@ -114,7 +114,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 | Correo | `mail_status`, `mail_scan`, `mail_review`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
 | Suscripciones y avisos | `subscriptions_list`, `subscription_create`, `subscription_update`, `subscriptions_upcoming`, `subscription_delete`, `alert_settings`, `ledger_notifications` |
 | Gastos compartidos | `split_add`, `splits_balance`, `split_settle` |
-| Facturas emitidas | `receivables_list`, `receivable_add`, `receivable_update`, `receivables_check`, `receivable_drafts`, `receivable_send`, `receivable_record_payment`, `receivable_unlink_payment`, `receivable_mark_paid` |
+| Facturas emitidas | `receivables_list`, `receivable_add`, `receivable_update`, `receivables_check`, `receivable_drafts`, `receivable_send`, `receivable_payment_candidates`, `receivable_record_payment`, `receivable_unlink_payment`, `receivable_mark_paid` |
 | Ventas | `income_from_sales` |
 | Objetivos de ahorro | `savings_goals`, `savings_goal_create`, `savings_goal_update`, `savings_goal_contribute` |
 | Cuadre y cierres de extractos | `compare_statement_balance`, `save_statement_closing`, `statement_closings`, `statement_document_review` |
