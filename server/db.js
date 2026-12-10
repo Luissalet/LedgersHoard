@@ -255,6 +255,21 @@ const MIGRATIONS = [
   );
   CREATE INDEX savings_contributions_goal ON savings_contributions(goal_id, date);
   `,
+  `
+  CREATE TABLE purchase_reconciliations (
+    request_id TEXT PRIMARY KEY,
+    digest TEXT NOT NULL,
+    entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    currency TEXT NOT NULL,
+    paid_minor INTEGER NOT NULL,
+    origin TEXT NOT NULL,
+    document TEXT NULL,
+    lines TEXT NOT NULL,
+    result TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX purchase_reconciliations_entry ON purchase_reconciliations(entry_id, currency);
+  `,
 ];
 
 /** The migration that re-keys the merchants (its number is what the tests replay). */

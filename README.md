@@ -20,6 +20,8 @@ It is one app of the Hoard family and works on its own. Through family services 
 - **Buscar pago** finds expenses of the exact amount up to five days before or after a date. You can filter by currency and use the merchant to rank matches.
 - In **Vincular documento**, search the central memory and link a supporting document in one step, or save a `hoard://app/kind/id` reference on a movement and edit its label. In **Movimientos**, click the document label next to the entry description. The owning app opens if the Hub can resolve its address. Use **Publish link** to make the movement discoverable from the document through shared references and central memory.
 
+- On an expense's detail, **Purchase reconciliation** shows quantities received, paid and pending lines, and the remaining amount. It accepts partial receipts in the movement's currency and links their supporting documents.
+
 **Import**
 - Bank CSV: delimiter, header row, date formats, decimal comma and separate debit/credit columns are detected; the mapping can be corrected, the preview shows duplicates, and repeating an import is safe.
 - OFX/QFX statements.

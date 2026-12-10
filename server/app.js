@@ -14,6 +14,7 @@ import { TOOLS, AGENT_INSTRUCTIONS } from "./agent-tools.js";
 import { installFamilyRoutes } from "./family-routes.js";
 import { installSavingsRoutes } from "./savings-goals.js";
 import { compareStatement } from "./balance-check.js";
+import { installPurchaseRoutes } from "./purchase-reconciliation.js";
 import { publishMovementDocument, searchFamilyDocuments } from "./family-documents.js";
 import { installTxRelated } from "./related.js";
 import { agendaItems } from "./agenda.js";
@@ -54,6 +55,7 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installReceivableRoutes(app);
   installFamilyRoutes(app);
   installSavingsRoutes(app);
+  installPurchaseRoutes(app);
   app.post("/api/accounts/compare-statement", (req, res) => res.json(compareStatement(req.body)));
   // «Related across the family» on one movement and family links: the question is built here from the concept's words only.
   installTxRelated(app);

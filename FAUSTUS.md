@@ -19,6 +19,10 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `find_family_documents` y `POST /api/family/documents/search` buscan documentos por el texto indicado en la memoria central. Devuelven título, app y dirección. El diálogo Vincular documento añade el resultado a un movimiento directamente. La dirección se puede introducir a mano y editar su etiqueta en el mismo diálogo. `publish_movement_document` y `POST /api/entries/:id/docs/publish` publican las dos direcciones como relación `purchase` en las referencias de la familia y en la memoria central. El diálogo informa de cada resultado por separado.
 
+## Conciliación de compras
+
+`reconcile_purchase` y `POST /api/family/reconcile-purchase` aplican entregas parciales a un gasto en su propia moneda. La entrega v1 conserva las líneas con sus referencias, el origen, el justificante y sus revisiones y localizadores. Las líneas con importe cero quedan pendientes. `family_delivery_get` recupera por `request_id` el resultado confirmado. `purchase_reconciliations` lista el detalle de un movimiento, con el importe aplicado y el pendiente en unidades menores de su moneda. La ficha del movimiento muestra las líneas y permite conciliar y abrir el justificante.
+
 ## Collection mail service
 
 `receivable_send` and the Cobros Enviar control use `mailSend(..., {mode:"send"})` from shared `fam-services.js`. Only `ok:true, state:"sent", sent:true` marks the notice sent. Errors, saved drafts and uncertain SMTP replies retain its editable text and error for review. Concurrent sends of one notice are rejected, as are discarded notices and reminders for paused/paid invoices (a thank-you draft for a paid invoice is valid).
