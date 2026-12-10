@@ -13,7 +13,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 ## Qué hace
 
 **Movimientos y cuentas**
-- Cuentas (efectivo, banco, tarjeta, ahorro, otra) con su moneda y saldo inicial. Archiva las cuentas que tengan movimientos o supuestos de previsión vinculados. En **Cuentas > Consultar saldo a una fecha** puedes ver el saldo registrado de cada cuenta hasta la fecha elegida, incluida, en su propia moneda. Introduce el saldo de cierre de un extracto para ver la diferencia y abrir los movimientos de esa cuenta y periodo.
+- Cuentas (efectivo, banco, tarjeta, ahorro, otra) con su moneda y saldo inicial. Archiva las cuentas que tengan movimientos o supuestos de previsión vinculados. En **Cuentas > Consultar saldo a una fecha** puedes ver el saldo registrado de cada cuenta hasta la fecha elegida, incluida, en su propia moneda. Introduce el saldo de cierre de un extracto para ver la diferencia y abrir los movimientos de esa cuenta y periodo. Desde el cuadre puedes abrir los justificantes del periodo en sus aplicaciones.
 - Categorías de gasto e ingreso con categoría padre opcional, color y presupuesto mensual editable; la primera vez se crea un conjunto por defecto en español.
 - Tabla de movimientos con filtros (fechas, cuenta, categoría, texto libre, etiqueta parcial), fila de alta rápida, edición en línea, borrado con confirmación, editor de etiquetas, «Crear parecido» y carga progresiva con totales por moneda.
 - Transferencias entre cuentas (dos movimientos enlazados): cambian saldos, pero quedan fuera de ingresos, gastos y presupuestos.

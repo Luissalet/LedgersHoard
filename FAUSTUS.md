@@ -13,7 +13,7 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 ## Cuadre de extractos
 
-`compare_statement_balance` y `POST /api/accounts/compare-statement` comparan `statement_balance` con el saldo de `account_id` a fecha `at`. `from` indica el inicio del periodo que se quiere revisar. La diferencia es el saldo del extracto menos el del libro, en céntimos. La acción de Cuentas enlaza a los movimientos del periodo.
+`compare_statement_balance` y `POST /api/accounts/compare-statement` comparan `statement_balance` con el saldo de `account_id` a fecha `at`. `from` indica el inicio del periodo que se quiere revisar. La diferencia es el saldo del extracto menos el del libro, en céntimos. La acción de Cuentas enlaza a los movimientos del periodo y abre sus justificantes. `evidence` devuelve los movimientos recientes con direcciones de justificantes dentro de la cuenta y fechas elegidas.
 
 ## Buscar y vincular justificantes
 
