@@ -11,6 +11,10 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `savings_goals` lista los objetivos o devuelve uno con su historial. `savings_goal_create` fija un importe y una moneda, `savings_goal_update` cambia el objetivo o lo archiva, y `savings_goal_contribute` registra aportaciones positivas y retiradas negativas. El progreso y la aportación mensual estimada se devuelven en céntimos. La misma función está en Objetivos de ahorro y en `/api/savings-goals`.
 
+## Próximos vencimientos
+
+`upcoming_finances` y `GET /api/agenda/upcoming` devuelven los vencimientos y sus enlaces hasta dos semanas desde hoy. Resumen usa la misma agenda que se comparte con la familia. Los cobros pendientes próximos aparecen en su fecha y los vencidos figuran hoy con dirección directa a su ficha. Los pagados y pausados quedan fuera de la agenda de cobros.
+
 ## Cuadre de extractos
 
 `compare_statement_balance` y `POST /api/accounts/compare-statement` comparan `statement_balance` con el saldo de `account_id` a fecha `at`. `from` indica el inicio del periodo que se quiere revisar. La diferencia es el saldo del extracto menos el del libro, en céntimos. La acción de Cuentas enlaza a los movimientos del periodo y abre sus justificantes. `evidence` devuelve los movimientos recientes con direcciones de justificantes dentro de la cuenta y fechas elegidas.

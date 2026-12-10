@@ -58,6 +58,9 @@ It is one app of the Hoard family and works on its own. Through family services 
 **Income from sales**
 - Books the income of a sales batch from the family's sales app, one entry per currency and day, idempotent.
 
+**Financial agenda**
+- **Upcoming due dates** in Summary lists outstanding invoices, renewals, expected charges and shared debts through the next two weeks. Each item opens its Ledger view.
+
 ## Run it
 
 Requires Node.js 22.13 or later (it uses the built-in `node:sqlite`). No native modules, no Docker.
@@ -99,13 +102,13 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 }
 ```
 
-`faustus-plugin.json` describes the app for Faustus, including the health check at `GET /api/health`, the launch hint and the MCP command. Ledger registers 79 tools:
+`faustus-plugin.json` describes the app for Faustus, including the health check at `GET /api/health`, the launch hint and the MCP command. Ledger registers 80 tools:
 
 | Area | Tools |
 | --- | --- |
 | Accounts and categories | `list_accounts`, `upsert_account`, `list_categories`, `upsert_category`, `set_budget` |
 | Entries | `add_entry`, `list_entries`, `search_entries`, `update_entry`, `delete_entry`, `transfer`, `balance`, `tx_find`, `tx_attach_doc` |
-| Reports | `summary`, `budget_status`, `months_report`, `report_year`, `month_compare`, `recurring_candidates`, `spending_anomalies`, `mail_spending` |
+| Reports | `upcoming_finances`, `summary`, `budget_status`, `months_report`, `report_year`, `month_compare`, `recurring_candidates`, `spending_anomalies`, `mail_spending` |
 | Forecast | `forecast_month`, `list_scenarios`, `get_scenario`, `create_scenario`, `add_scenario_line`, `update_scenario_line`, `delete_scenario_line`, `cash_forecast`, `compare_cash_forecasts` |
 | CSV and OFX/QFX import | `import_csv_preview`, `import_csv_commit` |
 | Mail | `mail_status`, `mail_scan`, `mail_review`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
@@ -127,7 +130,7 @@ Read the catalogue with `GET /api/agent/tools` and call a tool with `POST /api/a
 
 - **Copilot**: every page has a floating Faustus button that opens the assistant in a side panel. The conversation lives in Faustus; this app relays it and tells the assistant which page, month, filters and open form you are looking at. When the assistant finishes a turn the page reloads its data in place without losing what you typed.
 - **App Dock**: opened beside a Faustus chat, the page registers `ledger_open`, `ledger_filter` and `ledger_view` so the assistant can open records, apply filters and switch sections.
-- **Hub** handles the mail gateway, notifications (quiet hours and phone), the address book for shared expenses and the family agenda. `GET /api/family/agenda` uses Ledger's bearer token and includes renewals, trial ends, expected charges and old shared debts.
+- **Hub** handles the mail gateway, notifications (quiet hours and phone), the address book for shared expenses and the family agenda. `GET /api/family/agenda` uses Ledger's bearer token and includes invoices due and overdue, renewals, trial ends, expected charges and old shared debts.
 - **Skills**: `faustus-plugin.json` names the family skill `household-ledger-month-close`. When skills are installed for Ledger, the MCP bridge also exposes `skills_list` and `skill_read`. Set `HOARD_SKILLS=0` to disable those MCP tools.
 
 All of these are optional: with the hub or Faustus away, every local feature still works and the ones that need another app say so.
