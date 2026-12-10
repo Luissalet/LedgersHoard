@@ -105,6 +105,19 @@ export function present(r, { today = todayLocal() } = {}) {
   };
 }
 
+export function outstandingReceivableLines({ currency, from = null, to }) {
+  const rows = db().prepare(`
+    SELECT id, client, reference, due_date, remaining_cents FROM receivable_balances
+    WHERE status = 'pending' AND currency = ? AND remaining_cents > 0
+      AND due_date <= ? AND (? IS NULL OR due_date >= ?)
+    ORDER BY due_date, client, id`
+  ).all(currency, to, from, from);
+  return rows.map(({ id, client, reference, due_date, remaining_cents }) => ({
+    kind: "receivable", source: id, label: client, reference, date: due_date, currency,
+    amount_cents: remaining_cents, ...receivableAddress(id),
+  }));
+}
+
 export function getReceivable(id) {
   return row(db().prepare("SELECT * FROM receivable_balances WHERE id = ?").get(String(id || "")));
 }
