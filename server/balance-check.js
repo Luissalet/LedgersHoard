@@ -29,5 +29,5 @@ export function compareStatement(input) {
 }
 
 export const BALANCE_CHECK_TOOL = tool("compare_statement_balance",
-  "Compare a bank statement's closing balance with the recorded balance for an account on that date. Returns the signed difference (statement minus ledger) and a link to the period's entries.",
+  "Compare a statement balance. Cuadrar saldo de extracto.\nReturns the closing difference (statement minus ledger) and a link to the period's entries.\nSinónimos: cuadrar extracto, comprobar saldo bancario, diferencias de saldo",
   checkInput, RO, compareStatement);

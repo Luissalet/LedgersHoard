@@ -106,9 +106,9 @@ export function installPurchaseRoutes(app) {
 }
 
 export const PURCHASE_TOOLS = [
-  tool("reconcile_purchase", "Apply paid purchase lines to an existing expense of the same currency. Repeat a delivery with the same request ID to recover the result.", purchaseDelivery,
+  tool("reconcile_purchase", "Reconcile paid purchase lines. Conciliar las líneas de una compra.\nApply lines to an expense in the same currency. Repeat the request ID to recover the result.\nSinónimos: conciliar compra, casar líneas pagadas, recibir justificante", purchaseDelivery,
     { idempotentHint: true }, reconcilePurchase),
-  tool("family_delivery_get", "Recover the confirmed result of a family delivery by request ID.", deliveryInput, RO, familyDeliveryGet),
-  tool("purchase_reconciliations", "List purchase reconciliations and the amount that remains on a movement.",
+  tool("family_delivery_get", "Recover a family delivery. Consultar entrega de la familia.\nUse the original request ID to recover the confirmed result.\nSinónimos: estado de entrega, recuperar conciliación, consultar resultado", deliveryInput, RO, familyDeliveryGet),
+  tool("purchase_reconciliations", "Review reconciled purchase lines. Ver líneas de compra conciliadas.\nReturn deliveries and the remaining amount on the movement.\nSinónimos: conciliaciones de un movimiento, líneas pendientes, importe por conciliar",
     z.object({ tx_id: z.string() }), RO, ({ tx_id }) => purchaseReconciliations(tx_id)),
 ];

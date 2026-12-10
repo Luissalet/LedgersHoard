@@ -237,7 +237,7 @@ const MIGRATIONS = [
   CREATE INDEX IF NOT EXISTS receivable_proposals_state ON receivable_proposals(state);
   `,
   `
-  CREATE TABLE savings_goals (
+  CREATE TABLE IF NOT EXISTS savings_goals (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     target_cents INTEGER NOT NULL,
@@ -246,17 +246,17 @@ const MIGRATIONS = [
     archived INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
   );
-  CREATE TABLE savings_contributions (
+  CREATE TABLE IF NOT EXISTS savings_contributions (
     id TEXT PRIMARY KEY,
     goal_id TEXT NOT NULL REFERENCES savings_goals(id) ON DELETE CASCADE,
     amount_cents INTEGER NOT NULL,
     date TEXT NOT NULL,
     note TEXT NOT NULL
   );
-  CREATE INDEX savings_contributions_goal ON savings_contributions(goal_id, date);
+  CREATE INDEX IF NOT EXISTS savings_contributions_goal ON savings_contributions(goal_id, date);
   `,
   `
-  CREATE TABLE purchase_reconciliations (
+  CREATE TABLE IF NOT EXISTS purchase_reconciliations (
     request_id TEXT PRIMARY KEY,
     digest TEXT NOT NULL,
     entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
@@ -268,10 +268,10 @@ const MIGRATIONS = [
     result TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
-  CREATE INDEX purchase_reconciliations_entry ON purchase_reconciliations(entry_id, currency);
+  CREATE INDEX IF NOT EXISTS purchase_reconciliations_entry ON purchase_reconciliations(entry_id, currency);
   `,
   `
-  CREATE TABLE movement_dataset_exports (
+  CREATE TABLE IF NOT EXISTS movement_dataset_exports (
     request_id TEXT PRIMARY KEY,
     entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
     revision TEXT NOT NULL,
@@ -281,7 +281,7 @@ const MIGRATIONS = [
     receipt TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
-  CREATE INDEX movement_dataset_exports_entry ON movement_dataset_exports(entry_id);
+  CREATE INDEX IF NOT EXISTS movement_dataset_exports_entry ON movement_dataset_exports(entry_id);
   `,
 ];
 

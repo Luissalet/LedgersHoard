@@ -22,7 +22,10 @@ export default function PurchaseReconciliation({ entryId }) {
     const ticket = ++generation.current;
     try {
       const current = await productRequest(path);
-      if (ticket === generation.current) setDetail(current);
+      if (ticket === generation.current) {
+        setDetail(current);
+        setReport((previous) => previous === "load" ? null : previous);
+      }
     } catch {
       if (ticket === generation.current) setReport("load");
     }

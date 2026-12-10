@@ -45,9 +45,9 @@ export async function publishMovementDocument(input) {
 }
 
 export const FAMILY_DOCUMENT_PUBLISH = tool("publish_movement_document",
-  "Publish the addresses of an entry and its attached supporting document as a family backlink and central-memory relation.",
+  "Publish a movement-document link. Publicar vínculo de justificante.\nSend the attached document and movement addresses to family references and central memory.\nSinónimos: compartir justificante, enlace de vuelta al movimiento, publicar vínculo",
   linkInput, { idempotentHint: true, openWorldHint: true }, publishMovementDocument);
 
 export const FAMILY_DOCUMENT_SEARCH = tool("find_family_documents",
-  "Search central memory for documents by words the user supplies. Returns family addresses and titles for attaching to a movement.",
+  "Find supporting documents. Buscar justificantes en memoria central.\nSearch with user-supplied words and return family addresses and titles for linking.\nSinónimos: buscar recibo, buscar factura en la familia, encontrar justificante",
   searchInput, RO, searchFamilyDocuments);
