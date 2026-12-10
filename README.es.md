@@ -25,7 +25,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 - En la ficha de un movimiento, **Enviar a análisis** crea una tabla en el proyecto elegido y envía esa revisión a análisis. La ficha permite abrir el conjunto confirmado o reintentar un envío pendiente.
 
 **Importación**
-- CSV del banco: se detectan separador, cabecera, formatos de fecha, coma decimal y columnas separadas de cargo/abono; el mapeo se puede corregir, la vista previa muestra duplicados y repetir una importación es seguro. Abre un lote tras importarlo o desde el historial para ver qué movimientos añadió o casó.
+- CSV del banco: se detectan separador, cabecera, formatos de fecha, coma decimal y columnas separadas de cargo/abono; el mapeo se puede corregir, la vista previa muestra duplicados y repetir una importación es seguro. Abre un lote tras importarlo o desde el historial para ver qué movimientos añadió o casó. La ficha de cada movimiento enlaza con su extracto importado.
 - Extractos OFX/QFX.
 - Una fila del banco que coincide con un movimiento ya registrado desde el correo o a mano se une a él en lugar de crear un segundo movimiento.
 
@@ -110,7 +110,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 | Movimientos | `add_entry`, `list_entries`, `search_entries`, `update_entry`, `delete_entry`, `transfer`, `balance`, `tx_find`, `tx_attach_doc` |
 | Informes | `upcoming_finances`, `summary`, `budget_status`, `months_report`, `report_year`, `month_compare`, `recurring_candidates`, `spending_anomalies`, `mail_spending` |
 | Previsión | `forecast_month`, `list_scenarios`, `get_scenario`, `create_scenario`, `add_scenario_line`, `update_scenario_line`, `delete_scenario_line`, `cash_forecast`, `compare_cash_forecasts` |
-| Importación CSV y OFX/QFX | `import_csv_preview`, `import_csv_commit`, `import_movements` |
+| Importación CSV y OFX/QFX | `import_csv_preview`, `import_csv_commit`, `import_movements`, `movement_imports` |
 | Correo | `mail_status`, `mail_scan`, `mail_review`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
 | Suscripciones y avisos | `subscriptions_list`, `subscription_create`, `subscription_update`, `subscriptions_upcoming`, `subscription_delete`, `alert_settings`, `ledger_notifications` |
 | Gastos compartidos | `split_add`, `splits_balance`, `split_settle` |
