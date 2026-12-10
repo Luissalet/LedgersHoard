@@ -90,12 +90,21 @@
       "data_env": "LEDGER_DATA_DIR",
       "port_env": "LEDGER_PORT",
       "env": {
-        "LEDGER_MAIL_SCHEDULER": "0"
+        "LEDGER_MAIL_SCHEDULER": "0",
+        "LEDGER_ALERTS": "0",
+        "HOARD_EVENTS": "0"
       }
     },
     "agenda": true,
     "open": [
-      {"uri": "hoard://ledger/tx/{id}", "path": "/#/movimientos?tx={id}"}
+      {"uri": "hoard://ledger/tx/{id}", "path": "/#/movimientos?tx={id}"},
+      {"uri": "hoard://ledger/account/{id}", "path": "/#/cuentas?account={id}"},
+      {"uri": "hoard://ledger/category/{id}", "path": "/#/categorias?category={id}"},
+      {"uri": "hoard://ledger/subscription/{id}", "path": "/#/suscripciones?subscription={id}"},
+      {"uri": "hoard://ledger/receivable/{id}", "path": "/#/cobros?receivable={id}"},
+      {"uri": "hoard://ledger/scenario/{id}", "path": "/#/prevision?scenario={id}"},
+      {"uri": "hoard://ledger/scenario/{id}/line/{line}", "path": "/#/prevision?scenario={id}&line={line}"},
+      {"uri": "hoard://ledger/import/{id}", "path": "/#/importar?batch={id}"}
     ],
     "copilot": {
       "provider": "faustus",

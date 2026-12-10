@@ -410,7 +410,7 @@ export async function checkReceivables({ today = todayLocal(), settings = receiv
         body: `${money(r.amount_cents, r.currency)} · ${r.reference || r.id.slice(0, 8)} · ${days} días de retraso. ${history.length} ${history.length === 1 ? "factura" : "facturas"} en su historial. Decide qué hacer.`,
         dedupe_key: `receivables:escalate:${r.id}`, event: "ledger.receivables.escalated",
         payload: { receivable_id: r.id, client: r.client, days, amount_cents: r.amount_cents, history },
-        url: appLink("#/cobros"),
+        url: appLink("#/cobros?receivable=" + encodeURIComponent(r.id)),
       });
       escalated.push({ receivable_id: r.id, client: r.client, days, history });
       continue;
@@ -580,7 +580,7 @@ export async function announceProposals(made) {
       body: `${p.amount} · ${p.reason}. Confírmalo en Cobros.`,
       dedupe_key: `receivables:proposal:${p.id}`, event: "ledger.receivables.payment_found",
       payload: { proposal_id: p.id, receivable_id: p.receivable_id, entry_id: p.entry_id },
-      url: appLink("#/cobros"),
+      url: appLink("#/cobros?receivable=" + encodeURIComponent(p.receivable_id)),
     });
   }
   return made.length;

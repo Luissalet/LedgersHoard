@@ -1,18 +1,8 @@
-// «Related across the family» on one movement (#/movimientos?tx=<id>): what the other apps of the family know about
-// the shop or the payee of this movement. Also installs «family links» (fam-open) for the hoard:// references the
-// pages show.
-//
-// The question is built here, on the server, from the stored movement; whatever the page sends besides the movement's
-// URI is ignored. Only the words of the concept (the shop or payee) leave the app, and only its words: every token
-// that carries a digit is dropped (amounts, dates, card and account numbers, references), and so are e-mail and web
-// addresses. Never the amount, the balance, the account, the category, the note, the tags or the linked documents.
-// The scope is imposed: the personal sphere, whatever `scope` the request carries.
-// Refused without asking the memory: a URI that names no movement, a transfer between the person's own accounts, and
-// a movement whose concept has no word left.
+// Family context for an individual movement. The server alone decides what concept can be shared.
 import {
-  related, openTarget, relatedScript, declined, RELATED_PATH, OPEN_SUFFIX, SCRIPT_PATH, DEFAULT_LIMIT, MAX_LIMIT,
+  related, relatedScript, declined, RELATED_PATH, OPEN_SUFFIX, SCRIPT_PATH, DEFAULT_LIMIT, MAX_LIMIT,
 } from "./hoard-commons/fam-related.js";
-import { installOpen } from "./hoard-commons/fam-open.js";
+import { installOpen, openTarget, parse } from "./hoard-commons/fam-open.js";
 import { getEntry } from "./entries.js";
 import { txRef } from "./family.js";
 
@@ -28,6 +18,7 @@ const one = (v) => (Array.isArray(v) ? v[0] : v);
 export function txIdOf(uri) {
   const text = String(uri ?? "").trim();
   if (!text.startsWith(URI_PREFIX)) return null;
+  if (!parse(text)) return null;
   const rest = text.slice(URI_PREFIX.length).split("#")[0];
   if (!rest || rest.includes("/") || /\s/.test(rest)) return null;
   try { return decodeURIComponent(rest) || null; } catch { return null; }
@@ -41,34 +32,49 @@ export function scrub(value) {
   return words.join(" ").replace(/^[\s·|,;:/().-]+|[\s·|,;:/(.-]+$/g, "").slice(0, TITLE_CHARS).trim();
 }
 
-/** The whole question about `entry` sent to the family memory, or null when this movement is not asked about. */
-export function relatedQuery(entry) {
-  if (!entry || entry.transfer_id) return null;
-  const title = scrub(entry.counterparty);
-  if (!title) return null;
-  return { uri: txRef(entry.id), title, text: null, scope: { ...RELATED_SCOPE }, excludeApp: APP };
+const PRIVATE_PAYMENT = /\b(?:bizum|transferencia|transfer|traspaso|p2p|venmo|peer.to.peer|particular|friends and family|amigos y familiares)\b/i;
+
+function queryTitle(entry) {
+  if (!entry || entry.transfer_id || PRIVATE_PAYMENT.test(entry.counterparty)
+    || entry.tags?.some((tag) => /^(?:private|privad[oa])$/i.test(tag.trim()))) return "";
+  return scrub(entry.counterparty);
 }
 
-/**
- * GET /api/family/related, /api/family/related/open, /api/family/related.js and the family-links routes
- * (/api/family/open, /api/family/open/describe, /api/family/uri-links.js). Call it before installSpa.
- * `ask` / `open` default to the shared package's related() / openTarget() (tests pass fakes only when they must).
- */
-export function installTxRelated(app, { ask = related, open = openTarget, timeoutS = 1.5 } = {}) {
-  app.get(RELATED_PATH, async (req, res) => {
-    res.set("Cache-Control", "no-store");
-    const id = txIdOf(one((req.query || {}).uri));
-    const entry = id ? getEntry(id) : null;
-    if (!entry) return res.json(declined("not_a_movement"));
-    const question = relatedQuery(entry);
-    if (!question) return res.json(declined(entry.transfer_id ? "transfer" : "no_concept"));
-    const wanted = Number(one(req.query.limit));
-    const limit = Number.isFinite(wanted) && wanted > 0 ? Math.min(MAX_LIMIT, Math.trunc(wanted)) : DEFAULT_LIMIT;
-    res.json(await ask({ ...question, limit, timeoutS }));
+export function relatedQuery(entry) {
+  const title = queryTitle(entry);
+  return title ? { uri: txRef(entry.id), title, text: null, scope: { ...RELATED_SCOPE }, excludeApp: APP } : null;
+}
+
+export const relationshipEligible = (entry) => Boolean(queryTitle(entry));
+
+export function installTxRelated(app, { ask = related, open = openTarget, timeoutS = 4.5 } = {}) {
+  app.get(RELATED_PATH, async (req, res, next) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      const id = txIdOf(one(req.query.uri));
+      const entry = id ? getEntry(id) : null;
+      if (!entry) return res.json(declined("not_a_movement"));
+      const question = relatedQuery(entry);
+      if (!question) return res.json(declined(entry.transfer_id ? "transfer" : "no_concept"));
+      const wanted = Number(one(req.query.limit));
+      const limit = Number.isFinite(wanted) && wanted > 0 ? Math.max(1, Math.min(MAX_LIMIT, Math.trunc(wanted))) : DEFAULT_LIMIT;
+      const answer = await ask({ ...question, limit, timeoutS });
+      if (!answer.ok) return res.json(answer);
+      return res.json({
+        ...answer,
+        items: answer.items.filter((item) => parse(item.uri)),
+        // Opening a related item always resolves its own URI at click time.
+        apps: answer.apps.map(({ app, name, count }) => ({ app, name, count })),
+      });
+    } catch (error) { next(error); }
   });
-  app.get(RELATED_PATH + OPEN_SUFFIX, async (req, res) => {
-    res.set("Cache-Control", "no-store");
-    res.json(await open(one(req.query.uri), one(req.query.locator) || null, { timeoutS }));
+  app.get(RELATED_PATH + OPEN_SUFFIX, async (req, res, next) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      const uri = one(req.query.uri);
+      if (!parse(uri)) return res.status(400).json({ ok: false, reason: "bad_uri" });
+      return res.json(await open(uri, one(req.query.locator) || null, { timeoutS: 1.5, full: true }));
+    } catch (error) { next(error); }
   });
   app.get(SCRIPT_PATH, (req, res) => {
     res.set("Cache-Control", "no-cache").type("application/javascript").send(relatedScript());

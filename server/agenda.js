@@ -36,24 +36,25 @@ export function agendaItems(from, to, _sphere = "", { today = todayLocal() } = {
   const items = [];
   const subs = listSubscriptions();
   for (const s of subs) {
+    const url = appLink("#/suscripciones?subscription=" + encodeURIComponent(s.id));
     if (s.status === "cancelled" || s.status === "paused") continue;
     const text = s.amount_cents ? `${money(s.amount_cents, s.currency)} ${PERIOD_TEXT[s.period] || ""}`.trim() : "";
     if (s.trial_end_date && inRange(s.trial_end_date, from, to)) {
       const left = daysBetween(today, s.trial_end_date);
       items.push({ id: `ledger:trial:${s.id}:${s.trial_end_date}`, title: `Termina la prueba de ${s.merchant}`, start: s.trial_end_date, all_day: true, kind: "deadline",
-        priority: left <= 1 ? "urgent" : left <= 3 ? "high" : "normal", url: appLink("#/suscripciones"), detail: text ? `Después se cobra ${text}` : "Cancela antes si no quieres seguir" });
+        priority: left <= 1 ? "urgent" : left <= 3 ? "high" : "normal", url, detail: text ? `Después se cobra ${text}` : "Cancela antes si no quieres seguir" });
     }
     if (s.next_charge_date && s.next_charge_date !== s.trial_end_date) {
       const late = s.next_charge_date < today ? daysBetween(s.next_charge_date, today) : 0;
       if (late > 0 && late <= LATE_GRACE_DAYS && inRange(today, from, to)) {
         // a charge that was due a few days ago and has not shown up: worth a look, today
         items.push({ id: `ledger:late:${s.id}:${s.next_charge_date}`, title: `No ha llegado el cobro de ${s.merchant}`, start: today, all_day: true, kind: "followup",
-          priority: "normal", url: appLink("#/suscripciones"), detail: `Se esperaba el ${s.next_charge_date}${text ? " · " + text : ""}` });
+          priority: "normal", url, detail: `Se esperaba el ${s.next_charge_date}${text ? " · " + text : ""}` });
       } else {
         const next = nextChargeFrom(s.next_charge_date, s.period, today);
         if (inRange(next.date, from, to)) {
           items.push({ id: `ledger:renewal:${s.id}:${next.date}`, title: `${s.merchant} se renueva`, start: next.date, all_day: true, kind: "renewal",
-            priority: renewalPriority(s.period, daysBetween(today, next.date)), url: appLink("#/suscripciones"),
+            priority: renewalPriority(s.period, daysBetween(today, next.date)), url,
             detail: next.estimated ? `${text}${text ? " · " : ""}fecha estimada` : text });
         }
       }

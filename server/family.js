@@ -40,7 +40,7 @@ export function linkRefs(from, to, rel, labels = {}) {
   } catch { /* references are hints */ }
 }
 
-export const txRef = (id) => `hoard://ledger/tx/${id}`;
+export const txRef = (id) => `hoard://ledger/tx/${encodeURIComponent(id)}`;
 
 /** The hub's record of an app ({ url, state, ... }), or null. GET /api/apps/<id> answers without a token. */
 export async function appInfo(app, { timeoutMs = 2000 } = {}) {

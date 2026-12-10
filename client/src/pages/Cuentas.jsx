@@ -1,3 +1,4 @@
+import FamilyArrival, { addressTarget, useAddressParam } from "../components/FamilyArrival.jsx";
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -77,8 +78,10 @@ export default function Cuentas() {
   const active = accounts.filter((a) => !a.archived);
   const archived = accounts.filter((a) => a.archived);
 
+  const addressed = useAddressParam("account");
+  const target = accounts.find((item) => item.id === addressed);
   const row = (a) => (
-    <li key={a.id} className="py-3">
+    <li key={a.id} {...addressTarget(a.id)} className="py-3">
       {editing === a.id ? (
         <AccountForm id={a.id} initial={{ name: a.name, type: a.type, currency: a.currency, opening_balance: centsToText(a.opening_balance) }} onSubmit={(d) => update(a.id, d)} onCancel={() => setEditing(null)} busy={busy} submitLabel="Guardar" />
       ) : (
@@ -102,6 +105,8 @@ export default function Cuentas() {
 
   return (
     <Page title="Cuentas" description="Efectivo, banco, tarjetas y ahorro. El saldo suma el saldo inicial y todos los movimientos." actions={!creating && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>Nueva cuenta</button>}>
+      <FamilyArrival id={addressed} title={target?.name} ready list="#/cuentas"
+        uri={"hoard://ledger/account/" + encodeURIComponent(addressed)} />
       <AccountBalanceSnapshot />
       {creating && <div className="mb-4"><AccountForm initial={blank} onSubmit={create} onCancel={accounts.length ? () => setCreating(false) : null} busy={busy} submitLabel="Crear cuenta" /></div>}
       <Section title="Activas">

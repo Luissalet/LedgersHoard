@@ -1,3 +1,4 @@
+import FamilyArrival, { addressTarget, useAddressParam } from "../components/FamilyArrival.jsx";
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -106,8 +107,10 @@ export default function Categorias() {
     return roots.flatMap((r) => [{ ...r, depth: 0 }, ...list.filter((c) => c.parent_id === r.id).map((c) => ({ ...c, depth: 1 }))]);
   };
 
+  const addressed = useAddressParam("category");
+  const target = categories.find((item) => item.id === addressed);
   const row = (c) => (
-    <tr key={c.id} style={c.archived ? { opacity: 0.55 } : undefined}>
+    <tr key={c.id} {...addressTarget(c.id)} style={c.archived ? { opacity: 0.55 } : undefined}>
       <td>
         <span className="inline-flex items-center gap-2" style={{ paddingLeft: c.depth ? 18 : 0 }}>
           <input type="color" value={c.color || "#7a7a7a"} aria-label={`Color de ${c.name}`} className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0" onChange={(e) => update(c.id, { color: e.target.value }, null)} />
@@ -138,6 +141,8 @@ export default function Categorias() {
 
   return (
     <Page title="Categorías" description="Pulsa un nombre para renombrarlo y un presupuesto para cambiarlo; se guarda al salir del campo. Solo las categorías de gasto tienen presupuesto.">
+      <FamilyArrival id={addressed} title={target?.name} ready list="#/categorias"
+        uri={"hoard://ledger/category/" + encodeURIComponent(addressed)} />
       <div className="mb-4"><NewCategoryForm categories={categories} onCreate={create} onDraft={setCreating} busy={busy} /></div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Section title="Gastos">{table("expense")}</Section>

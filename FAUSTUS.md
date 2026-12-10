@@ -4,7 +4,7 @@
 
 When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_filter`, `ledger_view` through `window.HoardApp`. These tools resolve records by id or unique name, apply the app's filters and switch sections. Ambiguous names return candidates. The current section, focused movement or editor, and active view filters are reported. Account and category filters accept ids or unique names.
 
-`dock/changed` refreshes the mounted views without a page reload. Existing pending form fields are retained by the app's refresh handlers. The standalone interface continues to use its normal routes and controls. The Dock tools are exposed through the host's `app_view` and `app_act`; the existing backend tool catalogue is unchanged.
+`dock/changed` refreshes the mounted views without a page reload. Existing pending form fields are retained by the app's refresh handlers. The standalone interface continues to use its normal routes and controls. The Dock tools are exposed through the host's `app_view` and `app_act`.
 
 
 ## Objetivos de ahorro
@@ -29,7 +29,7 @@ For incoming mail, the local helper requires the installation's Hub and data dir
 
 ## Family addresses, related records and family links
 
-- Address of a movement: `hoard://ledger/tx/<id>`. `faustus-plugin.json` declares `x-family.open: [{"uri": "hoard://ledger/tx/{id}", "path": "/#/movimientos?tx={id}"}]`, so the Hub opens that single movement. Accounts, categories and subscriptions have no address.
+- `x-family.open` resuelve direcciones de movimientos, cuentas, categorías, suscripciones, cobros, escenarios, sus líneas e importaciones. Al abrir una ficha por dirección, Ledger enfoca el elemento y ofrece copiar su dirección. La ficha de movimiento conserva los filtros al volver al listado.
 - `GET /api/family/related?uri=hoard://ledger/tx/<id>` (plus `/related/open` and `/related.js`): what other apps know about the shop or payee. The question is the words of the stored concept only (every token with a digit is dropped; no amount, balance, account, category, note, tag or document), the scope is always the personal sphere, and whatever else the page sends is ignored. Transfers, concepts with no word left and addresses that are not a movement answer `{ok: false, reason: "declined"}` without asking the memory.
 - `GET`/`POST /api/family/open`, `GET /api/family/open/describe`, `GET /api/family/uri-links.js`: family links. The page uses them for `hoard://` references written in a movement's note.
-- Where: `server/related.js` (installed in `server/app.js`), `client/src/components/FamilyRelated.jsx` (mounted in `pages/Movimientos.jsx` only when one movement is shown and it is not a transfer), `client/src/components/FamilyLinks.jsx` (note cell in `EntryRow.jsx`). Tests: `tests/related.test.js`.
+- La ficha del movimiento muestra los justificantes y termina con Relacionado en la familia. Los enlaces de justificantes y las direcciones en notas usan el resolvedor común.
