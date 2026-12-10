@@ -44,6 +44,28 @@ test("an imported statement supplies the account and period for the native balan
   assert.equal(compared.body.matches, true);
 });
 
+test("an OFX batch keeps its accounting balance even when its movements were already imported", async (t) => {
+  const server = await bootServer();
+  t.after(() => server.stop());
+  const { body: account } = await server.call("POST", "/api/accounts", { name: "Example bank", opening_balance: 10000 });
+  const csv = `<OFX><STMTRS><CURDEF>EUR<BANKTRANLIST><DTSTART>20261001<DTEND>20261031
+    <STMTTRN><DTPOSTED>20261012<TRNAMT>-13.20<NAME>Example paper<FITID>A1</STMTTRN>
+    </BANKTRANLIST><LEDGERBAL><BALAMT>86.80<DTASOF>20261031120000</LEDGERBAL>
+    <AVAILBAL><BALAMT>50.00<DTASOF>20261031</AVAILBAL></STMTRS></OFX>`;
+  const input = { account_id: account.id, csv };
+  await server.call("POST", "/api/imports/commit", input);
+  const preview = await server.call("POST", "/api/imports/preview", input);
+  assert.equal(preview.body.rows_new, 0);
+  assert.equal(preview.body.ofx_statement.statement_cents, 8680);
+  const committed = await server.call("POST", "/api/imports/commit", { ...input, mapping: preview.body.mapping });
+  assert.equal(committed.status, 201);
+  const detail = await server.call("GET", "/api/imports/" + committed.body.id);
+  assert.equal(detail.body.statement.from, "2026-10-01");
+  assert.equal(detail.body.statement.at, "2026-10-31");
+  assert.equal(detail.body.statement.statement_cents, 8680);
+  assert.equal(detail.body.movements.length, 0);
+});
+
 test("movement detail and the agent link back to its imported statement", async (t) => {
   const server = await bootServer();
   t.after(() => server.stop());

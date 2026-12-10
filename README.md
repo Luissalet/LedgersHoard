@@ -25,7 +25,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 - From the movement detail, **Send to analysis** creates a table for the selected project and sends that revision for analysis. Open the confirmed dataset or retry a pending delivery from the same movement.
 
 **Import**
-- Bank CSV: delimiter, header row, date formats, decimal comma and separate debit/credit columns are detected; the mapping can be corrected, the preview shows duplicates, and repeating an import is safe. Open a batch after importing or from the history to see the movements added or matched. Each movement links back to its imported statement. Compare and save a closing directly from the batch with its account and dates already filled.
+- Bank CSV: delimiter, header row, date formats, decimal comma and separate debit/credit columns are detected; the mapping can be corrected, the preview shows duplicates, and repeating an import is safe. Open a batch after importing or from the history to see the movements added or matched. Each movement links back to its imported statement. Compare and save a closing directly from the batch with its account and dates already filled. In the account currency, OFX/QFX can prefill the bank's accounting balance even if every movement was already imported.
 - OFX/QFX statements.
 - A bank row that matches a movement already recorded from mail or typed by hand joins it instead of creating a second entry.
 

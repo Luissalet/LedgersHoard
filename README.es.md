@@ -25,7 +25,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 - En la ficha de un movimiento, **Enviar a análisis** crea una tabla en el proyecto elegido y envía esa revisión a análisis. La ficha permite abrir el conjunto confirmado o reintentar un envío pendiente.
 
 **Importación**
-- CSV del banco: se detectan separador, cabecera, formatos de fecha, coma decimal y columnas separadas de cargo/abono; el mapeo se puede corregir, la vista previa muestra duplicados y repetir una importación es seguro. Abre un lote tras importarlo o desde el historial para ver qué movimientos añadió o casó. La ficha de cada movimiento enlaza con su extracto importado. Cuadra y guarda el cierre desde el lote con la cuenta y las fechas ya preparadas.
+- CSV del banco: se detectan separador, cabecera, formatos de fecha, coma decimal y columnas separadas de cargo/abono; el mapeo se puede corregir, la vista previa muestra duplicados y repetir una importación es seguro. Abre un lote tras importarlo o desde el historial para ver qué movimientos añadió o casó. La ficha de cada movimiento enlaza con su extracto importado. Cuadra y guarda el cierre desde el lote con la cuenta y las fechas ya preparadas. Si un OFX o QFX incluye saldo contable en la divisa de la cuenta, lo rellena aunque todos los movimientos ya estén importados.
 - Extractos OFX/QFX.
 - Una fila del banco que coincide con un movimiento ya registrado desde el correo o a mano se une a él en lugar de crear un segundo movimiento.
 
