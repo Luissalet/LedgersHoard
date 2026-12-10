@@ -1,3 +1,4 @@
+import FamilyArrival, { addressTarget, useAddressParam } from "../components/FamilyArrival.jsx";
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -25,7 +26,10 @@ export default function Importar() {
   const [mapping, setMapping] = useState({});
   const [preview, setPreview] = useState(null);
   const [result, setResult] = useState(null);
-  const [history, setHistory] = useState([]);
+  const [history, setHistory] = useState(null);
+  const [historyError, setHistoryError] = useState(false);
+  const addressed = useAddressParam("batch");
+  const target = history?.find((item) => item.id === addressed);
   const [run, busy] = useAction(notify);
   const [tick, setTick] = useState(0);   // bumped when the assistant finishes a turn
   useCopilotRefresh(() => setTick((t) => t + 1));
@@ -34,7 +38,13 @@ export default function Importar() {
     editors: csv.trim() ? [{ kind: "csv-import", object_id: null, dirty: true, fields: { filename, account_id: accountId, category_id: categoryId, mapping, csv_characters: csv.length, preview_rows: preview?.rows?.length ?? preview?.total ?? null } }] : [],
   }));
 
-  useEffect(() => { api.imports.list().then(setHistory).catch(() => {}); }, [result, tick]);
+  useEffect(() => {
+    let current = true;
+    setHistoryError(false);
+    api.imports.list().then((items) => { if (current) setHistory(items); })
+      .catch(() => { if (current) setHistoryError(true); });
+    return () => { current = false; };
+  }, [result, tick]);
 
   const doPreview = async (overrides = {}) => {
     if (!csv.trim()) return notify({ kind: "error", text: "Pega el CSV o elige un archivo." });
@@ -68,6 +78,9 @@ export default function Importar() {
 
   return (
     <Page title="Importar extracto" description="Pega el CSV del banco o elige el archivo CSV u OFX/QFX. Se detectan separador, cabecera, fechas y decimales; ajusta el mapeo si hace falta. Las filas ya importadas se omiten y los pagos que ya tenías apuntados (del correo o a mano) se casan con su fila del banco en vez de duplicarse.">
+      <FamilyArrival id={addressed} title={target ? target.filename || "Extracto pegado" : null} ready={!!history && !historyError} list="#/importar"
+        uri={"hoard://ledger/import/" + encodeURIComponent(addressed)} />
+      {historyError && <p role="alert" className="help">No se pudo cargar el historial. <button className="btn-link" type="button" onClick={() => setTick((value) => value + 1)}>Reintentar</button></p>}
       {!active.length ? (
         <Empty text="Necesitas una cuenta a la que importar." action={<a href="#/cuentas" className="btn btn-primary">Crear cuenta</a>} />
       ) : (
@@ -160,13 +173,13 @@ export default function Importar() {
             </Section>
           )}
 
-          {history.length > 0 && (
+          {history?.length > 0 && (
             <Section title="Importaciones anteriores">
               <table className="table">
                 <thead><tr><th>Fecha</th><th>Archivo</th><th className="r">Filas</th><th className="r">Añadidas</th><th className="r">Omitidas</th></tr></thead>
                 <tbody>
                   {history.map((h) => (
-                    <tr key={h.id}><td className="num">{h.created_at.slice(0, 16).replace("T", " ")}</td><td>{h.filename || <span className="help">(pegado)</span>}</td><td className="r num">{h.rows_total}</td><td className="r num">{h.rows_added}</td><td className="r num">{h.rows_skipped}</td></tr>
+                    <tr key={h.id} {...addressTarget(h.id)}><td className="num">{h.created_at.slice(0, 16).replace("T", " ")}</td><td>{h.filename || <span className="help">(pegado)</span>}</td><td className="r num">{h.rows_total}</td><td className="r num">{h.rows_added}</td><td className="r num">{h.rows_skipped}</td></tr>
                   ))}
                 </tbody>
               </table>

@@ -174,3 +174,15 @@ dialog { background: var(--hoard-surface); color: var(--hoard-text); border: 1px
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 .bg-white { background-color: var(--hoard-surface) !important; }
 .divide-y > *, .border, .border-b, .border-t, .border-r, .border-l { border-color: var(--hoard-border); }
+
+/* Arrival from a family address. Keep the mark inside scrollable tables. */
+[data-hoard-arrived] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ledger-family-related {
+  display: block;
+  min-width: 0;
+  margin-bottom: 72px;
+  overflow-wrap: anywhere;
+}

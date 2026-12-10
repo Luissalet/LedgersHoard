@@ -4,6 +4,7 @@ import { z } from "zod";
 import * as accounts from "./accounts.js";
 import * as categories from "./categories.js";
 import * as entries from "./entries.js";
+import { relationshipEligible } from "./related.js";
 import * as reports from "./reports.js";
 import * as forecast from "./forecast.js";
 import { recurringCandidates } from "./recurring.js";
@@ -84,7 +85,8 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.get("/api/entries", (req, res) => res.json(entries.listEntries(req.query)));
   app.get("/api/entries/:id", (req, res) => {
     const out = entries.getEntry(req.params.id);
-    return out ? res.json(out) : notFound(res);
+    if (!out) return notFound(res);
+    res.json({ ...out, family_related: relationshipEligible(out) });
   });
   app.post("/api/entries", (req, res) => res.status(201).json(entries.createEntry(withCents(req.body))));
   app.patch("/api/entries/:id", (req, res) => {

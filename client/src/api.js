@@ -7,7 +7,7 @@ async function request(method, url, body) {
   });
   let data = null;
   try { data = await response.json(); } catch { data = null; }
-  if (!response.ok) throw new Error(data?.error || `Error ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error(data?.error || `Error ${response.status}`), { status: response.status });
   return data;
 }
 
@@ -64,7 +64,7 @@ export const api = {
   compareForecasts: (scenario_id, comparison_id, from, months = 6) => request("GET", `/api/forecast/compare${qs({ scenario_id, comparison_id, from, months })}`),
   scenarios: {
     list: () => request("GET", "/api/scenarios"),
-    get: (id) => request("GET", `/api/scenarios/${id}`),
+    get: (id) => request("GET", `/api/scenarios/${encodeURIComponent(id)}`),
     create: (data) => request("POST", "/api/scenarios", data),
     update: (id, data) => request("PATCH", `/api/scenarios/${id}`, data),
     remove: (id) => request("DELETE", `/api/scenarios/${id}`),

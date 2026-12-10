@@ -8,7 +8,7 @@ import PaymentLookup from "../components/PaymentLookup.jsx";
 import EntryTagsDialog from "../components/EntryTagsDialog.jsx";
 import EntryDocumentsDialog from "../components/EntryDocumentsDialog.jsx";
 import EntryRepeatDialog from "../components/EntryRepeatDialog.jsx";
-import FamilyRelated from "../components/FamilyRelated.jsx";
+import FamilyArrival from "../components/FamilyArrival.jsx";
 import { formatCents, today, thisMonth } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 
@@ -82,7 +82,13 @@ export default function Movimientos() {
       setResult((previous) => ({ ...page, key: queryKey, filters: tx ? null : appliedFilters(filter), items: append && previous.key === queryKey ? [...previous.items, ...page.items] : page.items }));
       setRequest(null);
     } catch (e) {
-      if (ticket === generation.current) setRequest({ key: queryKey, loading: false, append, offset, error: e.message });
+      if (ticket !== generation.current) return;
+      if (tx && e.status === 404) {
+        setResult({ ...EMPTY_RESULT, key: queryKey });
+        setRequest(null);
+      } else {
+        setRequest({ key: queryKey, loading: false, append, offset, error: e.message });
+      }
     }
   }, [filter, tx, queryKey]);
   const load = useCallback(() => fetchPage(), [fetchPage]);
@@ -144,13 +150,7 @@ export default function Movimientos() {
     if (out) await Promise.all([load(), refresh()]);
   };
 
-  const openDoc = async (doc) => {
-    const out = await run(() => api.entries.docLink(doc.ref));
-    if (out?.url) window.open(out.url, "_blank", "noopener");
-    else if (out) notify({ kind: "error", text: out.error || "No se pudo abrir el documento: la app que lo guarda no responde." });
-  };
-  const showAll = () => { setTx(""); window.location.hash = "#/movimientos"; };
-
+  const listAddress = `#/movimientos?${new URLSearchParams(filter)}`;
   const sums = new Map();
   for (const entry of result.items) {
     const currency = currencyOf(entry);
@@ -161,16 +161,12 @@ export default function Movimientos() {
     <Page
       title="Movimientos"
       description="Apunta gastos e ingresos en la fila superior: importe negativo para gasto, positivo para ingreso. Enter guarda, Escape cancela."
-      actions={<button type="button" className="btn" onClick={() => setShowTransfer((v) => !v)} aria-expanded={showTransfer}>Traspaso entre cuentas</button>}
+      actions={!tx && <button type="button" className="btn" onClick={() => setShowTransfer((v) => !v)} aria-expanded={showTransfer}>Traspaso entre cuentas</button>}
     >
-      {tx && (
-        <div className="panel mb-4 flex flex-wrap items-center justify-between gap-2 text-[13px]" role="status">
-          <span>Mostrando un solo movimiento, el que enlaza otra app.</span>
-          <button type="button" className="btn btn-sm" onClick={showAll}>Ver todos</button>
-        </div>
-      )}
-      {showTransfer && <div className="mb-4"><TransferForm accounts={activeAccounts} run={run} busy={busy} onDone={() => { setShowTransfer(false); load(); refresh(); }} /></div>}
-      <PaymentLookup accounts={accounts} />
+      {tx && <FamilyArrival id={tx} title={result.items[0]?.counterparty || (result.items.length ? "Movimiento" : null)}
+        ready={storedResult.key === queryKey && !currentRequest} list={listAddress} uri={"hoard://ledger/tx/" + encodeURIComponent(tx)} />}
+      {!tx && showTransfer && <div className="mb-4"><TransferForm accounts={activeAccounts} run={run} busy={busy} onDone={() => { setShowTransfer(false); load(); refresh(); }} /></div>}
+      {!tx && <PaymentLookup accounts={accounts} />}
       {!tx && <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-[150px_150px_1fr_1fr_1fr]">
         <input type="date" className="field field-sm" value={filter.from} onChange={setF("from")} aria-label="Desde" />
         <input type="date" className="field field-sm" value={filter.to} onChange={setF("to")} aria-label="Hasta" />
@@ -196,7 +192,15 @@ export default function Movimientos() {
           <p id="entries-tag-help" className="help mt-1">Busca sólo dentro de las etiquetas guardadas, no en notas o conceptos. Es parcial: % admite varios caracteres y _ uno. Se combina con los demás filtros.</p>
         </div>
       </div>}
-      <Section aside={<span className="help num" role="status">Cargados {result.items.length} de {result.total} movimientos</span>} title="Listado">
+      {tx && result.items.map((e) => (
+        <EntryRow key={e.id} entry={e} accounts={accounts} categories={categories} symbol={currencyOf(e)} onSave={save} onDelete={setPendingDelete} onSplit={setSplitting} onTags={setTagging} onDocuments={setDocumenting} onRepeat={setRepeating} detail busy={busy} />
+      ))}
+      {tx && loading && <p role="status" className="help">Cargando movimiento…</p>}
+      {tx && currentRequest?.error && <div className="panel" role="alert">
+        <p>No se pudo cargar el movimiento: {currentRequest.error}</p>
+        <button className="btn btn-sm" type="button" onClick={load}>Reintentar</button>
+      </div>}
+      {!tx && <Section aside={<span className="help num" role="status">Cargados {result.items.length} de {result.total} movimientos</span>} title="Listado">
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
           <div className="help">
             <p>Suma de los cargados: {sums.size ? [...sums].map(([currency, sum]) => <span className="num mr-3 inline-block" key={currency}>{formatCents(sum, currency)}</span>) : "—"}</p>
@@ -224,7 +228,7 @@ export default function Movimientos() {
                   <EntryFields draft={draft} setDraft={setDraft} accounts={activeAccounts} categories={categories} onSubmit={add} submitLabel="Añadir" busy={busy} />
                 </tr>
                 {result.items.map((e) => (
-                  <EntryRow key={e.id} entry={e} accounts={accounts} categories={categories} symbol={currencyOf(e)} onSave={save} onDelete={setPendingDelete} onSplit={setSplitting} onTags={setTagging} onDocuments={setDocumenting} onOpenDoc={openDoc} onRepeat={setRepeating} highlight={!!tx} busy={busy} />
+                  <EntryRow key={e.id} entry={e} accounts={accounts} categories={categories} symbol={currencyOf(e)} onSave={save} onDelete={setPendingDelete} onSplit={setSplitting} onTags={setTagging} onDocuments={setDocumenting} onRepeat={setRepeating} busy={busy} />
                 ))}
               </tbody>
             </table>
@@ -240,8 +244,7 @@ export default function Movimientos() {
           {currentRequest?.error ? <button type="button" className="btn" onClick={() => fetchPage(currentRequest.offset, currentRequest.append)} disabled={busy}>Reintentar</button>
             : !tx && result.nextOffset !== null && <button type="button" className="btn" onClick={() => fetchPage(result.nextOffset, true)} disabled={loading || busy}>Cargar más movimientos</button>}
         </div>
-      </Section>
-      {tx && result.items.length === 1 && !result.items[0].transfer_id && <FamilyRelated key={result.items[0].id} txId={result.items[0].id} />}
+      </Section>}
       <SplitDialog entry={splitting} symbol={currencyOf(splitting)} run={run} busy={busy} onClose={() => setSplitting(null)} onDone={(out) => { if (out) setSplitting(null); load(); }} />
       {repeating && <EntryRepeatDialog key={repeating.id} entry={repeating} accounts={accounts} categories={categories} onClose={() => setRepeating(null)} onCreated={created => { notify({ text: `Movimiento añadido: ${created.id}` }); repeatRefresh.current(); refresh(); }} />}
       {tagging && <EntryTagsDialog key={tagging.id} entry={result.items.find((entry) => entry.id === tagging.id) || tagging} currency={currencyOf(tagging)} onClose={() => setTagging(null)} onSaved={() => { tagsRefresh.current(); refresh(); }} />}

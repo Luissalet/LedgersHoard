@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 import { changedFields, rebaseForm } from "../copilot-context.js";
 import { useCopilotContext } from "../copilot-hooks.js";
 import { formatCents, centsToText, dateLabel } from "../format.js";
-import FamilyLinks, { hasFamilyUri } from "./FamilyLinks.jsx";
+import FamilyLinks, { FamilyAnchor, hasFamilyUri } from "./FamilyLinks.jsx";
+import FamilyRelated from "./FamilyRelated.jsx";
+import { addressTarget } from "./FamilyArrival.jsx";
 
 const CategorySelect = ({ value, onChange, categories, className = "" }) => (
   <select className={`field field-sm ${className}`} value={value || ""} onChange={(e) => onChange(e.target.value || null)} aria-label="Categoría">
@@ -47,17 +49,18 @@ export function EntryFields({ draft, setDraft, accounts, categories, onSubmit, o
 }
 
 /** Stacked variant of the quick-add row for narrow screens. */
-export function EntryForm({ draft, setDraft, accounts, categories, onSubmit, submitLabel, busy }) {
+export function EntryForm({ draft, setDraft, accounts, categories, onSubmit, onCancel, submitLabel, busy, autoFocus }) {
   const set = (k) => (v) => setDraft((d) => ({ ...d, [k]: v }));
   return (
-    <form className="panel grid grid-cols-2 gap-2" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
-      <input type="date" className="field field-sm" value={draft.date} onChange={(e) => set("date")(e.target.value)} aria-label="Fecha" required />
+    <form onKeyDown={(event) => { if (onCancel && event.key === "Escape") { event.stopPropagation(); onCancel(); } }} className="panel grid grid-cols-2 gap-2" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
+      <input autoFocus={autoFocus} type="date" className="field field-sm" value={draft.date} onChange={(e) => set("date")(e.target.value)} aria-label="Fecha" required />
       <input className="field field-sm num" inputMode="decimal" placeholder="Importe: -12,50" value={draft.amount} onChange={(e) => set("amount")(e.target.value)} aria-label="Importe (negativo = gasto)" required />
       <AccountSelect value={draft.account_id} onChange={set("account_id")} accounts={accounts} />
       <CategorySelect value={draft.category_id} onChange={set("category_id")} categories={categories} />
       <input className="field field-sm col-span-2" placeholder="Concepto" value={draft.counterparty} onChange={(e) => set("counterparty")(e.target.value)} aria-label="Concepto" />
       <input className="field field-sm" placeholder="Nota" value={draft.note} onChange={(e) => set("note")(e.target.value)} aria-label="Nota" />
       <button type="submit" className="btn btn-primary" disabled={busy}>{submitLabel}</button>
+      {onCancel && <button className="btn" type="button" onClick={onCancel}>Cancelar</button>}
     </form>
   );
 }
@@ -71,7 +74,7 @@ export function draftFromEntry(e) {
 }
 
 /** One entry: read-only row that switches to the inline editor. */
-export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete, onSplit, onTags, onDocuments, onOpenDoc, onRepeat, highlight, busy }) {
+export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete, onSplit, onTags, onDocuments, onRepeat, detail, busy }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => draftFromEntry(entry));
   const [base, setBase] = useState(null);   // the entry as it was when editing began: only fields the user changed are saved
@@ -94,6 +97,8 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
     if (ok) setEditing(false);
   };
   if (editing) {
+    if (detail) return <EntryForm draft={draft} setDraft={setDraft} accounts={accounts} categories={categories}
+      onSubmit={save} onCancel={() => setEditing(false)} submitLabel="Guardar" busy={busy} autoFocus />;
     return (
       <tr>
         <EntryFields draft={draft} setDraft={setDraft} accounts={accounts} categories={categories} onSubmit={save} onCancel={() => setEditing(false)} submitLabel="Guardar" busy={busy} autoFocus />
@@ -101,17 +106,47 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
     );
   }
   const isTransfer = !!entry.transfer_id;
+  const actions = (<div className="flex flex-wrap items-center gap-1">
+        {onRepeat && !isTransfer && <button type="button" className="btn btn-sm" onClick={() => onRepeat(entry)}>Crear parecido</button>}
+        {onDocuments && <button type="button" className="btn btn-sm" onClick={() => onDocuments(entry)}>Vincular documento</button>}
+        {onTags && !isTransfer && <button type="button" className="btn btn-sm mr-1" onClick={() => onTags(entry)}>Etiquetas</button>}
+        {onSplit && entry.amount_cents < 0 && !isTransfer && <button type="button" className="btn btn-sm mr-1" onClick={() => onSplit(entry)} title="Repartir este gasto con otras personas">Repartir</button>}
+        <button type="button" className="btn btn-sm" onClick={start} disabled={isTransfer} title={isTransfer ? "Los traspasos se borran y se vuelven a crear" : "Editar"}>Editar</button>
+      </div>
+  );
+  const remove = (<button type="button" className="btn btn-danger btn-sm" onClick={() => onDelete(entry)}>Borrar</button>);
+  const docs = (entry.docs || []).map((doc) =>
+    <FamilyAnchor key={doc.ref} uri={doc.ref} className="chip chip-income">{doc.label || "Documento"}</FamilyAnchor>);
+  if (detail) return (
+    <article {...addressTarget(entry.id)} className="panel min-w-0 space-y-4 [overflow-wrap:anywhere]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <FamilyLinks as="h2" key={entry.counterparty} className="text-xl font-semibold">{entry.counterparty || (isTransfer ? "Traspaso" : "Movimiento")}</FamilyLinks>
+        <strong className={entry.amount_cents < 0 ? "num expense" : "num income"}>{formatCents(entry.amount_cents, symbol)}</strong>
+      </div>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+        <dt className="help">Fecha</dt><dd>{dateLabel(entry.date)}</dd>
+        <dt className="help">Cuenta</dt><dd>{entry.account_name}</dd>
+        {entry.category_name && <><dt className="help">Categoría</dt><dd>{entry.category_name}</dd></>}
+        {entry.note && <><dt className="help">Nota</dt><FamilyLinks as="dd" key={entry.note}>{entry.note}</FamilyLinks></>}
+      </dl>
+      {entry.tags?.length > 0 && <ul className="flex flex-wrap gap-1" aria-label="Etiquetas guardadas">
+        {entry.tags.map((tag, index) => <li className="chip" key={index}>{tag}</li>)}
+      </ul>}
+      {docs.length > 0 && <div className="flex flex-wrap gap-2">{docs}</div>}
+      {actions}
+      {!isTransfer && <FamilyRelated txId={entry.id} version={entry.updated_at} privateItem={!entry.family_related} />}
+      <div>{remove}</div>
+    </article>
+  );
   return (
-    <tr style={highlight ? { background: "var(--soft)" } : undefined} data-entry={entry.id}>
+    <tr data-entry={entry.id}>
       <td className="num whitespace-nowrap">{dateLabel(entry.date)}</td>
       <td className={`num whitespace-nowrap font-semibold ${entry.amount_cents < 0 ? "expense" : "income"}`}>{formatCents(entry.amount_cents, symbol)}</td>
       <td>{entry.account_name}</td>
       <td>{isTransfer ? <span className="chip">Traspaso</span> : entry.category_name || <span className="help">—</span>}</td>
-      <td><div className="truncate" title={entry.counterparty}>{entry.counterparty || <span className="help">(sin concepto)</span>}
+      <td><div className="truncate" title={entry.counterparty}><a className="btn-link" href={"#/movimientos?tx=" + encodeURIComponent(entry.id)}>{entry.counterparty || "(sin concepto)"}</a>
         {entry.source !== "manual" && <span className="chip ml-2">{entry.source === "agent" ? "asistente" : entry.source === "mail" ? "correo" : "importado"}</span>}
-        {(entry.docs || []).map((d) => (
-          <button key={d.ref} type="button" className="chip chip-income ml-2" title={`Abrir ${d.ref}`} onClick={() => onOpenDoc && onOpenDoc(d)}>{d.label || "Documento"}</button>
-        ))}</div>
+        {docs}</div>
         {entry.tags?.length > 0 && <div className="mt-1 flex flex-wrap gap-1" aria-label="Etiquetas guardadas">
           {entry.tags.map((tag, index) => <span key={index} className="chip max-w-full break-words whitespace-normal">{tag}</span>)}
         </div>}
@@ -119,14 +154,7 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
       {hasFamilyUri(entry.note)
         ? <FamilyLinks as="td" key={entry.note} className="hidden lg:table-cell" style={{ overflowWrap: "anywhere" }}>{entry.note}</FamilyLinks>
         : <td className="hidden truncate lg:table-cell" title={entry.note}>{entry.note}</td>}
-      <td><div className="flex flex-wrap items-center gap-1">
-        {onRepeat && !isTransfer && <button type="button" className="btn btn-sm" onClick={() => onRepeat(entry)}>Crear parecido</button>}
-        {onDocuments && <button type="button" className="btn btn-sm" onClick={() => onDocuments(entry)}>Vincular documento</button>}
-        {onTags && !isTransfer && <button type="button" className="btn btn-sm mr-1" onClick={() => onTags(entry)}>Etiquetas</button>}
-        {onSplit && entry.amount_cents < 0 && !isTransfer && <button type="button" className="btn btn-sm mr-1" onClick={() => onSplit(entry)} title="Repartir este gasto con otras personas">Repartir</button>}
-        <button type="button" className="btn btn-sm" onClick={start} disabled={isTransfer} title={isTransfer ? "Los traspasos se borran y se vuelven a crear" : "Editar"}>Editar</button>
-        <button type="button" className="btn btn-danger btn-sm ml-1" onClick={() => onDelete(entry)}>Borrar</button>
-      </div></td>
+      <td>{actions}<div className="mt-1">{remove}</div></td>
     </tr>
   );
 }

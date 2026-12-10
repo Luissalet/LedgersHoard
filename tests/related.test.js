@@ -54,17 +54,20 @@ test("the declared pattern is valid for the Hub and opens the movement's own vie
   if (!answer) return;
   assert.deepEqual(answer.errors, []);
   assert.equal(answer.patterns, manifest["x-family"].open.length);
-  assert.equal(answer.patterns, 1);
   assert.ok(answer.results[0].ok && answer.results[0].exact);
   assert.equal(answer.results[0].url, "http://app.test/#/movimientos?tx=e_7f3a");
   assert.equal(answer.results[1].url, "http://app.test/#/movimientos?tx=a%20b");
-  for (const res of answer.results.slice(2)) { assert.equal(res.exact, false); assert.equal(res.url, "http://app.test/"); }
+  assert.ok(answer.results[2].exact && answer.results[3].exact);
+  assert.equal(answer.results[2].url, "http://app.test/#/cuentas?account=a1");
+  assert.equal(answer.results[3].url, "http://app.test/#/suscripciones?subscription=s1");
 });
 
 test("the interface knows the route the pattern uses and mounts the element only on one movement", () => {
   const page = fs.readFileSync(path.join(ROOT, "client", "src", "pages", "Movimientos.jsx"), "utf8");
   assert.ok(page.includes('new URLSearchParams(window.location.hash.split("?")[1] || "").get("tx")'));
-  assert.ok(page.includes("{tx && result.items.length === 1 && !result.items[0].transfer_id && <FamilyRelated"));
+  const row = fs.readFileSync(path.join(ROOT, "client", "src", "components", "EntryRow.jsx"), "utf8");
+  assert.ok(page.includes("{tx && result.items.map"));
+  assert.ok(row.indexOf("<FamilyRelated") < row.indexOf("data-entry={entry.id}"));
   const element = fs.readFileSync(path.join(ROOT, "client", "src", "components", "FamilyRelated.jsx"), "utf8");
   assert.ok(element.includes("hoard://ledger/tx/${encodeURIComponent(txId)}"));
   assert.ok(!/item-title|text-from|title=/.test(element), "the page sends nothing but the movement's address");
@@ -136,7 +139,7 @@ test("the route ignores what the page sends and asks with the stored concept onl
   assert.equal(r.status, 200);
   assert.equal(r.cache, "no-store");
   assert.equal(asked.length, 1);
-  assert.deepEqual(asked[0], { uri: txRef(shop.id), title: "COMPRA TARJ Lumen Tienda Inventada", text: null, scope: { sphere: "personal" }, excludeApp: "ledger", limit: 4, timeoutS: 1.5 });
+  assert.deepEqual(asked[0], { uri: txRef(shop.id), title: "COMPRA TARJ Lumen Tienda Inventada", text: null, scope: { sphere: "personal" }, excludeApp: "ledger", limit: 4, timeoutS: 4.5 });
   const sent = JSON.stringify(asked[0]);
   for (const secret of SECRETS) assert.ok(!sent.includes(secret), secret);
 });

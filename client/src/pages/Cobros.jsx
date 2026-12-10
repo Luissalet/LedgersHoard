@@ -1,3 +1,5 @@
+import FamilyArrival, { addressTarget, useAddressParam } from "../components/FamilyArrival.jsx";
+import FamilyLinks from "../components/FamilyLinks.jsx";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -146,7 +148,7 @@ function Detail({ id, onChanged, busy, run }) {
   if (!data) return <p className="help text-[13px]">Cargando…</p>;
   const r = data.receivable;
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <div className="text-[15px] font-semibold">{r.client}</div>
@@ -157,14 +159,14 @@ function Detail({ id, onChanged, busy, run }) {
           <div className="help text-[12px]">vence {dateLabel(r.due_date)}{r.days_overdue > 0 && r.status !== "paid" ? ` · ${r.days_overdue} días de retraso` : ""}</div>
         </div>
       </div>
-      <dl className="grid grid-cols-[130px_1fr] gap-y-1 text-[13px]">
+      <dl className="grid grid-cols-[minmax(75px,32%)_minmax(0,1fr)] gap-y-1 text-[13px]">
         <dt className="help">Estado</dt><dd><span className={STATUS_CHIP[r.status] || "chip"}>{STATUS[r.status] || r.status}</span></dd>
         <dt className="help">Emisión</dt><dd className="num">{dateLabel(r.issued_date)}</dd>
         <dt className="help">Correo</dt><dd>{r.email || <span className="help">sin correo: no se pueden enviar avisos</span>}</dd>
         {r.payment_link && <><dt className="help">Enlace de pago</dt><dd className="break-all">{r.payment_link}</dd></>}
-        {r.payment_terms && <><dt className="help">Cómo pagar</dt><dd>{r.payment_terms}</dd></>}
+        {r.payment_terms && <><dt className="help">Cómo pagar</dt><FamilyLinks as="dd" key={r.payment_terms}>{r.payment_terms}</FamilyLinks></>}
         {r.paid_date && <><dt className="help">Cobrada</dt><dd className="num">{dateLabel(r.paid_date)}</dd></>}
-        {r.notes && <><dt className="help">Notas</dt><dd>{r.notes}</dd></>}
+        {r.notes && <><dt className="help">Notas</dt><FamilyLinks as="dd" key={r.notes}>{r.notes}</FamilyLinks></>}
       </dl>
 
       {data.proposals.filter((p) => p.state === "pending").length > 0 && (
@@ -216,7 +218,10 @@ export default function Cobros() {
   const [run, busy] = useAction(notify);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(null);
+  const addressed = useAddressParam("receivable");
   const [open, setOpen] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const target = data?.receivables.find((item) => item.id === addressed);
   const [sort, setSort] = useState({ key: "due_date", order: "asc" });
   const [filter, setFilter] = useState("");
 
@@ -224,12 +229,13 @@ export default function Cobros() {
     try {
       const [list, d, p] = await Promise.all([api.receivables.list(), api.receivables.drafts(), api.receivables.proposals()]);
       setData(list);
+      setLoadError(null);
       setDrafts(d.drafts);
       setProposals(p.proposals);
     } catch (e) {
-      notify({ kind: "error", text: e.message });
+      setLoadError(e.message);
     }
-  }, [notify]);
+  }, []);
   useEffect(() => { load(); }, [load]);
   useCopilotRefresh(() => { load(); });
 
@@ -288,6 +294,21 @@ export default function Cobros() {
     </th>
   );
 
+  const invoiceDetail = (r) => <>
+    <Detail key={r.id} id={r.id} busy={busy} run={run} onChanged={load} />
+    <div className="mt-3 flex flex-wrap gap-2 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+      {r.status !== "paid" && <button type="button" className="btn btn-primary btn-sm" onClick={() => markPaid(r)} disabled={busy}>Marcar cobrada</button>}
+      {r.status === "pending" || r.status === "overdue"
+        ? <button type="button" className="btn btn-sm" onClick={() => pause(r, true)} disabled={busy}>Pausar</button>
+        : r.status === "paused" ? <button type="button" className="btn btn-sm" onClick={() => pause(r, false)} disabled={busy}>Reanudar</button> : null}
+      <button type="button" className="btn btn-sm" onClick={() => setEditing(editing === r.id ? null : r.id)}>{editing === r.id ? "Cerrar" : "Editar"}</button>
+    </div>
+    {editing === r.id && (
+      <EditForm item={r} busy={busy} onCancel={() => setEditing(null)}
+        onSave={(patch) => save(r, patch)} onDelete={remove} />
+    )}
+  </>;
+
   return (
     <Page
       title="Cobros"
@@ -298,7 +319,11 @@ export default function Cobros() {
         <button type="button" className="btn" onClick={sweep} disabled={busy}>Buscar pagos</button>
       </div>}
     >
-      {!data ? <p className="help">Cargando…</p> : (
+      <FamilyArrival id={addressed} title={target?.client} ready={!!data && !loadError} list="#/cobros"
+        uri={"hoard://ledger/receivable/" + encodeURIComponent(addressed)} />
+      {loadError && <p role="alert" className="help">No se pudieron cargar las facturas. <button type="button" className="btn-link" onClick={load}>Reintentar</button></p>}
+      {target && <div {...addressTarget(target.id)} className="panel mb-4">{invoiceDetail(target)}</div>}
+      {!addressed && (!data ? !loadError && <p className="help">Cargando…</p> : (
         <div className="space-y-4">
           {adding && <NewForm busy={busy} onCreate={create} onCancel={() => setAdding(false)} />}
 
@@ -350,18 +375,7 @@ export default function Cobros() {
                           <tr>
                             <td colSpan={6} className="px-2 pb-4">
                               <div className="panel-white">
-                                <Detail id={r.id} busy={busy} run={run} onChanged={load} />
-                                <div className="mt-3 flex flex-wrap gap-2 border-t pt-3" style={{ borderColor: "var(--line)" }}>
-                                  {r.status !== "paid" && <button type="button" className="btn btn-primary btn-sm" onClick={() => markPaid(r)} disabled={busy}>Marcar cobrada</button>}
-                                  {r.status === "pending" || r.status === "overdue"
-                                    ? <button type="button" className="btn btn-sm" onClick={() => pause(r, true)} disabled={busy}>Pausar</button>
-                                    : r.status === "paused" ? <button type="button" className="btn btn-sm" onClick={() => pause(r, false)} disabled={busy}>Reanudar</button> : null}
-                                  <button type="button" className="btn btn-sm" onClick={() => setEditing(editing === r.id ? null : r.id)}>{editing === r.id ? "Cerrar" : "Editar"}</button>
-                                </div>
-                                {editing === r.id && (
-                                  <EditForm item={r} busy={busy} onCancel={() => setEditing(null)}
-                                    onSave={(patch) => save(r, patch)} onDelete={remove} />
-                                )}
+                                {invoiceDetail(r)}
                               </div>
                             </td>
                           </tr>
@@ -465,7 +479,7 @@ export default function Cobros() {
             </div>
           </Section>
         </div>
-      )}
+      ))}
     </Page>
   );
 }

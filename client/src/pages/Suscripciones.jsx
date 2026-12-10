@@ -1,3 +1,5 @@
+import FamilyArrival, { addressTarget, useAddressParam } from "../components/FamilyArrival.jsx";
+import FamilyLinks from "../components/FamilyLinks.jsx";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -109,10 +111,10 @@ function Card({ sub, categories, accounts, onPatch, onDelete, busy }) {
   const category = categories.find((c) => c.id === sub.category_id);
   const dim = sub.status === "cancelled" || sub.status === "paused";
   return (
-    <article className="panel" style={dim ? { opacity: 0.72 } : undefined}>
+    <article {...addressTarget(sub.id)} className="panel min-w-0 [overflow-wrap:anywhere]" style={dim ? { opacity: 0.72 } : undefined}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-[16px] font-semibold">{sub.merchant}</h3>
+          <h3 className="text-[16px] font-semibold"><a className="btn-link" href={"#/suscripciones?subscription=" + encodeURIComponent(sub.id)}>{sub.merchant}</a></h3>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
             <span className={STATUS_CHIP[sub.status] || "chip"}>{STATUS[sub.status] || sub.status}</span>
             {category && <span className="chip">{category.name}</span>}
@@ -131,7 +133,7 @@ function Card({ sub, categories, accounts, onPatch, onDelete, busy }) {
         {sub.monthly_cents != null && sub.period !== "monthly" && <><dt className="help">Equivale a</dt><dd className="num">{money(sub.monthly_cents, sub.currency)} al mes</dd></>}
       </dl>
       <div className="mt-3"><History history={sub.price_history} currency={sub.currency} /></div>
-      {sub.notes && <p className="help mt-2 text-[12px]">{sub.notes}</p>}
+      {sub.notes && <FamilyLinks as="p" key={sub.notes} className="help mt-2 text-[12px]">{sub.notes}</FamilyLinks>}
       <div className="mt-3 flex flex-wrap gap-2">
         {sub.status !== "cancelled" && <button type="button" className="btn btn-sm" onClick={() => onPatch(sub, { status: "cancelled" }, `${sub.merchant}: marcada como cancelada.`)} disabled={busy}>Cancelada</button>}
         {sub.status === "active" && <button type="button" className="btn btn-sm" onClick={() => onPatch(sub, { status: "paused" }, `${sub.merchant}: en pausa.`)} disabled={busy}>Pausada</button>}
@@ -185,6 +187,9 @@ function NewForm({ categories, accounts, onCreate, onCancel, busy }) {
 export default function Suscripciones() {
   const { categories, accounts, notify } = useApp();
   const [data, setData] = useState(null);
+  const addressed = useAddressParam("subscription");
+  const target = data?.subscriptions.find((item) => item.id === addressed);
+  const [loadError, setLoadError] = useState(null);
   const [alerts, setAlerts] = useState([]);
   const [run, busy] = useAction(notify);
   const [adding, setAdding] = useState(false);
@@ -193,11 +198,12 @@ export default function Suscripciones() {
     try {
       const [subs, notes] = await Promise.all([api.subscriptions.list(30), api.mail.notifications(60)]);
       setData(subs);
+      setLoadError(null);
       setAlerts(notes.notifications.filter((n) => n.kind.startsWith("subscription") || n.kind === "payment.failed" || n.kind.includes("trial") || n.kind.includes("price")).slice(0, 8));
     } catch (e) {
-      notify({ kind: "error", text: e.message });
+      setLoadError(e.message);
     }
-  }, [notify]);
+  }, []);
   useEffect(() => { load(); }, [load]);
   useCopilotRefresh(() => { load(); });
 
@@ -233,7 +239,10 @@ export default function Suscripciones() {
       description="Las que aparecen en tu correo o se repiten en tus movimientos, con su coste mensual y anual."
       actions={<div className="flex flex-wrap gap-2"><button type="button" className="btn btn-primary" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>Nueva suscripción</button><button type="button" className="btn" onClick={detect} disabled={busy}>Buscar en movimientos</button></div>}
     >
-      {!data ? <p className="help">Cargando…</p> : (
+      <FamilyArrival id={addressed} title={target?.merchant} ready={!!data && !loadError} list="#/suscripciones"
+        uri={"hoard://ledger/subscription/" + encodeURIComponent(addressed)} />
+      {loadError && <p role="alert" className="help">No se pudieron cargar las suscripciones. <button className="btn-link" type="button" onClick={load}>Reintentar</button></p>}
+      {!data ? !loadError && <p className="help">Cargando…</p> : (
         <div className="space-y-4">
           {adding && <NewForm categories={categories} accounts={accounts} busy={busy} onCreate={create} onCancel={() => setAdding(false)} />}
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
