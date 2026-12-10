@@ -365,6 +365,40 @@ test("an invoice tracks partial income up to settlement without adding movements
   assert.equal((await s.call("GET", "/api/receivables")).body.summary.paid_cents, 10000);
 });
 
+test("a grouped income can be allocated across invoices and keeps its unapplied balance", async (t) => {
+  const s = await bootServer();
+  t.after(() => s.stop());
+  const date = today();
+  const { body: account } = await s.call("POST", "/api/accounts", { name: "Example bank", type: "bank" });
+  const create = (amount, reference) => s.call("POST", "/api/receivables", invoice({
+    amount, reference, issued_date: date, due_date: date,
+  }));
+  const { body: first } = await create("60,00", "EXAMPLE-A");
+  const { body: second } = await create("40,00", "EXAMPLE-B");
+  const { body: entry } = await s.call("POST", "/api/entries", {
+    account_id: account.id, amount_cents: 10000, counterparty: "Example grouped payment",
+  });
+  const firstPath = "/api/receivables/" + first.id;
+  const { body: candidates } = await s.call("GET", firstPath + "/payment-candidates");
+  assert.equal(candidates.items[0].available_cents, 10000);
+  assert.equal(candidates.items[0].amount_cents, 6000);
+
+  const firstApplied = await s.call("POST", firstPath + "/payments", { entry_id: entry.id });
+  assert.equal(firstApplied.status, 200);
+  assert.equal(firstApplied.body.receivable.status, "paid");
+  const applySecond = () => s.agent("receivable_record_payment", { ref: second.id, entry_id: entry.id, amount_cents: 3000 });
+  const secondApplied = await applySecond();
+  assert.equal(secondApplied.status, 200);
+  assert.equal(secondApplied.body.receivable.remaining_cents, 1000);
+  assert.equal((await applySecond()).body.payments.length, 1);
+
+  const { body: movement } = await s.call("GET", "/api/entries/" + entry.id);
+  assert.deepEqual(movement.receivables.map(({ id, amount_cents }) => [id, amount_cents]), [[first.id, 6000], [second.id, 3000]]);
+  assert.equal(movement.receivable_available.cents, 1000);
+  assert.equal(movement.amount_cents, 10000);
+  assert.equal((await s.call("GET", "/api/entries")).body.total, 1);
+});
+
 test("the detail of a payment movement links back to a legacy paid invoice", async (t) => {
   const s = await bootServer();
   t.after(() => s.stop());

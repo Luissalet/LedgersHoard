@@ -108,6 +108,7 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
     );
   }
   const isTransfer = !!entry.transfer_id;
+  const en = familyLanguage() === "en";
   const actions = (<div className="flex flex-wrap items-center gap-1">
         {onRepeat && !isTransfer && <button type="button" className="btn btn-sm" onClick={() => onRepeat(entry)}>Crear parecido</button>}
         {onDocuments && <button type="button" className="btn btn-sm" onClick={() => onDocuments(entry)}>Vincular documento</button>}
@@ -130,11 +131,19 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
         <dt className="help">Cuenta</dt><dd>{entry.account_name}</dd>
         {entry.category_name && <><dt className="help">Categoría</dt><dd>{entry.category_name}</dd></>}
         {entry.note && <><dt className="help">Nota</dt><FamilyLinks as="dd" key={entry.note}>{entry.note}</FamilyLinks></>}
-        {entry.receivable && <>
-          <dt className="help">{familyLanguage() === "en" ? "Invoice" : "Factura"}</dt>
-          <dd><a className="btn-link font-semibold" href={entry.receivable.path}>
-            {entry.receivable.client}{entry.receivable.reference && ` · ${entry.receivable.reference}`}
-          </a></dd>
+        {entry.receivables?.length > 0 && <>
+          <dt className="help">{entry.receivables.length > 1 ? (en ? "Invoices" : "Facturas") : (en ? "Invoice" : "Factura")}</dt>
+          <dd>
+            <ul className="space-y-1">
+              {entry.receivables.map((bill) => <li key={bill.id} className="flex flex-wrap items-baseline gap-x-3">
+                <a className="btn-link font-semibold text-left" href={bill.path}>{bill.client}{bill.reference && ` · ${bill.reference}`}</a>
+                {bill.amount && <span className="num">{bill.amount}</span>}
+              </li>)}
+            </ul>
+            {entry.receivable_available?.cents > 0 && <p className="help">
+              {en ? "Available to apply" : "Disponible para aplicar"} {entry.receivable_available.amount}
+            </p>}
+          </dd>
         </>}
       </dl>
       {entry.tags?.length > 0 && <ul className="flex flex-wrap gap-1" aria-label="Etiquetas guardadas">

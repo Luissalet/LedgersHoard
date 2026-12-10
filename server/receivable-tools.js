@@ -95,9 +95,9 @@ export const RECEIVABLE_TOOLS = [
     async ({ notice_id }) => rec.sendNotice(notice_id)),
 
   tool("receivable_record_payment",
-    "Link an income movement to an invoice, including partial payments. Vincular abono.\nref is the invoice ID or reference. entry_id is the ID of an existing income movement. Returns both family addresses and the remaining balance. The invoice closes when the balance reaches zero.\nSinónimos: abono, pago parcial, cobro a plazos, vincular ingreso, conciliar factura",
-    z.object({ ref: z.string().min(1), entry_id: z.string().min(1) }), { idempotentHint: true },
-    ({ ref, entry_id }) => rec.recordReceivablePayment(findReceivable(ref).id, entry_id)),
+    "Link an income movement to an invoice, including partial payments. Vincular abono.\nref is the invoice ID or reference. entry_id is the ID of an existing income movement. Set amount_cents to allocate part of a grouped payment. With no amount, applies as much as fits. Returns both family addresses and the remaining balance. The invoice closes when the balance reaches zero.\nSinónimos: abono, pago parcial, cobro a plazos, vincular ingreso, conciliar factura",
+    z.object({ ref: z.string().min(1), entry_id: z.string().min(1), amount_cents: z.number().int().optional() }), { idempotentHint: true },
+    ({ ref, entry_id, amount_cents }) => rec.recordReceivablePayment(findReceivable(ref).id, entry_id, { amount_cents })),
 
   tool("receivable_mark_paid",
     "Mark an invoice as collected (optionally with the date and the entry that paid it). Marcar cobrada.\nref is the id or the reference. Pending reminders are discarded. The entry is only referenced, never changed.\nSinónimos: marcar cobrada, ya está pagada, cobrado, me ha pagado el cliente, cerrar factura, ingreso recibido",

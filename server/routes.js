@@ -5,7 +5,7 @@ import * as accounts from "./accounts.js";
 import * as categories from "./categories.js";
 import * as entries from "./entries.js";
 import { relationshipEligible } from "./related.js";
-import { receivableForEntry } from "./receivables.js";
+import { receivableLinksForEntry } from "./receivables.js";
 import * as reports from "./reports.js";
 import * as forecast from "./forecast.js";
 import { recurringCandidates } from "./recurring.js";
@@ -87,7 +87,7 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.get("/api/entries/:id", (req, res) => {
     const out = entries.getEntry(req.params.id);
     if (!out) return notFound(res);
-    res.json({ ...out, family_related: relationshipEligible(out), receivable: receivableForEntry(out.id) });
+    res.json({ ...out, family_related: relationshipEligible(out), ...receivableLinksForEntry(out.id) });
   });
   app.post("/api/entries", (req, res) => res.status(201).json(entries.createEntry(withCents(req.body))));
   app.patch("/api/entries/:id", (req, res) => {

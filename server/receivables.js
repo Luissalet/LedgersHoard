@@ -286,7 +286,7 @@ export function markPaid(id, { date = null, entry_id = null } = {}) {
   if (current.status === "paid") fail("Esa factura ya está marcada como cobrada.", 409);
   const paid = date ? day(date, "date") : todayLocal();
   transaction(() => {
-    if (entry_id && assignedPayment(entry_id)) fail("Ese ingreso ya está vinculado a una factura.", 409);
+    if (entry_id && receivablesForEntry(entry_id).length) fail("Ese ingreso ya está vinculado a una factura.", 409);
     finishPayment(current.id, paid, entry_id);
   });
   return getReceivable(current.id);
@@ -300,21 +300,33 @@ function finishPayment(id, date, entryId = null) {
     WHERE receivable_id = ? AND state = 'pending'`).run(entryId, id);
 }
 
-const openPayments = `FROM entries e JOIN accounts a ON a.id = e.account_id
-  WHERE e.amount_cents > 0 AND e.transfer_id IS NULL
-    AND NOT EXISTS (SELECT 1 FROM receivable_payments p WHERE p.entry_id = e.id)
-    AND NOT EXISTS (SELECT 1 FROM receivables r WHERE r.paid_entry_id = e.id)`;
+const openPayments = "FROM receivable_income e WHERE e.available_cents > 0";
 
-function assignedPayment(entryId) {
-  return db().prepare(`SELECT receivable_id FROM receivable_payments WHERE entry_id = ?
-    UNION ALL SELECT id AS receivable_id FROM receivables WHERE paid_entry_id = ? LIMIT 1`).get(entryId, entryId);
+const incomeForPayment = (entryId) => db().prepare("SELECT * FROM receivable_income WHERE id = ?").get(entryId);
+
+function receivablesForEntry(entryId) {
+  return db().prepare(`
+    SELECT r.id, r.client, r.reference, r.currency, p.amount_cents
+      FROM receivable_payments p JOIN receivables r ON r.id = p.receivable_id WHERE p.entry_id = ?
+    UNION ALL
+    SELECT r.id, r.client, r.reference, r.currency, NULL AS amount_cents FROM receivables r WHERE r.paid_entry_id = ?
+      AND NOT EXISTS (SELECT 1 FROM receivable_payments p WHERE p.receivable_id = r.id AND p.entry_id = r.paid_entry_id)
+    ORDER BY client, reference, id`
+  ).all(entryId, entryId).map(({ id, client, reference, currency, amount_cents }) => ({
+    id, client, reference, ...receivableAddress(id),
+    amount_cents, amount: amount_cents === null ? null : money(amount_cents, currency),
+  }));
 }
 
-export function receivableForEntry(entryId) {
-  const assigned = assignedPayment(entryId);
-  if (!assigned) return null;
-  const { id, client, reference } = getReceivable(assigned.receivable_id);
-  return { id, client, reference, ...receivableAddress(id) };
+export function receivableLinksForEntry(entryId) {
+  const receivables = receivablesForEntry(entryId);
+  if (!receivables.length) return { receivable: null, receivables, receivable_available: null };
+  const { amount_cents, amount, ...receivable } = receivables[0];
+  const entry = incomeForPayment(entryId);
+  const receivable_available = entry && {
+    cents: entry.available_cents, amount: money(entry.available_cents, entry.currency),
+  };
+  return { receivable, receivables, receivable_available: receivable_available || null };
 }
 
 function presentPayment(payment, currency) {
@@ -330,32 +342,35 @@ export function receivablePaymentCandidates(id, q = "") {
   const r = getReceivable(id) || fail("No existe esa factura.", 404);
   if (!r.remaining_cents) return [];
   return db().prepare(
-    `SELECT e.id AS entry_id, e.date, e.amount_cents, e.counterparty, e.note, a.name AS account
-     ${openPayments} AND a.currency = ? AND e.amount_cents <= ?
-     AND instr(lower(e.counterparty || ' ' || e.note || ' ' || a.name || ' ' || e.date), lower(?)) > 0
+    `SELECT e.id AS entry_id, e.date, e.available_cents, MIN(e.available_cents, ?) AS amount_cents,
+       e.counterparty, e.note, e.account
+     ${openPayments} AND e.currency = ?
+     AND NOT EXISTS (SELECT 1 FROM receivable_payments p WHERE p.entry_id = e.id AND p.receivable_id = ?)
+     AND instr(lower(e.counterparty || ' ' || e.note || ' ' || e.account || ' ' || e.date), lower(?)) > 0
      ORDER BY e.date DESC, e.id LIMIT 30`,
-  ).all(r.currency, r.remaining_cents, String(q).trim()).map((payment) => presentPayment(payment, r.currency));
+  ).all(r.remaining_cents, r.currency, r.id, String(q).trim()).map((payment) => ({
+    ...presentPayment(payment, r.currency), available_amount: money(payment.available_cents, r.currency),
+  }));
 }
 
-export function recordReceivablePayment(id, entryId, { language, complete = false } = {}) {
+export function recordReceivablePayment(id, entryId, { language, complete = false, amount_cents } = {}) {
   transaction(() => {
     const r = getReceivable(id) || fail("No existe esa factura.", 404);
-    const assigned = assignedPayment(entryId);
-    if (assigned?.receivable_id === r.id) return;
-    if (assigned) fail(language === "en" ? "This income is already linked to an invoice." : "Ese ingreso ya está vinculado a una factura.", 409);
-    const entry = db().prepare(
-      "SELECT e.*, a.currency FROM entries e JOIN accounts a ON a.id = e.account_id WHERE e.id = ?",
-    ).get(entryId);
-    if (!entry || entry.amount_cents <= 0 || entry.transfer_id) {
+    const matched = db().prepare("SELECT 1 FROM receivable_payments WHERE receivable_id = ? AND entry_id = ?").get(r.id, entryId);
+    if (matched || r.paid_entry_id === entryId) return;
+    const entry = incomeForPayment(entryId);
+    if (!entry) {
       fail(language === "en" ? "This income is unavailable." : "Ese ingreso no está disponible.", 409);
     }
     if (entry.currency !== r.currency) fail(currencyMismatchReason(language), 409, { code: CURRENCY_MISMATCH });
-    if (entry.amount_cents > r.remaining_cents || (complete && entry.amount_cents !== r.remaining_cents)) {
-      fail(language === "en" ? "The payment no longer fits the outstanding balance." : "El ingreso ya no encaja en el saldo pendiente.", 409);
+    const applicable = Math.min(entry.available_cents, r.remaining_cents);
+    const amount = amount_cents ?? applicable;
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount > applicable || (complete && entry.available_cents !== r.remaining_cents)) {
+      fail(language === "en" ? "The payment no longer fits the outstanding balance." : "El importe supera el saldo pendiente o el disponible del ingreso.", 409);
     }
-    const remaining = r.remaining_cents - entry.amount_cents;
+    const remaining = r.remaining_cents - amount;
     db().prepare("INSERT INTO receivable_payments (id, receivable_id, entry_id, amount_cents, date) VALUES (?, ?, ?, ?, ?)")
-      .run(uid(), r.id, entry.id, entry.amount_cents, entry.date);
+      .run(uid(), r.id, entry.id, amount, entry.date);
     db().prepare(`UPDATE receivable_proposals SET state = CASE WHEN receivable_id = ? THEN 'accepted' ELSE 'dismissed' END
       WHERE entry_id = ? AND state = 'pending'`).run(r.id, entry.id);
     if (remaining === 0) {
@@ -364,7 +379,7 @@ export function recordReceivablePayment(id, entryId, { language, complete = fals
     } else {
       db().prepare("UPDATE receivables SET updated_at = ? WHERE id = ?").run(now(), r.id);
       db().prepare(`UPDATE receivable_proposals SET state = 'dismissed'
-        WHERE receivable_id = ? AND state = 'pending' AND entry_id IN (SELECT id FROM entries WHERE amount_cents > ?)`)
+        WHERE receivable_id = ? AND state = 'pending' AND entry_id IN (SELECT id FROM receivable_income WHERE available_cents <> ?)`)
         .run(r.id, remaining);
     }
   });
@@ -610,14 +625,17 @@ export async function sendNotice(id, { sendMail = mailSend, settings = receivabl
  * It is only proposed; nothing is marked paid until the user says so.
  */
 export function proposeForEntry(entry, { today = todayLocal() } = {}) {
-  if (!entry || !(entry.amount_cents > 0) || entry.transfer_id || assignedPayment(entry.id)) return [];
+  if (!entry || !(entry.amount_cents > 0) || entry.transfer_id) return [];
+  const available = incomeForPayment(entry.id)?.available_cents;
+  if (!available) return [];
   const rows = db().prepare(
-    "SELECT * FROM receivable_balances WHERE status = 'pending' AND currency = (SELECT currency FROM accounts WHERE id = ?)",
-  ).all(entry.account_id);
+    `SELECT * FROM receivable_balances r WHERE status = 'pending' AND currency = (SELECT currency FROM accounts WHERE id = ?)
+      AND NOT EXISTS (SELECT 1 FROM receivable_payments p WHERE p.entry_id = ? AND p.receivable_id = r.id)`,
+  ).all(entry.account_id, entry.id);
   const hay = fold(`${entry.counterparty || ""} ${entry.note || ""}`);
   const made = [];
   for (const r of rows) {
-    if (r.remaining_cents !== entry.amount_cents) continue;
+    if (r.remaining_cents !== available) continue;
     const issued = daysBetween(r.issued_date, entry.date);
     if (issued === null || issued < -5) continue;                       // paid before it was issued
     const ref = fold(r.reference);
@@ -634,12 +652,11 @@ export function proposeForEntry(entry, { today = todayLocal() } = {}) {
   return made;
 }
 
-/** Income entries of the last days that no proposal has looked at yet. */
+/** Recent income with a balance that can still be reconciled. */
 export function sweepPayments({ days = 45, today = todayLocal() } = {}) {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
   const rows = db().prepare(
-    `SELECT e.* ${openPayments} AND e.date >= ?
-       AND NOT EXISTS (SELECT 1 FROM receivable_proposals p WHERE p.entry_id = e.id) ORDER BY e.date`,
+    `SELECT e.* ${openPayments} AND e.date >= ? ORDER BY e.date`,
   ).all(from);
   return rows.flatMap((e) => proposeForEntry(e, { today }));
 }
