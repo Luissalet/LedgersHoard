@@ -363,6 +363,16 @@ const MIGRATIONS = [
       WHERE e.amount_cents > 0 AND e.transfer_id IS NULL
     ) income;
   `,
+  `
+  CREATE TABLE IF NOT EXISTS import_movements (
+    import_id TEXT NOT NULL REFERENCES imports(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    entry_id TEXT REFERENCES entries(id) ON DELETE SET NULL,
+    outcome TEXT NOT NULL,
+    PRIMARY KEY (import_id, position)
+  );
+  CREATE INDEX IF NOT EXISTS import_movements_entry ON import_movements(entry_id);
+  `,
 ];
 
 /** The migration that re-keys the merchants (its number is what the tests replay). */

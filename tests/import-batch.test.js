@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { bootServer } from "./helpers.js";
+
+test("statement batch detail retains exact added and matched movements after a retry", async (t) => {
+  const server = await bootServer();
+  t.after(() => server.stop());
+  const { body: account } = await server.call("POST", "/api/accounts", { name: "Example bank" });
+  const date = "2026-10-10";
+  const { body: existing } = await server.call("POST", "/api/entries", {
+    account_id: account.id, date, amount_cents: -2100, counterparty: "Example library",
+  });
+  const payload = {
+    account_id: account.id, filename: "example.csv",
+    csv: `Fecha;Concepto;Importe\n${date};Example library;-21,00\n${date};Example paper;-13,20\n`,
+  };
+  const { body: batch } = await server.call("POST", "/api/imports/commit", payload);
+  assert.equal(batch.rows_added, 1);
+  assert.equal(batch.matched_manual, 1);
+  await server.call("POST", "/api/imports/commit", payload);
+  const detail = await server.agent("import_movements", { id: batch.id });
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.batch.uri, "hoard://ledger/import/" + batch.id);
+  assert.deepEqual(detail.body.movements.map((row) => [row.outcome, row.uri]),
+    [["manual", "hoard://ledger/tx/" + existing.id], ["added", "hoard://ledger/tx/" + batch.entries[0].id]]);
+  assert.equal((await server.call("GET", "/api/entries")).body.total, 2);
+});

@@ -10,7 +10,7 @@ import * as reports from "./reports.js";
 import * as forecast from "./forecast.js";
 import { recurringCandidates } from "./recurring.js";
 import { spendingAnomalies } from "./anomalies.js";
-import { previewImport, commitImport, listImports } from "./imports.js";
+import { previewImport, commitImport, importDetails, listImports } from "./imports.js";
 import { parseAmount } from "./money.js";
 import { thisMonth, isMonth, addMonths, parseDate, today } from "./dates.js";
 import { getSetting, setSetting, dataDir } from "./db.js";
@@ -175,6 +175,10 @@ export function installRoutes(app, { version, dataDirConfigured }) {
 
   // Imports
   app.get("/api/imports", (req, res) => res.json(listImports()));
+  app.get("/api/imports/:id", (req, res) => {
+    const detail = importDetails(req.params.id, Number(req.query.offset));
+    return detail ? res.json(detail) : notFound(res);
+  });
   app.post("/api/imports/preview", (req, res) => res.json(previewImport(req.body || {})));
   app.post("/api/imports/commit", (req, res) => res.status(201).json(commitImport(req.body || {})));
 
