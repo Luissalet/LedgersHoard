@@ -283,6 +283,20 @@ const MIGRATIONS = [
   );
   CREATE INDEX IF NOT EXISTS movement_dataset_exports_entry ON movement_dataset_exports(entry_id);
   `,
+  `
+  CREATE TABLE IF NOT EXISTS statement_closings (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    at TEXT NOT NULL,
+    period_from TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    statement_cents INTEGER NOT NULL,
+    saved_recorded_cents INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (account_id, at)
+  );
+  `,
 ];
 
 /** The migration that re-keys the merchants (its number is what the tests replay). */

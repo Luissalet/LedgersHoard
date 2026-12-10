@@ -13,7 +13,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 ## Qué hace
 
 **Movimientos y cuentas**
-- Cuentas (efectivo, banco, tarjeta, ahorro, otra) con su moneda y saldo inicial. Archiva las cuentas que tengan movimientos o supuestos de previsión vinculados. En **Cuentas > Consultar saldo a una fecha** puedes ver el saldo registrado de cada cuenta hasta la fecha elegida, incluida, en su propia moneda. Introduce el saldo de cierre de un extracto para ver la diferencia y abrir los movimientos de esa cuenta y periodo. Desde el cuadre puedes abrir los justificantes del periodo en sus aplicaciones.
+- Cuentas (efectivo, banco, tarjeta, ahorro, otra) con su moneda y saldo inicial. Archiva las cuentas que tengan movimientos o supuestos de previsión vinculados. En **Cuentas > Consultar saldo a una fecha** puedes ver el saldo registrado de cada cuenta hasta la fecha elegida, incluida, en su propia moneda. Introduce el saldo de cierre de un extracto para ver la diferencia y abrir los movimientos de esa cuenta y periodo. Desde el cuadre puedes abrir los justificantes del periodo en sus aplicaciones y guardar el cierre. **Cierres de extractos** conserva el saldo declarado y muestra la diferencia con los movimientos registrados al abrirlo.
 - Categorías de gasto e ingreso con categoría padre opcional, color y presupuesto mensual editable; la primera vez se crea un conjunto por defecto en español.
 - Tabla de movimientos con filtros (fechas, cuenta, categoría, texto libre, etiqueta parcial), fila de alta rápida, edición en línea, borrado con confirmación, editor de etiquetas, «Crear parecido» y carga progresiva con totales por moneda.
 - Transferencias entre cuentas (dos movimientos enlazados): cambian saldos, pero quedan fuera de ingresos, gastos y presupuestos.
@@ -99,7 +99,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 }
 ```
 
-`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 73 herramientas:
+`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 75 herramientas:
 
 | Área | Herramientas |
 | --- | --- |
@@ -114,7 +114,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 | Facturas emitidas | `receivables_list`, `receivable_add`, `receivable_update`, `receivables_check`, `receivable_drafts`, `receivable_send`, `receivable_mark_paid` |
 | Ventas | `income_from_sales` |
 | Objetivos de ahorro | `savings_goals`, `savings_goal_create`, `savings_goal_update`, `savings_goal_contribute` |
-| Cuadre de extractos | `compare_statement_balance` |
+| Cuadre y cierres de extractos | `compare_statement_balance`, `save_statement_closing`, `statement_closings` |
 | Justificantes | `find_family_documents`, `publish_movement_document` |
 | Conciliación de compras | `reconcile_purchase`, `purchase_reconciliations`, `family_delivery_get` |
 | Envío a análisis | `movement_dataset_projects`, `movement_datasets`, `send_movement_dataset`, `retry_movement_dataset` |

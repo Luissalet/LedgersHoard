@@ -7,6 +7,7 @@ import { formatCents, centsToText, parseAmount, ACCOUNT_TYPES } from "../format.
 import { changedFields, rebaseForm } from "../copilot-context.js";
 import { useCopilotContext } from "../copilot-hooks.js";
 import AccountBalanceSnapshot from "../components/AccountBalanceSnapshot.jsx";
+import StatementClosings from "../components/StatementClosings.jsx";
 
 const blank = { name: "", type: "bank", currency: "EUR", opening_balance: "0" };
 
@@ -58,6 +59,7 @@ export default function Cuentas() {
   const [creating, setCreating] = useState(accounts.length === 0);
   const [editing, setEditing] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [closingVersion, setClosingVersion] = useState(0);
   const [run, busy] = useAction(notify);
 
   const create = async (data) => {
@@ -107,7 +109,8 @@ export default function Cuentas() {
     <Page title="Cuentas" description="Efectivo, banco, tarjetas y ahorro. El saldo suma el saldo inicial y todos los movimientos." actions={!creating && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>Nueva cuenta</button>}>
       <FamilyArrival id={addressed} title={target?.name} ready list="#/cuentas"
         uri={"hoard://ledger/account/" + encodeURIComponent(addressed)} />
-      <AccountBalanceSnapshot />
+      <AccountBalanceSnapshot onClosingSaved={() => setClosingVersion((n) => n + 1)} />
+      <StatementClosings version={closingVersion} />
       {creating && <div className="mb-4"><AccountForm initial={blank} onSubmit={create} onCancel={accounts.length ? () => setCreating(false) : null} busy={busy} submitLabel="Crear cuenta" /></div>}
       <Section title="Activas">
         {active.length ? <ul className="divide-y" style={{ borderColor: "var(--line)" }}>{active.map(row)}</ul> : <Empty text="Crea tu primera cuenta para empezar a apuntar." action={!creating && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>Nueva cuenta</button>} />}

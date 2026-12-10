@@ -5,7 +5,7 @@ import { parseDate } from "./dates.js";
 import { db } from "./db.js";
 import { parseAmount } from "./money.js";
 
-const checkInput = z.object({
+export const statementCheckInput = z.object({
   account_id: z.string(),
   at: z.string().describe("Closing date, inclusive"),
   from: z.string().optional().describe("First day to review, defaults to the first of the closing month"),
@@ -13,7 +13,7 @@ const checkInput = z.object({
 });
 
 export function compareStatement(input) {
-  const { account_id, at: closingDate, from: openingDate, statement_balance } = checkInput.parse(input);
+  const { account_id, at: closingDate, from: openingDate, statement_balance } = statementCheckInput.parse(input);
   const account = getAccount(account_id);
   if (!account) fail("Account not found.", { status: 404 });
   const at = parseDate(closingDate);
@@ -35,4 +35,4 @@ export function compareStatement(input) {
 
 export const BALANCE_CHECK_TOOL = tool("compare_statement_balance",
   "Compare a statement balance. Cuadrar saldo de extracto.\nReturns the closing difference (statement minus ledger) a link to the period's entries and recent linked documents.\nSinónimos: cuadrar extracto, comprobar saldo bancario, diferencias de saldo",
-  checkInput, RO, compareStatement);
+  statementCheckInput, RO, compareStatement);

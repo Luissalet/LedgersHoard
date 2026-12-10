@@ -15,6 +15,8 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `compare_statement_balance` y `POST /api/accounts/compare-statement` comparan `statement_balance` con el saldo de `account_id` a fecha `at`. `from` indica el inicio del periodo que se quiere revisar. La diferencia es el saldo del extracto menos el del libro, en céntimos. La acción de Cuentas enlaza a los movimientos del periodo y abre sus justificantes. `evidence` devuelve los movimientos recientes con direcciones de justificantes dentro de la cuenta y fechas elegidas.
 
+`save_statement_closing` registra un cierre por cuenta y fecha. `statement_closings` lista los cierres o devuelve uno por ID con su diferencia actual. Cuentas abre `hoard://ledger/statement-close/<id>` con el saldo comunicado, el descuadre al guardar y la comparación actual.
+
 ## Buscar y vincular justificantes
 
 `find_family_documents` y `POST /api/family/documents/search` buscan documentos por el texto indicado en la memoria central. Devuelven título, app y dirección. El diálogo Vincular documento añade el resultado a un movimiento directamente. La dirección se puede introducir a mano y editar su etiqueta en el mismo diálogo. `publish_movement_document` y `POST /api/entries/:id/docs/publish` publican las dos direcciones como relación `purchase` en las referencias de la familia y en la memoria central. El diálogo informa de cada resultado por separado.

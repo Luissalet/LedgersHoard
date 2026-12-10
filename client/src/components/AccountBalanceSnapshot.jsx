@@ -6,7 +6,7 @@ import BalanceCheck from "./BalanceCheck.jsx";
 import { dateLabel, formatCents, today } from "../format.js";
 import { useCopilotContext } from "../copilot-hooks.js";
 
-export default function AccountBalanceSnapshot() {
+export default function AccountBalanceSnapshot({ onClosingSaved }) {
   const { accounts, settings } = useApp();
   const [at, setAt] = useState(() => sessionStorage.getItem("ledger.balance.at") ?? today());
   const [result, setResult] = useState(null);
@@ -57,7 +57,7 @@ export default function AccountBalanceSnapshot() {
               {result.accounts.map((account) => <tr key={account.id}><th scope="row">{account.name}</th><td>{account.currency}</td><td>{account.archived ? "Archivada" : "Activa"}</td><td className="r num">{formatCents(account.balance, account.currency === "EUR" ? settings?.currency_symbol || "€" : account.currency)}</td></tr>)}
             </tbody></table>
           </div>}
-          {result.accounts.length > 0 && <BalanceCheck key={result.at} accounts={result.accounts} at={result.at} />}
+          {result.accounts.length > 0 && <BalanceCheck key={result.at} accounts={result.accounts} at={result.at} onClosingSaved={onClosingSaved} />}
         </div>}
       </div>
     </details>
