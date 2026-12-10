@@ -1,6 +1,6 @@
 // forecast_month: where the balance will stand at the end of a month. It starts from the balance today (or from the
-// projection of the month before), adds what is expected to arrive and leave (subscriptions, charges that repeat every
-// month, income that repeats every month) and an allowance for the rest of the spending, the average of the last three
+// projection of the month before), adds outstanding invoices, subscriptions, recurring charges and recurring income,
+// and an allowance for the rest of the spending, the average of the last three
 // full months. Every line says where it comes from; nothing is written.
 import { db } from "./db.js";
 import { accountBalances } from "./accounts.js";
@@ -9,6 +9,7 @@ import { formatCents } from "./money.js";
 import { listSubscriptions, monthlyCents } from "./subscriptions.js";
 import { recurringCandidates, merchantKey } from "./recurring.js";
 import { merchantMatches } from "./mail-match.js";
+import { outstandingReceivableLines } from "./receivables.js";
 
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
 const MAX_AHEAD = 12;
@@ -71,8 +72,8 @@ function incomeLines(currency, from, to, today) {
   const month = to.slice(0, 7); // the window sits in one month; the pattern is read from the three months before today's
   const last3 = [addMonths(today.slice(0, 7), -3), addMonths(today.slice(0, 7), -2), addMonths(today.slice(0, 7), -1)];
   const rows = db().prepare(
-    `SELECT e.date, e.amount_cents, e.counterparty FROM entries e JOIN accounts a ON a.id = e.account_id
-     WHERE e.amount_cents > 0 AND e.transfer_id IS NULL AND trim(e.counterparty) <> '' AND a.currency = ? AND e.date >= ? AND e.date <= ? ORDER BY e.date`,
+    `SELECT date, available_cents AS amount_cents, counterparty FROM receivable_income
+     WHERE available_cents > 0 AND trim(counterparty) <> '' AND currency = ? AND date BETWEEN ? AND ? ORDER BY date`,
   ).all(currency, monthRange(last3[0]).from, monthRange(last3[2]).to);
   const groups = new Map();
   for (const r of rows) {
@@ -90,7 +91,8 @@ function incomeLines(currency, from, to, today) {
     if (Math.max(...amounts) - Math.min(...amounts) > Math.max(100, typical * 0.1) || Math.max(...days) - Math.min(...days) > 5) continue;
     const day = Math.round(days.reduce((a, b) => a + b, 0) / days.length);
     const date = `${month}-${String(Math.min(day, Number(monthRange(month).to.slice(8)))).padStart(2, "0")}`;
-    const received = db().prepare("SELECT counterparty FROM entries WHERE amount_cents > 0 AND transfer_id IS NULL AND date >= ? AND date <= ?").all(monthRange(month).from, monthRange(month).to)
+    const received = db().prepare("SELECT counterparty FROM receivable_income WHERE available_cents > 0 AND currency = ? AND date BETWEEN ? AND ?")
+      .all(currency, monthRange(month).from, monthRange(month).to)
       .some((r) => merchantKey(r.counterparty) === key);
     if (date > today && date >= from && date <= to && !received) lines.push({ kind: "income", label: list.at(-1).counterparty, date, amount_cents: typical, source: `income:${key}` });
   }
@@ -134,10 +136,13 @@ function project(month, today) {
   }
   const to = range.to;
   const subscriptions = listSubscriptions();
+  const invoices = outstandingReceivableLines({ currency, from: month === current ? today : from, to });
+  const billedPayers = new Set(invoices.map((invoice) => merchantKey(invoice.label)));
   const lines = [
     ...subscriptionLines(currency, from, to),
     ...recurringLines(currency, from, to, subscriptions, today),
-    ...incomeLines(currency, from, to, today),
+    ...incomeLines(currency, from, to, today).filter((line) => !billedPayers.has(merchantKey(line.label))),
+    ...invoices,
   ].sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
   // the rest of the spending: the three-month average, less what the lines above already stand for, over the days left
   const daysInMonth = Number(range.to.slice(8));
@@ -168,6 +173,6 @@ export function forecastMonth({ month, today = todayLocal() } = {}) {
     ...(p.others.length ? { other_currencies: p.others, note_currencies: `Las cuentas en ${p.others.join(", ")} no se suman.` } : {}),
     note: p.past
       ? "Mes pasado: el saldo es el real al cierre del mes."
-      : "Proyección: saldo de hoy más los cobros y pagos que se repiten (suscripciones, recibos y nóminas de los últimos meses) y la media de gasto de los 3 últimos meses para el resto del mes. No es un compromiso: solo se basa en lo registrado.",
+      : "La previsión incluye las facturas por cobrar desde hoy, los ingresos y cargos recurrentes y la media de los últimos 3 meses para el resto de gastos.",
   };
 }

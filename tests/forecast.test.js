@@ -1,6 +1,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bootServer } from "./helpers.js";
+import { forecastMonth } from "../server/outlook.js";
+
+test("the monthly outlook counts outstanding invoice amounts instead of an estimate for the same payer", async (t) => {
+  const s = await bootServer();
+  t.after(() => s.stop());
+  const { body: account } = await s.call("POST", "/api/accounts", { name: "Example account", opening_balance: 100000 });
+  const entry = (date, amount_cents, counterparty) => s.call("POST", "/api/entries", { date, amount_cents, counterparty, account_id: account.id });
+  for (const month of ["2026-07", "2026-08", "2026-09"]) await entry(month + "-20", 10000, "Example studio");
+  const { body: invoice } = await s.call("POST", "/api/receivables", {
+    client: "Example studio", amount_cents: 10000, issued_date: "2026-10-01", due_date: "2026-10-20",
+  });
+  const { body: deposit } = await entry("2026-10-09", 4000, "Example bank transfer");
+  await s.call("POST", "/api/receivables/" + invoice.id + "/payments", { entry_id: deposit.id });
+
+  const projected = forecastMonth({ month: "2026-10", today: "2026-10-10" });
+  assert.equal(projected.today_balance_cents, 134000);
+  assert.equal(projected.expected_in_cents, 6000);
+  assert.equal(projected.projected_end_cents, 140000);
+  assert.deepEqual(projected.lines.map((line) => [line.kind, line.amount_cents, line.uri]),
+    [["receivable", 6000, "hoard://ledger/receivable/" + invoice.id]]);
+  assert.equal((await s.call("GET", "/api/entries")).body.total, 4);
+});
 
 test("saved scenario projects by account without changing recorded entries", async () => {
   const s = await bootServer();

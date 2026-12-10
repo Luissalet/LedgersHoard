@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { Page, Section, MonthPicker, Empty } from "../components/ui.jsx";
 import UpcomingFinances from "../components/UpcomingFinances.jsx";
+import { familyLanguage } from "../components/FamilyArrival.jsx";
 import { formatCents, dateLabel, monthLabel, monthEnd, thisMonth, ACCOUNT_TYPES } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 
@@ -54,36 +55,54 @@ function ForecastCard({ forecast, symbol }) {
   const [open, setOpen] = useState(false);
   if (!forecast?.ok) return null;
   const sym = forecast.currency === "EUR" ? symbol : forecast.currency;
+  const en = familyLanguage() === "en";
+  const kinds = en
+    ? { receivable: "Invoice due", subscription: "Subscription", income: "Regular income", recurring: "Recurring payment", variable: "Other spending" }
+    : { receivable: "Factura pendiente", subscription: "Suscripción", income: "Ingreso habitual", recurring: "Cargo recurrente", variable: "Resto de gastos" };
   return (
-    <section className="panel mb-5" aria-label="Previsión del mes">
+    <section className="panel mb-5" aria-label={en ? "Monthly forecast" : "Previsión del mes"}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="label" style={{ color: "var(--supporting-ink)" }}>{forecast.past ? "Saldo al cierre del mes" : "Saldo previsto a fin de mes"}</span>
+        <span className="label" style={{ color: "var(--supporting-ink)" }}>{forecast.past
+          ? (en ? "Closing balance" : "Saldo al cierre del mes")
+          : (en ? "Projected month-end balance" : "Saldo previsto a fin de mes")}</span>
         <span className={`num text-[22px] font-semibold ${forecast.projected_end_cents < 0 ? "expense" : ""}`}>{formatCents(forecast.projected_end_cents, sym)}</span>
       </div>
-      <p className="help mt-1 text-[12px] num">
-        Hoy {formatCents(forecast.today_balance_cents, sym)} · esperas cobrar {formatCents(forecast.expected_in_cents, sym)} · y pagar {formatCents(forecast.expected_out_cents, sym)}, más el resto del gasto habitual
-      </p>
+      {!forecast.past && <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+        <div><dt className="help">{en ? "Starting balance" : "Saldo de partida"}</dt><dd className="num">{formatCents(forecast.today_balance_cents, sym)}</dd></div>
+        <div><dt className="help">{en ? "Expected receipts" : "Entradas previstas"}</dt><dd className="num">{formatCents(forecast.expected_in_cents, sym)}</dd></div>
+        <div><dt className="help">{en ? "Expected payments" : "Salidas previstas"}</dt><dd className="num">{formatCents(forecast.expected_out_cents, sym)}</dd></div>
+      </dl>}
       {forecast.lines.length > 0 && (
         <>
-          <button type="button" className="btn-link mt-2 text-[13px]" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? "Ocultar detalle" : `Ver ${forecast.lines.length} partidas`}</button>
+          <button type="button" className="btn-link mt-2 text-[13px]" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+            {open ? (en ? "Hide details" : "Ocultar detalle") : (en ? "Show forecast details" : "Ver partidas de la previsión")}
+          </button>
           {open && (
-            <table className="table mt-2">
-              <thead><tr><th>Fecha</th><th>Concepto</th><th className="r">Importe</th></tr></thead>
+            <div className="mt-2 overflow-x-auto"><table className="table">
+              <thead><tr><th>{en ? "Date" : "Fecha"}</th><th>{en ? "Description" : "Concepto"}</th><th className="r">{en ? "Amount" : "Importe"}</th></tr></thead>
               <tbody>
                 {forecast.lines.map((l, i) => (
                   <tr key={`${l.source}-${l.date}-${i}`}>
                     <td className="num whitespace-nowrap">{dateLabel(l.date)}</td>
-                    <td>{l.label} <span className="chip ml-1">{l.kind === "subscription" ? "suscripción" : l.kind === "income" ? "ingreso fijo" : "recibo"}</span></td>
+                    <td>
+                      {l.path ? <a href={l.path} className="btn-link font-semibold">
+                        {l.label}{l.reference && ` · ${l.reference}`}
+                      </a> : l.label}
+                      <span className="chip ml-1">{kinds[l.kind]}</span>
+                    </td>
                     <td className={`r num whitespace-nowrap ${l.amount_cents < 0 ? "expense" : "income"}`}>{formatCents(l.amount_cents, sym)}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </>
       )}
       {forecast.note_currencies && <p className="help mt-2 text-[11px]">{forecast.note_currencies}</p>}
-      <p className="help mt-2 text-[11px]">{forecast.note}</p>
+      <p className="help mt-2 text-[11px]">{en
+        ? (forecast.past ? "Recorded balance at the end of the month."
+          : "Includes invoices due from today, recurring income and payments, and a three-month average for other spending.")
+        : forecast.note}</p>
     </section>
   );
 }
