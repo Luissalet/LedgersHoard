@@ -13,7 +13,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 ## Qué hace
 
 **Movimientos y cuentas**
-- Cuentas (efectivo, banco, tarjeta, ahorro, otra) con su moneda y saldo inicial. Archiva las cuentas que tengan movimientos o supuestos de previsión vinculados. En **Cuentas > Consultar saldo a una fecha** puedes ver el saldo registrado de cada cuenta hasta la fecha elegida, incluida, en su propia moneda. Introduce el saldo de cierre de un extracto para ver la diferencia y abrir los movimientos de esa cuenta y periodo. Desde el cuadre puedes abrir los justificantes del periodo en sus aplicaciones y guardar el cierre. **Cierres de extractos** conserva el saldo declarado y muestra la diferencia con los movimientos registrados al abrirlo.
+- Cuentas (efectivo, banco, tarjeta, ahorro, otra) con su moneda y saldo inicial. Archiva las cuentas que tengan movimientos o supuestos de previsión vinculados. En **Cuentas > Consultar saldo a una fecha** puedes ver el saldo registrado de cada cuenta hasta la fecha elegida, incluida, en su propia moneda. Introduce el saldo de cierre de un extracto para ver la diferencia y abrir los movimientos de esa cuenta y periodo. Desde el cuadre puedes abrir los justificantes del periodo en sus aplicaciones y guardar el cierre. **Cierres de extractos** conserva el saldo declarado y muestra la diferencia con los movimientos registrados al abrirlo. Desde el cierre puedes descargar el CSV o enviar todo su periodo a análisis.
 - Categorías de gasto e ingreso con categoría padre opcional, color y presupuesto mensual editable; la primera vez se crea un conjunto por defecto en español.
 - Tabla de movimientos con filtros (fechas, cuenta, categoría, texto libre, etiqueta parcial), fila de alta rápida, edición en línea, borrado con confirmación, editor de etiquetas, «Crear parecido» y carga progresiva con totales por moneda.
 - Transferencias entre cuentas (dos movimientos enlazados): cambian saldos, pero quedan fuera de ingresos, gastos y presupuestos.
@@ -99,7 +99,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 }
 ```
 
-`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 76 herramientas:
+`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 78 herramientas:
 
 | Área | Herramientas |
 | --- | --- |
@@ -117,7 +117,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 | Cuadre y cierres de extractos | `compare_statement_balance`, `save_statement_closing`, `statement_closings` |
 | Justificantes | `find_family_documents`, `publish_movement_document`, `link_payment_document` |
 | Conciliación de compras | `reconcile_purchase`, `purchase_reconciliations`, `family_delivery_get` |
-| Envío a análisis | `movement_dataset_projects`, `movement_datasets`, `send_movement_dataset`, `retry_movement_dataset` |
+| Envío a análisis | `movement_dataset_projects`, `movement_datasets`, `send_movement_dataset`, `statement_datasets`, `send_statement_dataset`, `retry_movement_dataset` |
 
 Los nombres de cuenta y categoría se resuelven de forma aproximada y sin acentos. Si son ambiguos se devuelven candidatos para que el asistente pregunte. `mail_undo`, `mail_reset` y `subscription_delete` exigen `confirm: true`. `delete_entry` recibe un ID y sus instrucciones indican al asistente que pregunte antes de borrar.
 

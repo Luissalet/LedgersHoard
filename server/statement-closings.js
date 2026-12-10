@@ -11,7 +11,8 @@ const select = `SELECT c.*, a.name AS account_name, a.currency AS current_curren
 function summary(row) {
   const id = encodeURIComponent(row.id);
   return { ...row, saved_difference_cents: row.statement_cents - row.saved_recorded_cents,
-    uri: `hoard://ledger/statement-close/${id}`, closing_path: `/#/cuentas?statement=${id}` };
+    uri: `hoard://ledger/statement-close/${id}`, closing_path: `/#/cuentas?statement=${id}`,
+    csv_path: `/api/statement-closings/${id}/movements.csv` };
 }
 
 export function getStatementClosing(id) {

@@ -297,6 +297,19 @@ const MIGRATIONS = [
     UNIQUE (account_id, at)
   );
   `,
+  `
+  CREATE TABLE IF NOT EXISTS statement_dataset_exports (
+    request_id TEXT PRIMARY KEY,
+    statement_id TEXT NOT NULL REFERENCES statement_closings(id) ON DELETE CASCADE,
+    revision TEXT NOT NULL,
+    csv TEXT NOT NULL,
+    envelope TEXT NOT NULL,
+    table_asset TEXT NULL,
+    receipt TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS statement_dataset_exports_closing ON statement_dataset_exports(statement_id);
+  `,
 ];
 
 /** The migration that re-keys the merchants (its number is what the tests replay). */
