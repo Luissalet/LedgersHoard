@@ -25,7 +25,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 - From the movement detail, **Send to analysis** creates a table for the selected project and sends that revision for analysis. Open the confirmed dataset or retry a pending delivery from the same movement.
 
 **Import**
-- Bank CSV: delimiter, header row, date formats, decimal comma and separate debit/credit columns are detected; the mapping can be corrected, the preview shows duplicates, and repeating an import is safe.
+- Bank CSV: delimiter, header row, date formats, decimal comma and separate debit/credit columns are detected; the mapping can be corrected, the preview shows duplicates, and repeating an import is safe. Open a batch after importing or from the history to see the movements added or matched.
 - OFX/QFX statements.
 - A bank row that matches a movement already recorded from mail or typed by hand joins it instead of creating a second entry.
 
@@ -110,7 +110,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 | Entries | `add_entry`, `list_entries`, `search_entries`, `update_entry`, `delete_entry`, `transfer`, `balance`, `tx_find`, `tx_attach_doc` |
 | Reports | `upcoming_finances`, `summary`, `budget_status`, `months_report`, `report_year`, `month_compare`, `recurring_candidates`, `spending_anomalies`, `mail_spending` |
 | Forecast | `forecast_month`, `list_scenarios`, `get_scenario`, `create_scenario`, `add_scenario_line`, `update_scenario_line`, `delete_scenario_line`, `cash_forecast`, `compare_cash_forecasts` |
-| CSV and OFX/QFX import | `import_csv_preview`, `import_csv_commit` |
+| CSV and OFX/QFX import | `import_csv_preview`, `import_csv_commit`, `import_movements` |
 | Mail | `mail_status`, `mail_scan`, `mail_review`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
 | Subscriptions and alerts | `subscriptions_list`, `subscription_create`, `subscription_update`, `subscriptions_upcoming`, `subscription_delete`, `alert_settings`, `ledger_notifications` |
 | Shared expenses | `split_add`, `splits_balance`, `split_settle` |

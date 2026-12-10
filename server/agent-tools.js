@@ -9,7 +9,7 @@ import * as reports from "./reports.js";
 import { recurringCandidates } from "./recurring.js";
 import { spendingAnomalies } from "./anomalies.js";
 import * as forecasts from "./forecast.js";
-import { previewImport, commitImport, mappingSchema } from "./imports.js";
+import { previewImport, commitImport, importDetails, mappingSchema } from "./imports.js";
 import { parseAmount, formatCents } from "./money.js";
 import { parseDate, today, thisMonth, isMonth, addMonths } from "./dates.js";
 import { fail, monthField, amountField, resolveAccountOrFail, resolveCategoryOrFail, parseAmountOrFail, signedAmount, present, tool, RO } from "./agent-helpers.js";
@@ -297,6 +297,11 @@ export const TOOLS = [
     "Analyse a bank statement CSV and propose a column mapping; nothing written.\nAnalyse bank statement CSV text (; or , separated, quoted fields, DD/MM/YYYY or YYYY-MM-DD dates, Spanish decimal comma, optional debit/credit columns). OFX/QFX text is read too. Returns columns, guessed mapping (date, amount or debit+credit, description, counterparty, decimal), 20 sample rows, duplicates, and payments already recorded from mail (rows_matched_mail) or typed by hand in that account (rows_matched_manual): joined, not added. Nothing is written.\nSinónimos: importar extracto, csv del banco, ofx, qfx, previsualizar importación, extracto bancario, cargar movimientos",
     z.object({ csv: z.string().min(1), mapping: mappingSchema.optional(), account: z.string().optional() }), RO,
     ({ csv, mapping, account }) => previewImport({ csv, mapping, account_id: account ? resolveAccountOrFail(account).id : "" })),
+
+  tool("import_movements",
+    "Open an import batch and list its movements. Consultar movimientos de un extracto.\nUse the batch ID returned by import_csv_commit. Each result includes the row outcome and the exact movement URI; use next_offset to continue.\nSinónimos: historial de importación, ver movimientos del extracto, abrir lote, revisar CSV importado",
+    z.object({ id: z.string().min(1), offset: z.number().int().nonnegative().default(0) }), RO,
+    ({ id, offset }) => importDetails(id, offset) || fail("No existe esa importación.", { status: 404 })),
 
   tool("import_csv_commit",
     "Import CSV rows into an account with a mapping; duplicates skipped.\nImport CSV rows into an account (name or id) using the mapping from import_csv_preview. Rows whose hash (date|amount|description|account) already exists are skipped, so re-running is safe. A row that is a payment already recorded from mail or typed by hand keeps that one entry (bank date and amount win): matched_mail and matched_manual count them. Also takes OFX/QFX text. Returns added/skipped counts and the first entries.\nSinónimos: importar, confirmar importación, cargar extracto, meter movimientos del banco",

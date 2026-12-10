@@ -74,6 +74,7 @@ export const api = {
   },
   imports: {
     list: () => request("GET", "/api/imports"),
+    get: (id, offset) => request("GET", `/api/imports/${encodeURIComponent(id)}${qs({ offset })}`),
     preview: (data) => request("POST", "/api/imports/preview", data),
     commit: (data) => request("POST", "/api/imports/commit", data),
   },

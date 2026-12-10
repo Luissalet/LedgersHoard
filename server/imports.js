@@ -116,31 +116,42 @@ export function previewImport(input) {
 export function commitImport(input) {
   const data = importInput.parse(input);
   if (!data.account_id || !getAccount(data.account_id)) throw Object.assign(new Error("Indica una cuenta existente para importar."), { status: 400 });
-  const { mapping, rows } = analyse(data);
   let category_id = data.category_id || null;
   if (category_id && !resolveCategory(category_id).category) category_id = null;
   return transaction(() => {
+    const { mapping, rows } = analyse(data);
     let added = 0, skipped = 0, invalid = 0;
     const entries = [];
     const matchedEntries = [];
     const manualEntries = [];
-    for (const r of rows) {
+    const linked = [];
+    for (const [index, r] of rows.entries()) {
       if (r.error) { invalid++; continue; }
       if (r.duplicate) { skipped++; continue; }
-      if (r.mail_entry_id) { matchedEntries.push(adoptBankRow(r, data.account_id, category_id)); continue; }
-      if (r.manual_entry_id) { manualEntries.push(adoptBankRow({ ...r, mail_entry_id: r.manual_entry_id }, data.account_id, category_id)); continue; }
-      entries.push(createEntry({
+      const existing = r.mail_entry_id || r.manual_entry_id;
+      if (existing) {
+        const entry = adoptBankRow({ ...r, mail_entry_id: existing }, data.account_id, category_id);
+        if (r.mail_entry_id) matchedEntries.push(entry);
+        else manualEntries.push(entry);
+        linked.push([index + 1, entry.id, r.mail_entry_id ? "mail" : "manual"]);
+        continue;
+      }
+      const entry = createEntry({
         date: r.date, amount_cents: r.amount_cents, account_id: data.account_id, category_id,
         counterparty: r.counterparty.slice(0, 200), note: r.note.slice(0, 2000), source: "import", import_hash: r.hash,
-      }));
+      });
+      entries.push(entry);
+      linked.push([index + 1, entry.id, "added"]);
       added++;
     }
     const id = uid();
     db().prepare(
       "INSERT INTO imports (id, created_at, filename, rows_total, rows_added, rows_skipped, mapping) VALUES (?, ?, ?, ?, ?, ?, ?)",
     ).run(id, now(), data.filename, rows.length, added, skipped + invalid, JSON.stringify(mapping));
+    const insert = db().prepare("INSERT INTO import_movements (import_id, position, entry_id, outcome) VALUES (?, ?, ?, ?)");
+    for (const link of linked) insert.run(id, ...link);
     return {
-      id, rows_total: rows.length, rows_added: added, rows_skipped: skipped, rows_invalid: invalid, matched_mail: matchedEntries.length, matched_manual: manualEntries.length, mapping,
+      id, ...importAddress(id), rows_total: rows.length, rows_added: added, rows_skipped: skipped, rows_invalid: invalid, matched_mail: matchedEntries.length, matched_manual: manualEntries.length, mapping,
       entries: entries.slice(0, 50), matched_entries: matchedEntries.slice(0, 50), matched_manual_entries: manualEntries.slice(0, 50),
     };
   });
@@ -168,7 +179,31 @@ function adoptBankRow(r, account_id, category_id) {
   return getEntry(entry.id);
 }
 
+function importAddress(id) {
+  const part = encodeURIComponent(id);
+  return { path: `#/importar?batch=${part}`, uri: `hoard://ledger/import/${part}` };
+}
+
+const presentImport = (row) => ({ ...row, mapping: JSON.parse(row.mapping || "{}"), ...importAddress(row.id) });
+
 export function listImports() {
-  return db().prepare("SELECT * FROM imports ORDER BY created_at DESC LIMIT 50").all()
-    .map((r) => ({ ...r, mapping: JSON.parse(r.mapping || "{}") }));
+  return db().prepare("SELECT * FROM imports ORDER BY created_at DESC LIMIT 50").all().map(presentImport);
+}
+
+export function importDetails(id, offset = 0) {
+  const batch = db().prepare("SELECT * FROM imports WHERE id = ?").get(id);
+  if (!batch) return null;
+  const start = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
+  const limit = 50;
+  const rows = db().prepare(`
+    SELECT m.position, m.entry_id, m.outcome, e.date, e.counterparty, e.amount_cents, a.currency
+    FROM import_movements m LEFT JOIN entries e ON e.id = m.entry_id LEFT JOIN accounts a ON a.id = e.account_id
+    WHERE m.import_id = ? ORDER BY m.position LIMIT ? OFFSET ?`
+  ).all(id, limit + 1, start);
+  const movements = rows.slice(0, limit).map((row) => ({
+    ...row,
+    path: row.entry_id ? `#/movimientos?tx=${encodeURIComponent(row.entry_id)}` : null,
+    uri: row.entry_id ? `hoard://ledger/tx/${encodeURIComponent(row.entry_id)}` : null,
+  }));
+  return { batch: presentImport(batch), movements, next_offset: rows.length > limit ? start + limit : null };
 }

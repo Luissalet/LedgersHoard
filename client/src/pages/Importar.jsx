@@ -1,4 +1,5 @@
-import FamilyArrival, { addressTarget, useAddressParam } from "../components/FamilyArrival.jsx";
+import { useAddressParam } from "../components/FamilyArrival.jsx";
+import ImportBatch from "../components/ImportBatch.jsx";
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -29,7 +30,6 @@ export default function Importar() {
   const [history, setHistory] = useState(null);
   const [historyError, setHistoryError] = useState(false);
   const addressed = useAddressParam("batch");
-  const target = history?.find((item) => item.id === addressed);
   const [run, busy] = useAction(notify);
   const [tick, setTick] = useState(0);   // bumped when the assistant finishes a turn
   useCopilotRefresh(() => setTick((t) => t + 1));
@@ -39,12 +39,13 @@ export default function Importar() {
   }));
 
   useEffect(() => {
+    if (addressed) return;
     let current = true;
     setHistoryError(false);
     api.imports.list().then((items) => { if (current) setHistory(items); })
       .catch(() => { if (current) setHistoryError(true); });
     return () => { current = false; };
-  }, [result, tick]);
+  }, [addressed, result, tick]);
 
   const doPreview = async (overrides = {}) => {
     if (!csv.trim()) return notify({ kind: "error", text: "Pega el CSV o elige un archivo." });
@@ -76,10 +77,10 @@ export default function Importar() {
     if (out) { setResult(out); setPreview(null); refresh(); }
   };
 
+  if (addressed) return <ImportBatch key={addressed} id={addressed} />;
+
   return (
     <Page title="Importar extracto" description="Pega el CSV del banco o elige el archivo CSV u OFX/QFX. Se detectan separador, cabecera, fechas y decimales; ajusta el mapeo si hace falta. Las filas ya importadas se omiten y los pagos que ya tenías apuntados (del correo o a mano) se casan con su fila del banco en vez de duplicarse.">
-      <FamilyArrival id={addressed} title={target ? target.filename || "Extracto pegado" : null} ready={!!history && !historyError} list="#/importar"
-        uri={"hoard://ledger/import/" + encodeURIComponent(addressed)} />
       {historyError && <p role="alert" className="help">No se pudo cargar el historial. <button className="btn-link" type="button" onClick={() => setTick((value) => value + 1)}>Reintentar</button></p>}
       {!active.length ? (
         <Empty text="Necesitas una cuenta a la que importar." action={<a href="#/cuentas" className="btn btn-primary">Crear cuenta</a>} />
@@ -169,20 +170,20 @@ export default function Importar() {
           {result && (
             <Section title="3. Resultado">
               <p className="text-[13px]">Añadidos <strong>{result.rows_added}</strong> · omitidos por duplicado <strong>{result.rows_skipped}</strong>{result.matched_mail > 0 && <> · casados con el correo <strong>{result.matched_mail}</strong></>}{result.matched_manual > 0 && <> · casados con lo apuntado a mano <strong>{result.matched_manual}</strong></>}{result.rows_invalid > 0 && <> · no reconocidos <strong>{result.rows_invalid}</strong></>}.</p>
-              <a href="#/movimientos" className="btn mt-3">Ver movimientos</a>
+              <a href={result.path} className="btn mt-3">Ver movimientos del lote</a>
             </Section>
           )}
 
           {history?.length > 0 && (
             <Section title="Importaciones anteriores">
-              <table className="table">
+              <div className="overflow-x-auto"><table className="table">
                 <thead><tr><th>Fecha</th><th>Archivo</th><th className="r">Filas</th><th className="r">Añadidas</th><th className="r">Omitidas</th></tr></thead>
                 <tbody>
                   {history.map((h) => (
-                    <tr key={h.id} {...addressTarget(h.id)}><td className="num">{h.created_at.slice(0, 16).replace("T", " ")}</td><td>{h.filename || <span className="help">(pegado)</span>}</td><td className="r num">{h.rows_total}</td><td className="r num">{h.rows_added}</td><td className="r num">{h.rows_skipped}</td></tr>
+                    <tr key={h.id}><td className="num">{h.created_at.slice(0, 16).replace("T", " ")}</td><td><a href={h.path} className="btn-link">{h.filename || "Extracto pegado"}</a></td><td className="r num">{h.rows_total}</td><td className="r num">{h.rows_added}</td><td className="r num">{h.rows_skipped}</td></tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </Section>
           )}
         </div>
