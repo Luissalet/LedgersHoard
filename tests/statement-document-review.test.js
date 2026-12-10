@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { bootServer } from "./helpers.js";
+
+test("statement review counts expenses in the selected account and moves a newly linked expense out of the missing list", async (t) => {
+  const server = await bootServer();
+  t.after(() => server.stop());
+  const { body: account } = await server.call("POST", "/api/accounts", { name: "Example cash" });
+  const { body: other } = await server.call("POST", "/api/accounts", { name: "Other example" });
+  const record = (accountId, date, amount) => server.call("POST", "/api/entries", { account_id: accountId, date, amount_cents: amount });
+  const { body: expense } = await record(account.id, "2026-03-15", -3200);
+  const { body: linked } = await record(account.id, "2026-03-16", -2500);
+  await record(other.id, "2026-03-16", -200);
+  await record(account.id, "2026-04-01", -300);
+  await record(account.id, "2026-03-19", 500);
+  const transfer = await server.call("POST", "/api/transfers", { from_account_id: account.id, to_account_id: other.id, date: "2026-03-27", amount_cents: 500 });
+  assert.equal(transfer.status, 201);
+  await server.call("POST", `/api/entries/${linked.id}/docs`, { doc_ref: "hoard://kafka/document/existing" });
+  const saved = await server.call("POST", "/api/statement-closings", { account_id: account.id, at: "2026-03-31", statement_balance: "-57" });
+  const path = `/api/statement-closings/${saved.body.id}/document-review`;
+  const missing = await server.call("GET", path);
+  assert.equal(missing.status, 200);
+  assert.deepEqual(missing.body.counts, { all: 2, missing: 1, linked: 1 });
+  assert.equal(missing.body.items[0].id, expense.id);
+  assert.match(missing.body.items[0].movement_path, /from=2026-03-01&to=2026-03-31/);
+  const page = await server.agent("statement_document_review", { id: saved.body.id, documents: "all", limit: 1 });
+  assert.equal(page.status, 200);
+  assert.equal(page.body.nextOffset, 1);
+  await server.call("POST", `/api/entries/${expense.id}/docs`, { doc_ref: "hoard://kafka/document/new" });
+  const current = await server.call("GET", path);
+  assert.deepEqual(current.body.items, []);
+  assert.deepEqual(current.body.counts, { all: 2, missing: 0, linked: 2 });
+});
