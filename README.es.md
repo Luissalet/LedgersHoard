@@ -99,7 +99,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 }
 ```
 
-`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 59 herramientas:
+`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 73 herramientas:
 
 | Área | Herramientas |
 | --- | --- |
@@ -113,6 +113,11 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 | Gastos compartidos | `split_add`, `splits_balance`, `split_settle` |
 | Facturas emitidas | `receivables_list`, `receivable_add`, `receivable_update`, `receivables_check`, `receivable_drafts`, `receivable_send`, `receivable_mark_paid` |
 | Ventas | `income_from_sales` |
+| Objetivos de ahorro | `savings_goals`, `savings_goal_create`, `savings_goal_update`, `savings_goal_contribute` |
+| Cuadre de extractos | `compare_statement_balance` |
+| Justificantes | `find_family_documents`, `publish_movement_document` |
+| Conciliación de compras | `reconcile_purchase`, `purchase_reconciliations`, `family_delivery_get` |
+| Envío a análisis | `movement_dataset_projects`, `movement_datasets`, `send_movement_dataset`, `retry_movement_dataset` |
 
 Los nombres de cuenta y categoría se resuelven de forma aproximada y sin acentos. Si son ambiguos se devuelven candidatos para que el asistente pregunte. `mail_undo`, `mail_reset` y `subscription_delete` exigen `confirm: true`. `delete_entry` recibe un ID y sus instrucciones indican al asistente que pregunte antes de borrar.
 
