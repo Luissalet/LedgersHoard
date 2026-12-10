@@ -454,6 +454,20 @@ test("an income address finds matching invoice balances and proposes an amount t
   assert.deepEqual(rest.body.items.map((row) => row.id), [second.id]);
 });
 
+test("invoice search combines reference and status and returns the direct result address", async (t) => {
+  const s = await bootServer();
+  t.after(() => s.stop());
+  const date = today();
+  const create = (reference) => s.call("POST", "/api/receivables", invoice({
+    reference, issued_date: date, due_date: date,
+  }));
+  const { body: target } = await create("REVISIÓN-001");
+  await create("REVISIÓN-002");
+  await s.call("POST", "/api/receivables/" + target.id + "/pause", { paused: true });
+  const found = await s.call("GET", "/api/receivables?q=revision&status=paused");
+  assert.deepEqual(found.body.receivables.map((item) => item.path), [`#/cobros?receivable=${target.id}`]);
+});
+
 test("the detail of a payment movement links back to a legacy paid invoice", async (t) => {
   const s = await bootServer();
   t.after(() => s.stop());

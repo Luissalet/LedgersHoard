@@ -1,3 +1,4 @@
+import { filterReceivables } from "../../../server/receivable-search.js";
 import FamilyArrival, { addressTarget, familyLanguage, useAddressParam } from "../components/FamilyArrival.jsx";
 import FamilyLinks from "../components/FamilyLinks.jsx";
 import ApplyPaymentAmount from "../components/ApplyPaymentAmount.jsx";
@@ -301,6 +302,7 @@ function Detail({ id, updatedAt, onChanged, busy, run }) {
 }
 
 export default function Cobros() {
+  const en = familyLanguage() === "en";
   const { notify } = useApp();
   const [data, setData] = useState(null);
   const [drafts, setDrafts] = useState([]);
@@ -313,7 +315,15 @@ export default function Cobros() {
   const [loadError, setLoadError] = useState(null);
   const target = data?.receivables.find((item) => item.id === addressed);
   const [sort, setSort] = useState({ key: "due_date", order: "asc" });
-  const [filter, setFilter] = useState("");
+  const addressedQuery = useAddressParam("q");
+  const addressedStatus = useAddressParam("status");
+  const statusFromAddress = Object.hasOwn(STATUS, addressedStatus) ? addressedStatus : "";
+  const [filter, setFilter] = useState(statusFromAddress);
+  const [query, setQuery] = useState(addressedQuery);
+  useEffect(() => {
+    setQuery(addressedQuery);
+    setFilter(statusFromAddress);
+  }, [addressedQuery, statusFromAddress]);
 
   const load = useCallback(async () => {
     try {
@@ -369,7 +379,12 @@ export default function Cobros() {
     }
   };
 
-  const items = (data?.receivables || []).filter((r) => !filter || r.status === filter);
+  const search = query.trim();
+  const context = new URLSearchParams();
+  if (search) context.set("q", search);
+  if (filter) context.set("status", filter);
+  const backToList = context.size ? `#/cobros?${context}` : "#/cobros";
+  const items = filterReceivables(data?.receivables || [], { status: filter, q: search });
   const sorted = [...items].sort((a, b) => {
     const key = { due_date: "due_date", client: "client", amount: "amount_cents", days: "days_overdue", status: "status" }[sort.key] || "due_date";
     const x = a[key], y = b[key];
@@ -409,7 +424,7 @@ export default function Cobros() {
         <button type="button" className="btn" onClick={sweep} disabled={busy}>Buscar pagos</button>
       </div>}
     >
-      <FamilyArrival id={addressed} title={target?.client} ready={!!data && !loadError} list="#/cobros"
+      <FamilyArrival id={addressed} title={target?.client} ready={!!data && !loadError} list={backToList}
         uri={"hoard://ledger/receivable/" + encodeURIComponent(addressed)} />
       {loadError && <p role="alert" className="help">No se pudieron cargar las facturas. <button type="button" className="btn-link" onClick={load}>Reintentar</button></p>}
       {target && <div {...addressTarget(target.id)} className="panel mb-4">{invoiceDetail(target)}</div>}
@@ -424,12 +439,24 @@ export default function Cobros() {
             <div className="panel"><div className="label">Borradores</div><div className="num text-[22px] font-semibold">{data.summary.drafts}</div><div className="help text-[11px]">{data.summary.proposals} pagos por confirmar</div></div>
           </div>
 
-          <Section title="Facturas" aside={
-            <select className="field field-sm w-[150px]" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtrar por estado">
-              <option value="">Todas</option>
-              {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          }>
+          <Section title={en ? "Invoices" : "Facturas"}>
+            <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px]">
+              <label className="block min-w-0">
+                <span className="label">{en ? "Find invoices" : "Buscar facturas"}</span>
+                <input type="search" className="field field-sm w-full" value={query} onChange={(e) => setQuery(e.target.value)}
+                  placeholder={en ? "Client, reference or description" : "Cliente, referencia o concepto"} />
+              </label>
+              <label className="block">
+                <span className="label">{en ? "Status" : "Estado"}</span>
+                <select className="field field-sm w-full" value={filter} onChange={(e) => setFilter(e.target.value)}
+                  aria-label={en ? "Filter by status" : "Filtrar por estado"}>
+                  <option value="">{en ? "All" : "Todas"}</option>
+                  {Object.entries(STATUS).map(([key, label]) => <option key={key} value={key}>
+                    {en ? { pending: "Pending", overdue: "Overdue", paid: "Paid", paused: "Paused" }[key] : label}
+                  </option>)}
+                </select>
+              </label>
+            </div>
             {sorted.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-[13px]">
@@ -448,9 +475,9 @@ export default function Cobros() {
                       <React.Fragment key={r.id}>
                         <tr className="border-b align-top" style={{ borderColor: "var(--line)" }}>
                           <td className="px-2 py-2">
-                            <button type="button" className="btn-link text-left font-semibold" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
-                              {r.client}
-                            </button>
+                            {search ? <a className="btn-link text-left font-semibold" href={`${r.path}&${context}`}>{r.client}</a>
+                              : <button type="button" className="btn-link text-left font-semibold"
+                                onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>{r.client}</button>}
                             <div className="help text-[11px]">{r.concept || "—"}{r.reference ? ` · ${r.reference}` : ""}</div>
                           </td>
                           <td className="num px-2 py-2">{dateLabel(r.due_date)}</td>
@@ -466,7 +493,7 @@ export default function Cobros() {
                             {r.notices_count ? <span className="help text-[12px]">{r.notices_count}{r.drafts_count ? ` · ${r.drafts_count} en borrador` : ""}</span> : <span className="help text-[12px]">—</span>}
                           </td>
                         </tr>
-                        {open === r.id && (
+                        {!search && open === r.id && (
                           <tr>
                             <td colSpan={6} className="px-2 pb-4">
                               <div className="panel-white">
@@ -480,7 +507,10 @@ export default function Cobros() {
                   </tbody>
                 </table>
               </div>
-            ) : <Empty text={filter ? "Ninguna factura con ese estado." : "Todavía no hay facturas. Añade una con «Nueva factura» y los avisos se preparan solos al vencer."} />}
+            ) : <Empty text={search
+              ? (en ? "No invoices match this search." : "No hay facturas que coincidan con la búsqueda.")
+              : filter ? (en ? "No invoices with this status." : "Ninguna factura con ese estado.")
+                : (en ? "No invoices yet." : "Todavía no hay facturas. Añade una con «Nueva factura» y los avisos se preparan solos al vencer.")} />}
           </Section>
 
           <div className="grid gap-4 lg:grid-cols-2">
