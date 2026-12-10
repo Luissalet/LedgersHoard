@@ -21,6 +21,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 - In **Vincular documento**, search the central memory and link a supporting document in one step, or save a `hoard://app/kind/id` reference on a movement and edit its label. In **Movimientos**, click the document label next to the entry description. The owning app opens if the Hub can resolve its address. Use **Publish link** to make the movement discoverable from the document through shared references and central memory.
 
 - On an expense's detail, **Purchase reconciliation** shows quantities received, paid and pending lines, and the remaining amount. It accepts partial receipts in the movement's currency and links their supporting documents.
+- The manifest announces that `reconcile_purchase` accepts deliveries and inventory items sent by the household app (`homehoard/delivery`, `homehoard/item`), so the family can route them here.
 
 - From the movement detail, **Send to analysis** creates a table for the selected project and sends that revision for analysis. Open the confirmed dataset or retry a pending delivery from the same movement.
 
