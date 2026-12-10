@@ -171,7 +171,7 @@ export default function SavingsGoals() {
           <h2 className="min-w-0 break-words text-[17px] font-semibold">{goal.name}</h2>
           <p className="num text-[17px]">{money(goal.saved_cents, goal.currency)} <span className="help text-[13px]">/ {money(goal.target_cents, goal.currency)}</span></p>
         </div>
-        <progress className="mt-2 h-2 w-full" style={{ accentColor: "var(--accent)" }} max={goal.target_cents}
+        <progress className="savings-progress mt-2 h-2 w-full" max={goal.target_cents}
           value={Math.max(0, Math.min(goal.saved_cents, goal.target_cents))} aria-label={`${goal.name}: ${t.saved}`} />
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
           <span>{goal.remaining_cents ? `${t.remaining}: ${money(goal.remaining_cents, goal.currency)}` : t.met}</span>

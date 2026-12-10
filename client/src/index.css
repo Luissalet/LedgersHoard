@@ -123,6 +123,10 @@ select.field { appearance: auto; }
 
 .bar { height: 8px; border-radius: 4px; background: var(--bar-bg); overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.savings-progress { appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--bar-bg); }
+.savings-progress::-webkit-progress-bar { background: var(--bar-bg); }
+.savings-progress::-webkit-progress-value { background: var(--accent); }
+.savings-progress::-moz-progress-bar { background: var(--accent); }
 .bar.over > span { background: var(--danger-ink); }
 
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #3a2c14; color: #fff; padding: 10px 16px; border-radius: 8px; box-shadow: 0 8px 28px #2a1c0a2a; font-size: 13px; z-index: 50; max-width: calc(100vw - 32px); }
