@@ -4,11 +4,13 @@ import { isEnglish, productRequest } from "../product-api.js";
 import { dateLabel, formatCents, today } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 import { Field, Section } from "./ui.jsx";
+import FamilyDocumentSearch from "./FamilyDocumentSearch.jsx";
 
 export default function PaymentLookup({ accounts, onLinked }) {
   const en = isEnglish();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ amount: "", date: today(), merchant: "", currency: "", doc_ref: "" });
+  const [form, setForm] = useState({ amount: "", date: today(), merchant: "", currency: "", doc_ref: "", label: "" });
+  const [choosingDocument, setChoosingDocument] = useState(false);
   const [result, setResult] = useState(null);
   const [request, setRequest] = useState(null);
   const generation = useRef(0);
@@ -19,27 +21,39 @@ export default function PaymentLookup({ accounts, onLinked }) {
   const currencies = [...new Set(accounts.map((account) => account.currency))].sort();
 
   const invalidate = () => { generation.current++; setResult(null); setRequest(null); };
-  const change = (field) => (event) => { invalidate(); setForm((previous) => ({ ...previous, [field]: event.target.value })); };
+  const change = (field) => (event) => {
+    const value = event.target.value;
+    invalidate();
+    setForm((previous) => ({ ...previous, [field]: value, label: field === "doc_ref" ? "" : previous.label }));
+  };
   const toggle = () => { invalidate(); setOpen((previous) => !previous); };
   useEffect(() => () => { generation.current++; }, []);
   useCopilotRefresh(invalidate);
   useCopilotContext(() => ({ view: open ? { payment_lookup: { ...form, days: 5, ...(current ? { count: current.data.count } : {}) } } : {} }));
 
-
-  const search = async (txId) => {
+  const search = async (criteria = form, txId) => {
     const ticket = ++generation.current;
+    const searchKey = JSON.stringify(criteria);
     if (!txId) setResult(null);
-    setRequest({ key, loading: true });
+    setRequest({ key: searchKey, loading: true });
     try {
-      const data = form.doc_ref.trim() ? await productRequest("/api/family/documents/link-payment", "POST", { ...form, tx_id: txId })
-        : await api.paymentLookup(form);
+      const data = criteria.doc_ref.trim() ? await productRequest("/api/family/documents/link-payment", "POST", { ...criteria, tx_id: txId })
+        : await api.paymentLookup(criteria);
       if (data.state === "linked") onLinked?.();
       if (ticket !== generation.current) return;
-      setResult({ key, data });
+      setResult({ key: searchKey, data });
       setRequest(null);
     } catch (failure) {
-      if (ticket === generation.current) setRequest({ key, loading: false, error: failure.message });
+      if (ticket === generation.current) setRequest({ key: searchKey, loading: false, error: failure.message });
     }
+  };
+
+  const selectDocument = (doc) => {
+    invalidate();
+    const next = { ...form, doc_ref: doc.uri, label: doc.title };
+    setForm(next);
+    setChoosingDocument(false);
+    if (next.amount.trim() && next.date) return search(next);
   };
 
   return <div className="mb-4">
@@ -59,6 +73,14 @@ export default function PaymentLookup({ accounts, onLinked }) {
           <button type="submit" className="btn btn-primary col-span-2 lg:col-span-1" disabled={busy}>{busy ? (en ? "Looking up payment…" : "Buscando…") :
             form.doc_ref.trim() ? (en ? "Find and link" : "Buscar y vincular") : (en ? "Find matches" : "Buscar coincidencias")}</button>
         </form>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn-sm" aria-expanded={choosingDocument} onClick={() => setChoosingDocument((value) => !value)}>
+            {choosingDocument ? (en ? "Close document search" : "Cerrar búsqueda de justificante") :
+              (en ? "Find a document in memory" : "Buscar justificante en memoria")}
+          </button>
+          {form.label && <span className="help min-w-0 break-words" role="status">{form.label}</span>}
+        </div>
+        {choosingDocument && <FamilyDocumentSearch disabled={busy} onSelect={selectDocument} />}
         {error && <p className="expense mt-3 text-[13px]" role="alert">{en ? "Could not finish the search or link." : "No se pudo completar la búsqueda o el vínculo."}</p>}
         {current?.data.state === "linked" && <div className="mt-4 flex flex-wrap items-center gap-2" role="status">
           <span>{en ? "Document linked." : "Justificante vinculado."}</span>
@@ -81,7 +103,7 @@ export default function PaymentLookup({ accounts, onLinked }) {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <a className="btn btn-sm" href={`#/movimientos?tx=${encodeURIComponent(match.tx_id)}`}>{en ? "Open movement" : "Abrir movimiento"}</a>
-                {current.data.state === "choose" && <button className="btn btn-sm btn-primary" type="button" disabled={busy} onClick={() => search(match.tx_id)}>{en ? "Link here" : "Vincular aquí"}</button>}
+                {current.data.state === "choose" && <button className="btn btn-sm btn-primary" type="button" disabled={busy} onClick={() => search(form, match.tx_id)}>{en ? "Link here" : "Vincular aquí"}</button>}
               </div>
             </li>)}
           </ul> : <p className="help">{en ? "No matching payments for this amount, date and currency." : "No hay pagos que coincidan con el importe, la fecha y la moneda."}</p>}

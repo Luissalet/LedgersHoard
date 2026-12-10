@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { isEnglish, productRequest } from "../product-api.js";
 import { Field } from "./ui.jsx";
 
-export default function FamilyDocumentSearch({ docs, disabled, onLink }) {
+export default function FamilyDocumentSearch({ docs = [], disabled, onLink, onSelect }) {
   const en = isEnglish();
   const [query, setQuery] = useState("");
   const [answer, setAnswer] = useState(null);
@@ -10,6 +10,7 @@ export default function FamilyDocumentSearch({ docs, disabled, onLink }) {
   const [attaching, setAttaching] = useState(null);
   const [error, setError] = useState(null);
   const [linked, setLinked] = useState("");
+  const selecting = Boolean(onSelect);
   const search = async (event) => {
     event.preventDefault();
     setAnswer(null);
@@ -24,7 +25,10 @@ export default function FamilyDocumentSearch({ docs, disabled, onLink }) {
     setAttaching(doc.uri);
     setError(null);
     setLinked("");
-    try { await onLink(doc); setLinked(doc.title || doc.uri); }
+    try {
+      await (onSelect || onLink)(doc);
+      if (!selecting) setLinked(doc.title || doc.uri);
+    }
     catch { setError("link"); }
     finally { setAttaching(null); }
   };
@@ -47,7 +51,8 @@ export default function FamilyDocumentSearch({ docs, disabled, onLink }) {
         return <li className="flex items-start justify-between gap-2 border-b py-2 text-[13px]" style={{ borderColor: "var(--line)" }} key={doc.uri}>
           <div className="min-w-0 [overflow-wrap:anywhere]"><div>{doc.title || (en ? "Untitled document" : "Documento sin título")}</div><div className="help">{doc.app}</div></div>
           <button type="button" className="btn btn-sm shrink-0" disabled={Boolean(attaching) || disabled || exists} onClick={() => link(doc)}>
-            {exists ? (en ? "Linked" : "Vinculado") : attaching === doc.uri ? (en ? "Linking…" : "Vinculando…") : (en ? "Link" : "Vincular")}
+            {selecting ? (en ? "Use document" : "Usar justificante")
+              : exists ? (en ? "Linked" : "Vinculado") : attaching === doc.uri ? (en ? "Linking…" : "Vinculando…") : (en ? "Link" : "Vincular")}
           </button>
         </li>;
       })}
