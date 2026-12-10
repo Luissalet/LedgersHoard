@@ -64,8 +64,9 @@ export function installReceivableRoutes(app) {
     res.json({ items: rec.receivablePaymentCandidates(req.params.id, req.query.q) });
   });
   app.post("/api/receivables/:id/payments", (req, res) => {
-    const { entry_id } = z.object({ entry_id: z.string().min(1) }).parse(req.body || {});
-    res.json(rec.recordReceivablePayment(req.params.id, entry_id, { language: proposalLanguage(req, res) }));
+    const { entry_id, amount_cents } = z.object({ entry_id: z.string().min(1), amount_cents: z.number().int().optional() })
+      .parse(withCents(req.body));
+    res.json(rec.recordReceivablePayment(req.params.id, entry_id, { amount_cents, language: proposalLanguage(req, res) }));
   });
   app.patch("/api/receivables/:id", (req, res) => res.json(rec.present(rec.updateReceivable(req.params.id, withCents(req.body)))));
   app.delete("/api/receivables/:id", (req, res) => res.json(rec.deleteReceivable(req.params.id)));

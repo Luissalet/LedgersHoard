@@ -7,6 +7,17 @@ import { merchantKey } from "./hoard-commons/merchants.js";
 
 export const DB_FILE = "ledgers-hoard.db";
 
+const RECEIVABLE_BALANCES_VIEW = `
+  CREATE VIEW IF NOT EXISTS receivable_balances AS
+    SELECT totals.*, CASE WHEN status = 'paid' THEN 0 ELSE amount_cents - linked_cents END AS remaining_cents
+    FROM (
+      SELECT r.*, COALESCE((
+        SELECT SUM(p.amount_cents) FROM receivable_payments p WHERE p.receivable_id = r.id
+      ), 0) AS linked_cents
+      FROM receivables r
+    ) totals;
+`;
+
 const MIGRATIONS = [
   `
   CREATE TABLE accounts (
@@ -319,14 +330,38 @@ const MIGRATIONS = [
     date TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS receivable_payments_invoice ON receivable_payments(receivable_id, date);
-  CREATE VIEW IF NOT EXISTS receivable_balances AS
-    SELECT totals.*, CASE WHEN status = 'paid' THEN 0 ELSE amount_cents - linked_cents END AS remaining_cents
+  ${RECEIVABLE_BALANCES_VIEW}
+  `,
+  `
+  DROP VIEW IF EXISTS receivable_balances;
+  DROP VIEW IF EXISTS receivable_income;
+  ALTER TABLE receivable_payments RENAME TO single_invoice_payments;
+  CREATE TABLE receivable_payments (
+    id TEXT PRIMARY KEY,
+    receivable_id TEXT NOT NULL REFERENCES receivables(id) ON DELETE CASCADE,
+    entry_id TEXT REFERENCES entries(id) ON DELETE SET NULL,
+    amount_cents INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    UNIQUE (receivable_id, entry_id)
+  );
+  INSERT INTO receivable_payments SELECT id, receivable_id, entry_id, amount_cents, date FROM single_invoice_payments;
+  DROP TABLE single_invoice_payments;
+  CREATE INDEX receivable_payments_invoice ON receivable_payments(receivable_id, date);
+  CREATE INDEX receivable_payments_entry ON receivable_payments(entry_id);
+  CREATE INDEX IF NOT EXISTS receivables_paid_entry ON receivables(paid_entry_id);
+  ${RECEIVABLE_BALANCES_VIEW}
+  CREATE VIEW receivable_income AS
+    SELECT income.*, CASE WHEN legacy_payment THEN 0 ELSE MAX(0, amount_cents - allocated_cents) END AS available_cents
     FROM (
-      SELECT r.*, COALESCE((
-        SELECT SUM(p.amount_cents) FROM receivable_payments p WHERE p.receivable_id = r.id
-      ), 0) AS linked_cents
-      FROM receivables r
-    ) totals;
+      SELECT e.*, a.currency, a.name AS account,
+        COALESCE((SELECT SUM(p.amount_cents) FROM receivable_payments p WHERE p.entry_id = e.id), 0) AS allocated_cents,
+        EXISTS (
+          SELECT 1 FROM receivables r WHERE r.paid_entry_id = e.id
+            AND NOT EXISTS (SELECT 1 FROM receivable_payments p WHERE p.entry_id = e.id AND p.receivable_id = r.id)
+        ) AS legacy_payment
+      FROM entries e JOIN accounts a ON a.id = e.account_id
+      WHERE e.amount_cents > 0 AND e.transfer_id IS NULL
+    ) income;
   `,
 ];
 
