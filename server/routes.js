@@ -10,7 +10,7 @@ import * as reports from "./reports.js";
 import * as forecast from "./forecast.js";
 import { recurringCandidates } from "./recurring.js";
 import { spendingAnomalies } from "./anomalies.js";
-import { previewImport, commitImport, importDetails, listImports } from "./imports.js";
+import { previewImport, commitImport, importDetails, listImports, movementImports } from "./imports.js";
 import { parseAmount } from "./money.js";
 import { thisMonth, isMonth, addMonths, parseDate, today } from "./dates.js";
 import { getSetting, setSetting, dataDir } from "./db.js";
@@ -87,7 +87,8 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.get("/api/entries/:id", (req, res) => {
     const out = entries.getEntry(req.params.id);
     if (!out) return notFound(res);
-    res.json({ ...out, family_related: relationshipEligible(out), ...receivableLinksForEntry(out.id) });
+    res.json({ ...out, family_related: relationshipEligible(out), ...receivableLinksForEntry(out.id),
+      imports: movementImports(out.id) });
   });
   app.post("/api/entries", (req, res) => res.status(201).json(entries.createEntry(withCents(req.body))));
   app.patch("/api/entries/:id", (req, res) => {

@@ -25,3 +25,18 @@ test("statement batch detail retains exact added and matched movements after a r
     [["manual", "hoard://ledger/tx/" + existing.id], ["added", "hoard://ledger/tx/" + batch.entries[0].id]]);
   assert.equal((await server.call("GET", "/api/entries")).body.total, 2);
 });
+
+test("movement detail and the agent link back to its imported statement", async (t) => {
+  const server = await bootServer();
+  t.after(() => server.stop());
+  const { body: account } = await server.call("POST", "/api/accounts", { name: "Example bank" });
+  const { body: batch } = await server.call("POST", "/api/imports/commit", {
+    account_id: account.id, csv: "Fecha;Concepto;Importe\n2026-10-10;Example paper;-13,20\n",
+  });
+  const id = batch.entries[0].id;
+  const { body: movement } = await server.call("GET", "/api/entries/" + id);
+  const fromAgent = await server.agent("movement_imports", { entry_id: id });
+  assert.equal(fromAgent.status, 200);
+  assert.deepEqual(fromAgent.body.imports, movement.imports);
+  assert.deepEqual(movement.imports.map((batch) => batch.uri), ["hoard://ledger/import/" + batch.id]);
+});

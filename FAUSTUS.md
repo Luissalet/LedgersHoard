@@ -15,7 +15,7 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `upcoming_finances` y `GET /api/agenda/upcoming` devuelven los vencimientos y sus enlaces hasta dos semanas desde hoy. Resumen usa la misma agenda que se comparte con la familia. Los cobros pendientes próximos aparecen en su fecha y los vencidos figuran hoy con dirección directa a su ficha. Los pagados y pausados quedan fuera de la agenda de cobros.
 
-`import_movements` y `GET /api/imports/:id` devuelven el lote y los movimientos que añadió o casó, con sus direcciones de familia. `next_offset` indica cómo continuar un lote largo. Cada vínculo se guarda al registrar la importación.
+`import_movements` y `GET /api/imports/:id` devuelven el lote y los movimientos que añadió o casó, con sus direcciones de familia. `next_offset` indica cómo continuar un lote largo. Cada vínculo se guarda al registrar la importación. `movement_imports` y el campo `imports` de `GET /api/entries/:id` devuelven las direcciones de los extractos asociados a un movimiento.
 
 `forecast_month` y `GET /api/forecast/month` incluyen saldos pendientes de facturas con vencimiento desde hoy en la divisa del resumen. Las partidas de tipo `receivable` llevan `uri` y `path`. Si ya hay factura para un pagador en el mes proyectado, se usa su saldo pendiente en lugar de su ingreso recurrente estimado. En el mes actual, el objeto `overdue` contiene el importe vencido, las direcciones de las facturas y el saldo alternativo si se cobran. Resumen carga la previsión por separado y su reintento vuelve a consultar solo `GET /api/forecast/month`.
 

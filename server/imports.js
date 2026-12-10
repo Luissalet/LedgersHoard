@@ -190,6 +190,14 @@ export function listImports() {
   return db().prepare("SELECT * FROM imports ORDER BY created_at DESC LIMIT 50").all().map(presentImport);
 }
 
+export function movementImports(entryId) {
+  return db().prepare(`
+    SELECT DISTINCT i.id, i.filename, i.created_at
+    FROM import_movements m JOIN imports i ON i.id = m.import_id
+    WHERE m.entry_id = ? ORDER BY i.created_at DESC, i.id`
+  ).all(entryId).map((batch) => ({ ...batch, ...importAddress(batch.id) }));
+}
+
 export function importDetails(id, offset = 0) {
   const batch = db().prepare("SELECT * FROM imports WHERE id = ?").get(id);
   if (!batch) return null;

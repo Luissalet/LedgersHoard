@@ -9,7 +9,7 @@ import * as reports from "./reports.js";
 import { recurringCandidates } from "./recurring.js";
 import { spendingAnomalies } from "./anomalies.js";
 import * as forecasts from "./forecast.js";
-import { previewImport, commitImport, importDetails, mappingSchema } from "./imports.js";
+import { previewImport, commitImport, importDetails, mappingSchema, movementImports } from "./imports.js";
 import { parseAmount, formatCents } from "./money.js";
 import { parseDate, today, thisMonth, isMonth, addMonths } from "./dates.js";
 import { fail, monthField, amountField, resolveAccountOrFail, resolveCategoryOrFail, parseAmountOrFail, signedAmount, present, tool, RO } from "./agent-helpers.js";
@@ -302,6 +302,11 @@ export const TOOLS = [
     "Open an import batch and list its movements. Consultar movimientos de un extracto.\nUse the batch ID returned by import_csv_commit. Each result includes the row outcome and the exact movement URI; use next_offset to continue.\nSinónimos: historial de importación, ver movimientos del extracto, abrir lote, revisar CSV importado",
     z.object({ id: z.string().min(1), offset: z.number().int().nonnegative().default(0) }), RO,
     ({ id, offset }) => importDetails(id, offset) || fail("No existe esa importación.", { status: 404 })),
+
+  tool("movement_imports",
+    "Find the imported statement behind a movement. Ver extracto de origen.\nUse entry_id to get the import batches linked to a movement, including their exact family addresses.\nSinónimos: extracto de origen, procedencia bancaria, importación de un movimiento, abrir extracto de un cargo",
+    z.object({ entry_id: z.string().min(1) }), RO,
+    ({ entry_id }) => ({ imports: movementImports(entry_id) })),
 
   tool("import_csv_commit",
     "Import CSV rows into an account with a mapping; duplicates skipped.\nImport CSV rows into an account (name or id) using the mapping from import_csv_preview. Rows whose hash (date|amount|description|account) already exists are skipped, so re-running is safe. A row that is a payment already recorded from mail or typed by hand keeps that one entry (bank date and amount win): matched_mail and matched_manual count them. Also takes OFX/QFX text. Returns added/skipped counts and the first entries.\nSinónimos: importar, confirmar importación, cargar extracto, meter movimientos del banco",

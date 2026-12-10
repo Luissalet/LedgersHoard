@@ -132,6 +132,14 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
         <dt className="help">Cuenta</dt><dd>{entry.account_name}</dd>
         {entry.category_name && <><dt className="help">Categoría</dt><dd>{entry.category_name}</dd></>}
         {entry.note && <><dt className="help">Nota</dt><FamilyLinks as="dd" key={entry.note}>{entry.note}</FamilyLinks></>}
+        {entry.imports?.length > 0 && <>
+          <dt className="help">{en ? "Statement" : "Extracto"}</dt>
+          <dd><ul className="space-y-1">
+            {entry.imports.map((batch) => <li key={batch.id}>
+              <a className="btn-link font-semibold" href={batch.path}>{batch.filename || (en ? "Pasted statement" : "Extracto pegado")}</a>
+            </li>)}
+          </ul></dd>
+        </>}
         {entry.receivables?.length > 0 && <>
           <dt className="help">{entry.receivables.length > 1 ? (en ? "Invoices" : "Facturas") : (en ? "Invoice" : "Factura")}</dt>
           <dd>
