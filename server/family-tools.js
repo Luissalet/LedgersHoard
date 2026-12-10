@@ -11,6 +11,7 @@ import { thisMonth } from "./dates.js";
 import { SAVINGS_TOOLS } from "./savings-goals.js";
 import { BALANCE_CHECK_TOOL } from "./balance-check.js";
 import { PURCHASE_TOOLS } from "./purchase-reconciliation.js";
+import { DATASET_TOOLS } from "./movement-dataset.js";
 import { FAMILY_DOCUMENT_PUBLISH, FAMILY_DOCUMENT_SEARCH } from "./family-documents.js";
 
 export const FAMILY_INSTRUCTIONS = `Family: tx_find looks a movement up by amount and date (an invoice's, for example) and tx_attach_doc keeps the reference of a document of another app on it. forecast_month projects the balance at the end of a month from what repeats (subscriptions, recurring charges and income) plus the average of the other spending; it is a projection, not a promise. Shared expenses: split_add divides a movement the user paid among people (People's address book resolves names; a name that is not there is kept as written), splits_balance says who owes whom (positive: they owe the user) and split_settle records a payback; never settle more than is owed. income_from_sales books the sales of a Mercator import as income and is safe to repeat. report_year gives income and expense by month and category for a year. budget_status takes an optional category. Use savings_goals to see what the user has set aside and savings_goal_create, savings_goal_update or savings_goal_contribute to plan their saving without changing their accounts.`;
@@ -24,6 +25,7 @@ const personSpec = z.object({
 export const FAMILY_TOOLS = [
   ...SAVINGS_TOOLS,
   ...PURCHASE_TOOLS,
+  ...DATASET_TOOLS,
   BALANCE_CHECK_TOOL,
   FAMILY_DOCUMENT_SEARCH,
   FAMILY_DOCUMENT_PUBLISH,

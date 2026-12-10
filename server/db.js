@@ -270,6 +270,19 @@ const MIGRATIONS = [
   );
   CREATE INDEX purchase_reconciliations_entry ON purchase_reconciliations(entry_id, currency);
   `,
+  `
+  CREATE TABLE movement_dataset_exports (
+    request_id TEXT PRIMARY KEY,
+    entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+    revision TEXT NOT NULL,
+    csv TEXT NOT NULL,
+    envelope TEXT NOT NULL,
+    table_asset TEXT NULL,
+    receipt TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX movement_dataset_exports_entry ON movement_dataset_exports(entry_id);
+  `,
 ];
 
 /** The migration that re-keys the merchants (its number is what the tests replay). */
