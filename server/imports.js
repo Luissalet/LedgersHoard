@@ -150,6 +150,10 @@ export function commitImport(input) {
     ).run(id, now(), data.filename, rows.length, added, skipped + invalid, JSON.stringify(mapping));
     const insert = db().prepare("INSERT INTO import_movements (import_id, position, entry_id, outcome) VALUES (?, ?, ?, ?)");
     for (const link of linked) insert.run(id, ...link);
+    const dates = rows.filter((row) => !row.error).map((row) => row.date).sort();
+    if (dates.length) db().prepare(`
+      INSERT INTO import_statement_context (import_id, account_id, period_from, closing_date) VALUES (?, ?, ?, ?)`
+    ).run(id, data.account_id, dates[0], dates.at(-1));
     return {
       id, ...importAddress(id), rows_total: rows.length, rows_added: added, rows_skipped: skipped, rows_invalid: invalid, matched_mail: matchedEntries.length, matched_manual: manualEntries.length, mapping,
       entries: entries.slice(0, 50), matched_entries: matchedEntries.slice(0, 50), matched_manual_entries: manualEntries.slice(0, 50),
@@ -213,5 +217,9 @@ export function importDetails(id, offset = 0) {
     path: row.entry_id ? `#/movimientos?tx=${encodeURIComponent(row.entry_id)}` : null,
     uri: row.entry_id ? `hoard://ledger/tx/${encodeURIComponent(row.entry_id)}` : null,
   }));
-  return { batch: presentImport(batch), movements, next_offset: rows.length > limit ? start + limit : null };
+  const statement = db().prepare(`
+    SELECT s.account_id, a.name AS account_name, a.currency, s.period_from AS "from", s.closing_date AS at, s.statement_cents
+    FROM import_statement_context s JOIN accounts a ON a.id = s.account_id WHERE s.import_id = ?`
+  ).get(id) || null;
+  return { batch: presentImport(batch), statement, movements, next_offset: rows.length > limit ? start + limit : null };
 }

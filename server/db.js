@@ -373,6 +373,15 @@ const MIGRATIONS = [
   );
   CREATE INDEX IF NOT EXISTS import_movements_entry ON import_movements(entry_id);
   `,
+  `
+  CREATE TABLE IF NOT EXISTS import_statement_context (
+    import_id TEXT PRIMARY KEY REFERENCES imports(id) ON DELETE CASCADE,
+    account_id TEXT REFERENCES accounts(id) ON DELETE SET NULL,
+    period_from TEXT NOT NULL,
+    closing_date TEXT NOT NULL,
+    statement_cents INTEGER
+  );
+  `,
 ];
 
 /** The migration that re-keys the merchants (its number is what the tests replay). */

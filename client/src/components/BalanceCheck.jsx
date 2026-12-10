@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Field } from "./ui.jsx";
 import StatementEvidence from "./StatementEvidence.jsx";
 import { isEnglish, productRequest } from "../product-api.js";
+import { centsToText } from "../format.js";
 
 export function StatementResult({ result, children }) {
   const en = isEnglish();
@@ -20,7 +21,7 @@ export function StatementResult({ result, children }) {
   </div>;
 }
 
-export default function BalanceCheck({ accounts, at, onClosingSaved }) {
+export default function BalanceCheck({ accounts, at, from, statementCents, editDate = false, onClosingSaved }) {
   const en = isEnglish();
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +37,7 @@ export default function BalanceCheck({ accounts, at, onClosingSaved }) {
     setError(false);
     setSaveError(false);
     setClosing(null);
-    try { setResult(await productRequest("/api/accounts/compare-statement", "POST", { ...data, at })); }
+    try { setResult(await productRequest("/api/accounts/compare-statement", "POST", { ...data, at: data.at || at })); }
     catch { setError(true); }
     finally { setBusy(false); }
   };
@@ -62,11 +63,15 @@ export default function BalanceCheck({ accounts, at, onClosingSaved }) {
           </select>
         </Field>
         <Field label={en ? "Closing balance" : "Saldo de cierre"}>
-          <input className="field" name="statement_balance" inputMode="decimal" required />
+          <input className="field" name="statement_balance" inputMode="decimal"
+            defaultValue={statementCents == null ? "" : centsToText(statementCents)} required />
         </Field>
         <Field label={en ? "Period starts" : "Inicio del periodo"}>
-          <input className="field" name="from" type="date" defaultValue={`${at.slice(0, 7)}-01`} max={at} />
+          <input className="field" name="from" type="date" defaultValue={from || `${at.slice(0, 7)}-01`} max={editDate ? undefined : at} />
         </Field>
+        {editDate && <Field label={en ? "Closing date" : "Fecha de cierre"}>
+          <input className="field" name="at" type="date" defaultValue={at} required />
+        </Field>}
         <button className="btn btn-primary">{busy ? (en ? "Comparing…" : "Comparando…") : (en ? "Compare balances" : "Comparar saldos")}</button>
       </fieldset>
     </form>

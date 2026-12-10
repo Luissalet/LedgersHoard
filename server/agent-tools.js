@@ -299,7 +299,7 @@ export const TOOLS = [
     ({ csv, mapping, account }) => previewImport({ csv, mapping, account_id: account ? resolveAccountOrFail(account).id : "" })),
 
   tool("import_movements",
-    "Open an import batch and list its movements. Consultar movimientos de un extracto.\nUse the batch ID returned by import_csv_commit. Each result includes the row outcome and the exact movement URI; use next_offset to continue.\nSinónimos: historial de importación, ver movimientos del extracto, abrir lote, revisar CSV importado",
+    "Open an import batch and list its movements. Consultar movimientos de un extracto.\nUse the batch ID returned by import_csv_commit. Each result includes the row outcome and the exact movement URI; use next_offset to continue. The statement object provides the account and period for compare_statement_balance or save_statement_closing.\nSinónimos: historial de importación, ver movimientos del extracto, abrir lote, revisar CSV importado",
     z.object({ id: z.string().min(1), offset: z.number().int().nonnegative().default(0) }), RO,
     ({ id, offset }) => importDetails(id, offset) || fail("No existe esa importación.", { status: 404 })),
 
