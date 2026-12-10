@@ -31,6 +31,8 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `movement_dataset_projects` lista proyectos personales, `send_movement_dataset` registra en Atlas una tabla de la revisión del movimiento y llama a `dataset_from_revision` con su esquema y clave de fila. `movement_datasets` lista los envíos y `retry_movement_dataset` consulta el resultado por su clave original antes de repetirlo. La ficha ofrece **Enviar a análisis** y el enlace devuelto por el destino. Los envíos pendientes conservan la revisión original en Ledger.
 
+`send_statement_dataset` envía todos los movimientos del periodo del cierre, con una fila por movimiento y la misma tabla que se descarga desde `csv_path`. `statement_datasets` devuelve los envíos del cierre y sus direcciones confirmadas. La tabla conserva el origen y la revisión utilizados. Si cambia un movimiento del periodo, el siguiente envío parte de una revisión nueva.
+
 ## Collection mail service
 
 `receivable_send` and the Cobros Enviar control use `mailSend(..., {mode:"send"})` from shared `fam-services.js`. Only `ok:true, state:"sent", sent:true` marks the notice sent. Errors, saved drafts and uncertain SMTP replies retain its editable text and error for review. Concurrent sends of one notice are rejected, as are discarded notices and reminders for paused/paid invoices (a thank-you draft for a paid invoice is valid).

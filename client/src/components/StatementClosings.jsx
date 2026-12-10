@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import FamilyArrival, { addressTarget, useAddressParam } from "./FamilyArrival.jsx";
 import { StatementResult } from "./BalanceCheck.jsx";
+import MovementDataset from "./MovementDataset.jsx";
 import { isEnglish, productRequest } from "../product-api.js";
 import { useCopilotRefresh } from "../copilot-hooks.js";
 
@@ -51,8 +52,13 @@ export default function StatementClosings({ version }) {
     {closing && <article {...addressTarget("statement-" + closing.id)} className="panel mb-4 space-y-3">
       <h2 className="text-[17px] font-semibold">{closing.account_name} · {formatDate(closing.at)}</h2>
       <p className="help text-[13px]">{en ? "Saved difference" : "Diferencia al guardar"} · {money(closing.saved_difference_cents, closing.currency)}</p>
-      {closing.comparison ? <StatementResult result={closing.comparison} /> :
-        <p className="help">{en ? "The account currency has changed since this closing." : "La moneda de la cuenta ha cambiado desde este cierre."}</p>}
+      {closing.comparison ? <StatementResult result={closing.comparison}>
+        <a className="btn" href={closing.csv_path} download>{en ? "Download period CSV" : "Descargar CSV del periodo"}</a>
+      </StatementResult> : <div className="space-y-2">
+        <p className="help">{en ? "The account currency has changed since this closing." : "La moneda de la cuenta ha cambiado desde este cierre."}</p>
+        <a className="btn" href={closing.csv_path} download>{en ? "Download period CSV" : "Descargar CSV del periodo"}</a>
+      </div>}
+      <MovementDataset key={closing.id} statementId={closing.id} />
     </article>}
     <details className="panel mb-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer font-semibold">{name}</summary>

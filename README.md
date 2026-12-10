@@ -13,7 +13,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 ## What it does
 
 **Entries and accounts**
-- Accounts (cash, bank, card, savings, other) with a currency and opening balance. Archive accounts with entries or forecast assumptions attached. In **Cuentas > Consultar saldo a una fecha**, you can see each account's recorded balance through the selected date, inclusive, in its own currency. Enter a statement's closing balance to see the difference and open the movements in that account and period. The comparison also opens supporting documents in the apps that own them. Save a statement closing to reopen it from **Statement closings** and compare it with the movements currently recorded.
+- Accounts (cash, bank, card, savings, other) with a currency and opening balance. Archive accounts with entries or forecast assumptions attached. In **Cuentas > Consultar saldo a una fecha**, you can see each account's recorded balance through the selected date, inclusive, in its own currency. Enter a statement's closing balance to see the difference and open the movements in that account and period. The comparison also opens supporting documents in the apps that own them. Save a statement closing to reopen it from **Statement closings** and compare it with the movements currently recorded. Download the period as CSV or send it to analysis directly from the saved closing.
 - Expense and income categories with optional parent, colour and an editable monthly budget; a Spanish default set is seeded on first run.
 - Entries table with filters (dates, account, category, free text, partial tag), quick-add row, inline edit, delete with confirmation, tag editor, "create a similar entry" and incremental loading with totals per currency.
 - Transfers between accounts (two linked entries): they change balances but are excluded from income, expense and budgets.
@@ -99,7 +99,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 }
 ```
 
-`faustus-plugin.json` describes the app for Faustus, including the health check at `GET /api/health`, the launch hint and the MCP command. Ledger registers 76 tools:
+`faustus-plugin.json` describes the app for Faustus, including the health check at `GET /api/health`, the launch hint and the MCP command. Ledger registers 78 tools:
 
 | Area | Tools |
 | --- | --- |
@@ -117,7 +117,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 | Statement comparison and closings | `compare_statement_balance`, `save_statement_closing`, `statement_closings` |
 | Supporting documents | `find_family_documents`, `publish_movement_document`, `link_payment_document` |
 | Purchase reconciliation | `reconcile_purchase`, `purchase_reconciliations`, `family_delivery_get` |
-| Analysis datasets | `movement_dataset_projects`, `movement_datasets`, `send_movement_dataset`, `retry_movement_dataset` |
+| Analysis datasets | `movement_dataset_projects`, `movement_datasets`, `send_movement_dataset`, `statement_datasets`, `send_statement_dataset`, `retry_movement_dataset` |
 
 Account and category names are matched fuzzily and accent-insensitively. Ambiguous names return candidates so the assistant can ask. `mail_undo`, `mail_reset` and `subscription_delete` require `confirm: true`. `delete_entry` takes an ID and its tool instructions tell the assistant to ask before deleting.
 

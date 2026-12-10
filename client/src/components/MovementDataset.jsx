@@ -4,9 +4,12 @@ import { Field } from "./ui.jsx";
 import { isEnglish, productRequest } from "../product-api.js";
 import { useCopilotRefresh } from "../copilot-hooks.js";
 
-export default function MovementDataset({ entryId }) {
+export default function MovementDataset({ entryId, statementId }) {
   const en = isEnglish();
-  const path = `/api/entries/${encodeURIComponent(entryId)}/datasets`;
+  const path = statementId ? `/api/statement-closings/${encodeURIComponent(statementId)}/datasets`
+    : `/api/entries/${encodeURIComponent(entryId)}/datasets`;
+  const sendLabel = statementId ? (en ? "Send period to analysis" : "Enviar periodo a análisis") : (en ? "Send to analysis" : "Enviar a análisis");
+  const submitLabel = statementId ? (en ? "Send period" : "Enviar periodo") : (en ? "Send movement" : "Enviar movimiento");
   const [results, setResults] = useState(null);
   const [projects, setProjects] = useState(null);
   const [show, setShow] = useState(false);
@@ -46,7 +49,7 @@ export default function MovementDataset({ entryId }) {
   return <section className="space-y-2 border-t pt-4" style={{ borderColor: "var(--line)" }}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">{en ? "Analysis datasets" : "Conjuntos de datos para análisis"}</h3>
-      {!show && <button className="btn btn-sm" type="button" disabled={busy} onClick={getProjects}>{en ? "Send to analysis" : "Enviar a análisis"}</button>}
+      {!show && <button className="btn btn-sm" type="button" disabled={busy} onClick={getProjects}>{sendLabel}</button>}
     </div>
     {!results && !error && <p className="help" role="status">{en ? "Loading deliveries…" : "Cargando envíos…"}</p>}
     {results?.map((row) => <div key={row.request_id} className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
@@ -58,7 +61,7 @@ export default function MovementDataset({ entryId }) {
         {row.retryable !== false && <button type="button" className="btn btn-sm" disabled={busy}
           onClick={() => submit(`/api/family/dataset-exports/${encodeURIComponent(row.request_id)}/retry`, {})}>{en ? "Retry" : "Reintentar"}</button>}
       </>}
-      <time className="help" dateTime={row.movement_revision}>{new Date(row.movement_revision).toLocaleString(en ? "en-GB" : "es-ES")}</time>
+      <time className="help" dateTime={row.exported_at || row.movement_revision}>{new Date(row.exported_at || row.movement_revision).toLocaleString(en ? "en-GB" : "es-ES")}</time>
     </div>)}
     {show && <div>
       {!projects && !error && <p className="help" role="status">{en ? "Loading projects…" : "Cargando proyectos…"}</p>}
@@ -73,11 +76,11 @@ export default function MovementDataset({ entryId }) {
             {projects.map(({ project, name }) => <option key={project.uri} value={project.uri}>{name}</option>)}
           </select>
         </Field>
-        <button className="btn btn-primary" disabled={busy || !current}>{en ? "Send movement" : "Enviar movimiento"}</button>
+        <button className="btn btn-primary" disabled={busy || !current}>{submitLabel}</button>
       </form>}
       {!busy && <button className="btn-link mt-2" type="button" onClick={() => { setShow(false); setError(null); }}>{en ? "Close" : "Cerrar"}</button>}
     </div>}
-    {busy && <p className="help" role="status">{en ? "Sending movement…" : "Enviando movimiento…"}</p>}
+    {busy && <p className="help" role="status">{en ? "Sending table…" : "Enviando tabla…"}</p>}
     {error && <p className="expense" role="alert">
       {error === "projects" ? (en ? "Could not load projects." : "No se pudieron cargar los proyectos.")
         : error === "history" ? (en ? "Could not load deliveries." : "No se pudieron cargar los envíos.")
