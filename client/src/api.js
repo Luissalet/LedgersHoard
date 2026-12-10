@@ -1,8 +1,8 @@
 // Thin fetch wrapper. Every error surfaces as an Error with the server message.
-async function request(method, url, body) {
+async function request(method, url, body, headers = {}) {
   const response = await fetch(url, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
+    headers: body ? { "Content-Type": "application/json", ...headers } : headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   let data = null;
@@ -109,6 +109,9 @@ export const api = {
     remove: (id) => request("DELETE", `/api/receivables/${encodeURIComponent(id)}`),
     pause: (id, paused = true) => request("POST", `/api/receivables/${encodeURIComponent(id)}/pause`, { paused }),
     paid: (id, data) => request("POST", `/api/receivables/${encodeURIComponent(id)}/paid`, data || {}),
+    paymentCandidates: (id, q) => request("GET", `/api/receivables/${encodeURIComponent(id)}/payment-candidates${qs({ q })}`),
+    recordPayment: (id, entry_id, language) => request("POST", `/api/receivables/${encodeURIComponent(id)}/payments`, { entry_id },
+      { "Accept-Language": language }),
     check: (data) => request("POST", "/api/receivables/check", data || {}),
     sweep: () => request("POST", "/api/receivables/sweep", {}),
     drafts: () => request("GET", "/api/receivables/drafts"),

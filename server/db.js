@@ -310,6 +310,24 @@ const MIGRATIONS = [
   );
   CREATE INDEX IF NOT EXISTS statement_dataset_exports_closing ON statement_dataset_exports(statement_id);
   `,
+  `
+  CREATE TABLE IF NOT EXISTS receivable_payments (
+    id TEXT PRIMARY KEY,
+    receivable_id TEXT NOT NULL REFERENCES receivables(id) ON DELETE CASCADE,
+    entry_id TEXT UNIQUE REFERENCES entries(id) ON DELETE SET NULL,
+    amount_cents INTEGER NOT NULL,
+    date TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS receivable_payments_invoice ON receivable_payments(receivable_id, date);
+  CREATE VIEW IF NOT EXISTS receivable_balances AS
+    SELECT totals.*, CASE WHEN status = 'paid' THEN 0 ELSE amount_cents - linked_cents END AS remaining_cents
+    FROM (
+      SELECT r.*, COALESCE((
+        SELECT SUM(p.amount_cents) FROM receivable_payments p WHERE p.receivable_id = r.id
+      ), 0) AS linked_cents
+      FROM receivables r
+    ) totals;
+  `,
 ];
 
 /** The migration that re-keys the merchants (its number is what the tests replay). */

@@ -15,6 +15,8 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `upcoming_finances` y `GET /api/agenda/upcoming` devuelven los vencimientos y sus enlaces hasta dos semanas desde hoy. Resumen usa la misma agenda que se comparte con la familia. Los cobros pendientes próximos aparecen en su fecha y los vencidos figuran hoy con dirección directa a su ficha. Los pagados y pausados quedan fuera de la agenda de cobros.
 
+`receivable_record_payment` y `POST /api/receivables/:id/payments` vinculan un ingreso existente por `entry_id`. La respuesta devuelve la factura y los abonos con sus direcciones de familia. `GET /api/receivables/:id/payment-candidates?q=…` busca ingresos en la misma divisa que caben en el saldo pendiente. La factura se liquida cuando el saldo llega a cero. La agenda y los avisos nuevos usan el saldo pendiente. Los borradores que ya estaban preparados conservan su texto editable.
+
 ## Cuadre de extractos
 
 `compare_statement_balance` y `POST /api/accounts/compare-statement` comparan `statement_balance` con el saldo de `account_id` a fecha `at`. `from` indica el inicio del periodo que se quiere revisar. La diferencia es el saldo del extracto menos el del libro, en céntimos. La acción de Cuentas enlaza a los movimientos del periodo y abre sus justificantes. `evidence` devuelve los movimientos recientes con direcciones de justificantes dentro de la cuenta y fechas elegidas.

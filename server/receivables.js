@@ -86,6 +86,10 @@ export function present(r, { today = todayLocal() } = {}) {
   return {
     ...r,
     amount: money(r.amount_cents, r.currency),
+    paid_cents: r.amount_cents - r.remaining_cents,
+    paid_amount: money(r.amount_cents - r.remaining_cents, r.currency),
+    remaining_amount: money(r.remaining_cents, r.currency),
+    uri: `hoard://ledger/receivable/${encodeURIComponent(r.id)}`,
     status,
     days_overdue: r.status === "paid" ? 0 : Math.max(0, days ?? 0),
     days_to_due: Math.max(0, -(days ?? 0)),
@@ -96,7 +100,7 @@ export function present(r, { today = todayLocal() } = {}) {
 }
 
 export function getReceivable(id) {
-  return row(db().prepare("SELECT * FROM receivables WHERE id = ?").get(String(id || "")));
+  return row(db().prepare("SELECT * FROM receivable_balances WHERE id = ?").get(String(id || "")));
 }
 
 export function getNotice(id) {
@@ -129,11 +133,16 @@ export function receivableDetail(id, { today = todayLocal(), language } = {}) {
   ).all(r.id).map((p) => ({
     ...p, amount: money(p.amount_cents, p.entry_currency), ...proposalCompatibility(p.entry_currency, r.currency, language),
   }));
-  return { receivable: present(r, { today }), notices, proposals };
+  const payments = db().prepare(
+    `SELECT p.*, e.counterparty, a.name AS account FROM receivable_payments p
+     LEFT JOIN entries e ON e.id = p.entry_id LEFT JOIN accounts a ON a.id = e.account_id
+     WHERE p.receivable_id = ? ORDER BY p.date DESC, p.id`,
+  ).all(r.id).map((payment) => presentPayment(payment, r.currency));
+  return { receivable: present(r, { today }), notices, proposals, payments };
 }
 
 export function listReceivables({ status = null, q = "", sort = "due_date", order = "asc", today = todayLocal() } = {}) {
-  const rows = db().prepare("SELECT * FROM receivables ORDER BY due_date, client").all().map((r) => present(r, { today }));
+  const rows = db().prepare("SELECT * FROM receivable_balances ORDER BY due_date, client").all().map((r) => present(r, { today }));
   const needle = fold(String(q || "").trim());
   let items = rows;
   if (status) items = items.filter((r) => r.status === status);
@@ -152,18 +161,22 @@ export function listReceivables({ status = null, q = "", sort = "due_date", orde
 export function receivablesSummary({ today = todayLocal() } = {}) {
   const items = listReceivables({ today });
   const month = today.slice(0, 7);
-  const sum = (list) => list.reduce((n, r) => n + r.amount_cents, 0);
+  const outstanding = (list) => list.reduce((n, r) => n + r.remaining_cents, 0);
+  const linkedThisMonth = db().prepare(
+    "SELECT COALESCE(SUM(amount_cents), 0) AS cents FROM receivable_payments WHERE substr(date, 1, 7) = ?",
+  ).get(month).cents;
   const pending = items.filter((r) => r.status === "pending");
   const overdue = items.filter((r) => r.status === "overdue");
   const paid = items.filter((r) => r.status === "paid" && String(r.paid_date || "").startsWith(month));
   const paused = items.filter((r) => r.status === "paused");
+  const collected = paid.reduce((n, r) => n + r.amount_cents - r.linked_cents, linkedThisMonth);
   return {
     month,
     counts: { pending: pending.length, overdue: overdue.length, paid: paid.length, paused: paused.length, total: items.length },
-    pending_cents: sum(pending), pending: money(sum(pending)),
-    overdue_cents: sum(overdue), overdue: money(sum(overdue)),
-    paid_cents: sum(paid), paid: money(sum(paid)),
-    paused_cents: sum(paused), paused: money(sum(paused)),
+    pending_cents: outstanding(pending), pending: money(outstanding(pending)),
+    overdue_cents: outstanding(overdue), overdue: money(outstanding(overdue)),
+    paid_cents: collected, paid: money(collected),
+    paused_cents: outstanding(paused), paused: money(outstanding(paused)),
     drafts: db().prepare("SELECT COUNT(*) AS n FROM receivable_notices WHERE state = 'draft'").get().n,
     proposals: db().prepare("SELECT COUNT(*) AS n FROM receivable_proposals WHERE state = 'pending'").get().n,
   };
@@ -231,11 +244,23 @@ export function updateReceivable(id, patch) {
   if (data.due_date) next.due_date = day(data.due_date, "due_date");
   if (next.due_date < next.issued_date) fail("El vencimiento no puede ser anterior a la fecha de emisión.");
   if (data.currency) next.currency = data.currency.toUpperCase();
-  db().prepare(
-    `UPDATE receivables SET client = ?, email = ?, concept = ?, amount_cents = ?, currency = ?, issued_date = ?, due_date = ?,
-       status = ?, reference = ?, notes = ?, payment_link = ?, payment_terms = ?, updated_at = ? WHERE id = ?`,
-  ).run(next.client, next.email, next.concept, next.amount_cents, next.currency, next.issued_date, next.due_date, next.status,
-    next.reference, next.notes, next.payment_link, next.payment_terms, now(), current.id);
+  if (current.linked_cents > 0) {
+    if (next.amount_cents < current.linked_cents) fail("El importe de la factura es inferior a los abonos vinculados.");
+    if (next.currency !== current.currency) fail("Los abonos vinculados están en la divisa actual de la factura.");
+  }
+  transaction(() => {
+    db().prepare(
+      `UPDATE receivables SET client = ?, email = ?, concept = ?, amount_cents = ?, currency = ?, issued_date = ?, due_date = ?,
+        status = ?, reference = ?, notes = ?, payment_link = ?, payment_terms = ?, updated_at = ? WHERE id = ?`,
+    ).run(next.client, next.email, next.concept, next.amount_cents, next.currency, next.issued_date, next.due_date, next.status,
+      next.reference, next.notes, next.payment_link, next.payment_terms, now(), current.id);
+    if (next.status !== "paid" && next.amount_cents === current.linked_cents) {
+      const last = db().prepare("SELECT date, entry_id FROM receivable_payments WHERE receivable_id = ? ORDER BY date DESC, id LIMIT 1").get(current.id);
+      finishPayment(current.id, last.date, last.entry_id);
+    } else if (current.status === "paid" && current.amount_cents === current.linked_cents && next.amount_cents > current.linked_cents) {
+      db().prepare("UPDATE receivables SET status = 'pending', paid_date = NULL, paid_entry_id = NULL WHERE id = ?").run(current.id);
+    }
+  });
   return getReceivable(current.id);
 }
 
@@ -256,12 +281,82 @@ export function markPaid(id, { date = null, entry_id = null } = {}) {
   if (current.status === "paid") fail("Esa factura ya está marcada como cobrada.", 409);
   const paid = date ? day(date, "date") : todayLocal();
   transaction(() => {
-    db().prepare("UPDATE receivables SET status = 'paid', paid_date = ?, paid_entry_id = ?, updated_at = ? WHERE id = ?")
-      .run(paid, entry_id || null, now(), current.id);
-    db().prepare("UPDATE receivable_notices SET state = 'discarded' WHERE receivable_id = ? AND state = 'draft'").run(current.id);
-    db().prepare("UPDATE receivable_proposals SET state = 'accepted' WHERE receivable_id = ? AND state = 'pending'").run(current.id);
+    if (entry_id && assignedPayment(entry_id)) fail("Ese ingreso ya está vinculado a una factura.", 409);
+    finishPayment(current.id, paid, entry_id);
   });
   return getReceivable(current.id);
+}
+
+function finishPayment(id, date, entryId = null) {
+  db().prepare("UPDATE receivables SET status = 'paid', paid_date = ?, paid_entry_id = ?, updated_at = ? WHERE id = ?")
+    .run(date, entryId, now(), id);
+  db().prepare("UPDATE receivable_notices SET state = 'discarded' WHERE receivable_id = ? AND state = 'draft'").run(id);
+  db().prepare(`UPDATE receivable_proposals SET state = CASE WHEN entry_id = ? THEN 'accepted' ELSE 'dismissed' END
+    WHERE receivable_id = ? AND state = 'pending'`).run(entryId, id);
+}
+
+const openPayments = `FROM entries e JOIN accounts a ON a.id = e.account_id
+  WHERE e.amount_cents > 0 AND e.transfer_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM receivable_payments p WHERE p.entry_id = e.id)
+    AND NOT EXISTS (SELECT 1 FROM receivables r WHERE r.paid_entry_id = e.id)`;
+
+function assignedPayment(entryId) {
+  return db().prepare(`SELECT receivable_id FROM receivable_payments WHERE entry_id = ?
+    UNION ALL SELECT id AS receivable_id FROM receivables WHERE paid_entry_id = ? LIMIT 1`).get(entryId, entryId);
+}
+
+function presentPayment(payment, currency) {
+  return {
+    ...payment,
+    amount: money(payment.amount_cents, currency),
+    uri: payment.entry_id ? `hoard://ledger/tx/${encodeURIComponent(payment.entry_id)}` : null,
+    path: payment.entry_id ? `#/movimientos?tx=${encodeURIComponent(payment.entry_id)}` : null,
+  };
+}
+
+export function receivablePaymentCandidates(id, q = "") {
+  const r = getReceivable(id) || fail("No existe esa factura.", 404);
+  if (!r.remaining_cents) return [];
+  return db().prepare(
+    `SELECT e.id AS entry_id, e.date, e.amount_cents, e.counterparty, e.note, a.name AS account
+     ${openPayments} AND a.currency = ? AND e.amount_cents <= ?
+     AND instr(lower(e.counterparty || ' ' || e.note || ' ' || a.name || ' ' || e.date), lower(?)) > 0
+     ORDER BY e.date DESC, e.id LIMIT 30`,
+  ).all(r.currency, r.remaining_cents, String(q).trim()).map((payment) => presentPayment(payment, r.currency));
+}
+
+export function recordReceivablePayment(id, entryId, { language, complete = false } = {}) {
+  transaction(() => {
+    const r = getReceivable(id) || fail("No existe esa factura.", 404);
+    const assigned = assignedPayment(entryId);
+    if (assigned?.receivable_id === r.id) return;
+    if (assigned) fail(language === "en" ? "This income is already linked to an invoice." : "Ese ingreso ya está vinculado a una factura.", 409);
+    const entry = db().prepare(
+      "SELECT e.*, a.currency FROM entries e JOIN accounts a ON a.id = e.account_id WHERE e.id = ?",
+    ).get(entryId);
+    if (!entry || entry.amount_cents <= 0 || entry.transfer_id) {
+      fail(language === "en" ? "This income is unavailable." : "Ese ingreso no está disponible.", 409);
+    }
+    if (entry.currency !== r.currency) fail(currencyMismatchReason(language), 409, { code: CURRENCY_MISMATCH });
+    if (entry.amount_cents > r.remaining_cents || (complete && entry.amount_cents !== r.remaining_cents)) {
+      fail(language === "en" ? "The payment no longer fits the outstanding balance." : "El ingreso ya no encaja en el saldo pendiente.", 409);
+    }
+    const remaining = r.remaining_cents - entry.amount_cents;
+    db().prepare("INSERT INTO receivable_payments (id, receivable_id, entry_id, amount_cents, date) VALUES (?, ?, ?, ?, ?)")
+      .run(uid(), r.id, entry.id, entry.amount_cents, entry.date);
+    db().prepare(`UPDATE receivable_proposals SET state = CASE WHEN receivable_id = ? THEN 'accepted' ELSE 'dismissed' END
+      WHERE entry_id = ? AND state = 'pending'`).run(r.id, entry.id);
+    if (remaining === 0) {
+      const last = db().prepare("SELECT MAX(date) AS date FROM receivable_payments WHERE receivable_id = ?").get(r.id);
+      finishPayment(r.id, last.date, entry.id);
+    } else {
+      db().prepare("UPDATE receivables SET updated_at = ? WHERE id = ?").run(now(), r.id);
+      db().prepare(`UPDATE receivable_proposals SET state = 'dismissed'
+        WHERE receivable_id = ? AND state = 'pending' AND entry_id IN (SELECT id FROM entries WHERE amount_cents > ?)`)
+        .run(r.id, remaining);
+    }
+  });
+  return receivableDetail(id, { language });
 }
 
 export function deleteReceivable(id) {
@@ -288,7 +383,8 @@ const sign = (settings) => (settings.signature ? `\n${settings.signature}` : "")
 /** The sober Spanish text of a step, before any model rewrites it. */
 export function templateFor(r, step, days, settings = receivableSettings()) {
   const tone = TONE[settings.tone] || TONE.sobrio;
-  const amount = money(r.amount_cents, r.currency);
+  const amount = money(step === 0 ? r.amount_cents : r.remaining_cents, r.currency);
+  const partial = r.linked_cents > 0;
   const ref = r.reference || r.id.slice(0, 8);
   const concept = r.concept ? ` (${r.concept})` : "";
   if (step === 0) {
@@ -300,14 +396,14 @@ export function templateFor(r, step, days, settings = receivableSettings()) {
   if (step === 1) {
     return {
       subject: `Factura ${ref} · vencimiento del ${r.due_date}`,
-      body: `${tone.hello(r.client)}\n\nTe escribo por la factura ${ref}${concept}, de ${amount}, que venció el ${r.due_date}. `
-        + `Han pasado ${days} ${days === 1 ? "día" : "días"} y no consta el pago.\n\n`
+      body: `${tone.hello(r.client)}\n\nTe escribo por la factura ${ref}${concept}, ${partial ? `con ${amount} pendientes` : `de ${amount}`}, que venció el ${r.due_date}. `
+        + `Han pasado ${days} ${days === 1 ? "día" : "días"} y ${partial ? "queda saldo por pagar" : "no consta el pago"}.\n\n`
         + `Si ya la has pagado, ignora este mensaje. Si no, ${payHint(r)}.\n\n${tone.bye}${sign(settings)}`,
     };
   }
   return {
     subject: `Factura ${ref} pendiente · ${amount}`,
-    body: `${tone.hello(r.client)}\n\nLa factura ${ref}${concept}, de ${amount}, venció el ${r.due_date} y sigue sin pagarse. `
+    body: `${tone.hello(r.client)}\n\nLa factura ${ref}${concept}, ${partial ? `con ${amount} pendientes` : `de ${amount}`}, venció el ${r.due_date} y ${partial ? "queda por completar" : "sigue sin pagarse"}. `
       + `Hoy hace ${days} días.\n\nReferencia: ${ref}\nImporte: ${amount}\nVencimiento: ${r.due_date}\n\n`
       + `Cómo pagar: ${r.payment_terms || r.payment_link || "te paso los datos de pago si me los pides"}.\n\n`
       + `Si el pago ya está hecho, dime la fecha y la referencia para cuadrarlo.\n\n${tone.bye}${sign(settings)}`,
@@ -344,7 +440,7 @@ async function draftFor(r, step, days, settings) {
     body = writer ? await writer({ receivable: r, step, days, template, settings }) : await modelDraft({ receivable: r, step, days, template });
   } catch { body = null; }
   if (!body) return { ...template, source: "plantilla" };
-  const amount = money(r.amount_cents, r.currency);
+  const amount = money(r.remaining_cents, r.currency);
   const ref = r.reference || r.id.slice(0, 8);
   const keepsFacts = body.includes(amount) && (!r.reference || body.includes(ref));
   if (!keepsFacts) return { ...template, source: "plantilla" };
@@ -366,11 +462,12 @@ function insertNotice({ receivable_id, step, channel, subject, body, state, sent
 
 /** The client's whole file for the escalation: invoices, notices and days late. */
 export function clientHistory(client, { today = todayLocal() } = {}) {
-  const rows = db().prepare("SELECT * FROM receivables WHERE client = ? COLLATE NOCASE ORDER BY due_date").all(String(client || ""));
+  const rows = db().prepare("SELECT * FROM receivable_balances WHERE client = ? COLLATE NOCASE ORDER BY due_date").all(String(client || ""));
   return rows.map((r) => {
     const notices = db().prepare("SELECT step, state, ts, sent_at FROM receivable_notices WHERE receivable_id = ? ORDER BY step").all(r.id);
     return {
       id: r.id, reference: r.reference, concept: r.concept, amount_cents: r.amount_cents, amount: money(r.amount_cents, r.currency),
+      remaining_cents: r.remaining_cents, remaining_amount: money(r.remaining_cents, r.currency),
       issued_date: r.issued_date, due_date: r.due_date, status: r.status, days_overdue: Math.max(0, daysBetween(r.due_date, today) ?? 0),
       notices: notices.map((n) => ({ step: n.step, label: STEP_LABEL[n.step] || `Paso ${n.step}`, state: n.state, ts: n.ts, sent_at: n.sent_at })),
     };
@@ -379,7 +476,7 @@ export function clientHistory(client, { today = todayLocal() } = {}) {
 
 const historyText = (history) => history.map((h) => {
   const notices = h.notices.length ? h.notices.map((n) => `${n.label} (${n.state === "sent" ? "enviado" : n.state === "draft" ? "borrador" : "descartado"})`).join(", ") : "sin avisos";
-  return `${h.reference || h.id.slice(0, 8)} · ${h.amount} · vence ${h.due_date} · ${h.status === "paid" ? "cobrada" : `${h.days_overdue} días de retraso`} · ${notices}`;
+  return `${h.reference || h.id.slice(0, 8)} · ${h.amount}${h.remaining_cents > 0 && h.remaining_cents < h.amount_cents ? ` (${h.remaining_amount} pendientes)` : ""} · vence ${h.due_date} · ${h.status === "paid" ? "cobrada" : `${h.days_overdue} días de retraso`} · ${notices}`;
 }).join("\n");
 
 /**
@@ -389,7 +486,7 @@ const historyText = (history) => history.map((h) => {
 export async function checkReceivables({ today = todayLocal(), settings = receivableSettings(), drafts = true } = {}) {
   const created = [];
   const escalated = [];
-  const rows = db().prepare("SELECT * FROM receivables WHERE status = 'pending' ORDER BY due_date").all();
+  const rows = db().prepare("SELECT * FROM receivable_balances WHERE status = 'pending' ORDER BY due_date").all();
   for (const r of rows) {
     const days = daysBetween(r.due_date, today);
     if (days === null || days < settings.step1_days) continue;
@@ -407,9 +504,9 @@ export async function checkReceivables({ today = todayLocal(), settings = receiv
       await notify({
         kind: "receivables.escalated", severity: "high",
         title: `Cobro: ${r.client}, ${days} días de retraso`,
-        body: `${money(r.amount_cents, r.currency)} · ${r.reference || r.id.slice(0, 8)} · ${days} días de retraso. ${history.length} ${history.length === 1 ? "factura" : "facturas"} en su historial. Decide qué hacer.`,
+        body: `${money(r.remaining_cents, r.currency)} · ${r.reference || r.id.slice(0, 8)} · ${days} días de retraso. ${history.length} ${history.length === 1 ? "factura" : "facturas"} en su historial. Decide qué hacer.`,
         dedupe_key: `receivables:escalate:${r.id}`, event: "ledger.receivables.escalated",
-        payload: { receivable_id: r.id, client: r.client, days, amount_cents: r.amount_cents, history },
+        payload: { receivable_id: r.id, client: r.client, days, amount_cents: r.amount_cents, remaining_cents: r.remaining_cents, history },
         url: appLink("#/cobros?receivable=" + encodeURIComponent(r.id)),
       });
       escalated.push({ receivable_id: r.id, client: r.client, days, history });
@@ -501,14 +598,14 @@ export async function sendNotice(id, { sendMail = mailSend, settings = receivabl
  * It is only proposed; nothing is marked paid until the user says so.
  */
 export function proposeForEntry(entry, { today = todayLocal() } = {}) {
-  if (!entry || !(entry.amount_cents > 0)) return [];
+  if (!entry || !(entry.amount_cents > 0) || entry.transfer_id || assignedPayment(entry.id)) return [];
   const rows = db().prepare(
-    "SELECT * FROM receivables WHERE status = 'pending' AND currency = (SELECT currency FROM accounts WHERE id = ?)",
+    "SELECT * FROM receivable_balances WHERE status = 'pending' AND currency = (SELECT currency FROM accounts WHERE id = ?)",
   ).all(entry.account_id);
   const hay = fold(`${entry.counterparty || ""} ${entry.note || ""}`);
   const made = [];
   for (const r of rows) {
-    if (r.amount_cents !== entry.amount_cents) continue;
+    if (r.remaining_cents !== entry.amount_cents) continue;
     const issued = daysBetween(r.issued_date, entry.date);
     if (issued === null || issued < -5) continue;                       // paid before it was issued
     const ref = fold(r.reference);
@@ -520,7 +617,7 @@ export function proposeForEntry(entry, { today = todayLocal() } = {}) {
     const res = db().prepare(
       "INSERT OR IGNORE INTO receivable_proposals (id, receivable_id, entry_id, reason, state, created_at) VALUES (?, ?, ?, ?, 'pending', ?)",
     ).run(id, r.id, entry.id, reason, now());
-    if (res.changes) made.push({ id, receivable_id: r.id, entry_id: entry.id, reason, client: r.client, amount: money(r.amount_cents, r.currency) });
+    if (res.changes) made.push({ id, receivable_id: r.id, entry_id: entry.id, reason, client: r.client, amount: money(r.remaining_cents, r.currency) });
   }
   return made;
 }
@@ -529,7 +626,7 @@ export function proposeForEntry(entry, { today = todayLocal() } = {}) {
 export function sweepPayments({ days = 45, today = todayLocal() } = {}) {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
   const rows = db().prepare(
-    `SELECT e.* FROM entries e WHERE e.amount_cents > 0 AND e.date >= ? AND e.transfer_id IS NULL
+    `SELECT e.* ${openPayments} AND e.date >= ?
        AND NOT EXISTS (SELECT 1 FROM receivable_proposals p WHERE p.entry_id = e.id) ORDER BY e.date`,
   ).all(from);
   return rows.flatMap((e) => proposeForEntry(e, { today }));
@@ -537,9 +634,9 @@ export function sweepPayments({ days = 45, today = todayLocal() } = {}) {
 
 export function listProposals({ language } = {}) {
   return db().prepare(
-    `SELECT p.*, r.client, r.reference, r.amount_cents AS receivable_cents, r.currency,
+    `SELECT p.*, r.client, r.reference, r.remaining_cents AS receivable_cents, r.currency,
             e.date AS entry_date, e.counterparty, e.note, a.currency AS entry_currency
-     FROM receivable_proposals p JOIN receivables r ON r.id = p.receivable_id
+     FROM receivable_proposals p JOIN receivable_balances r ON r.id = p.receivable_id
      JOIN entries e ON e.id = p.entry_id JOIN accounts a ON a.id = e.account_id
      WHERE p.state = 'pending' ORDER BY p.created_at DESC`,
   ).all().map((p) => ({
@@ -555,13 +652,10 @@ export async function acceptProposal(id, { settings = receivableSettings(), lang
   const p = db().prepare("SELECT * FROM receivable_proposals WHERE id = ?").get(String(id || "")) || fail("No existe esa propuesta.", 404);
   if (p.state !== "pending") fail("Esa propuesta ya está resuelta.", 409);
   const r = getReceivable(p.receivable_id) || fail("La factura de esa propuesta ya no existe.", 404);
-  const entry = db().prepare("SELECT e.*, a.currency FROM entries e JOIN accounts a ON a.id = e.account_id WHERE e.id = ?").get(p.entry_id);
-  if (!entry) fail("El movimiento de esa propuesta ya no existe.", 409);
-  if (entry.currency !== r.currency) fail(currencyMismatchReason(language), 409, { code: CURRENCY_MISMATCH });
-  markPaid(r.id, { date: entry.date, entry_id: entry.id });
-  const draft = templateFor(getReceivable(r.id), 0, 0, settings);
+  const { receivable } = recordReceivablePayment(r.id, p.entry_id, { language, complete: true });
+  const draft = templateFor(receivable, 0, 0, settings);
   const notice = insertNotice({ receivable_id: r.id, step: 0, channel: "email", subject: draft.subject, body: draft.body, state: "draft" });
-  return { receivable: present(getReceivable(r.id)), notice: presentNotice(notice), entry_id: entry.id };
+  return { receivable, notice: presentNotice(notice), entry_id: p.entry_id };
 }
 
 export function dismissProposal(id) {

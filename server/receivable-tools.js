@@ -5,7 +5,7 @@ import * as rec from "./receivables.js";
 import { fail, amountField, tool, RO } from "./agent-helpers.js";
 import { parseDate } from "./dates.js";
 
-export const RECEIVABLE_INSTRUCTIONS = `Cobros: invoices the user issued to clients. receivables_list shows what is pending, overdue, paid or paused with the days late; receivable_add records one (client, amount, due date, and the client's email when the user gives it); receivable_update changes it, pauses it or marks it paid. The chase runs once a day on its own: day 1 a plain reminder, day 7 a firmer one with the amount, the reference and how to pay, day 14 no mail to the client but a notification to the user with the client's whole history. Automatic sending is off by default and only sends new notices after the user enables it. Otherwise the texts are drafts: receivable_drafts lists them, receivable_send sends one through the family's mail service (if it cannot send, the text comes back to copy) and a draft can be discarded. Never send a notice without the user asking. A payment found in the ledger that matches a pending invoice is only proposed: the user accepts it in the Cobros screen and the invoice is marked paid.`;
+export const RECEIVABLE_INSTRUCTIONS = `Cobros: invoices the user issued to clients. receivables_list shows what is pending, overdue, paid or paused with the days late; receivable_add records one (client, amount, due date, and the client's email when the user gives it); receivable_update changes it, pauses it or marks it paid. receivable_record_payment links an existing income movement to an invoice, including partial payments. The chase runs once a day on its own: day 1 a plain reminder, day 7 a firmer one with the amount, the reference and how to pay, day 14 no mail to the client but a notification to the user with the client's whole history. Automatic sending is off by default and only sends new notices after the user enables it. Otherwise the texts are drafts: receivable_drafts lists them, receivable_send sends one through the family's mail service (if it cannot send, the text comes back to copy) and a draft can be discarded. Never send a notice without the user asking. A payment found in the ledger that matches a pending invoice is only proposed: the user accepts it in the Cobros screen and the invoice is marked paid.`;
 
 const findReceivable = (ref) => {
   const text = String(ref || "").trim();
@@ -93,6 +93,11 @@ export const RECEIVABLE_TOOLS = [
     "Send one reminder draft to the client through the family's mail service. Enviar aviso de cobro.\nnotice_id from receivable_drafts. If the mail cannot be sent, nothing is marked as sent: the answer carries the text ready to copy and the reason. Ask the user before sending.\nSinónimos: enviar aviso, mandar recordatorio, enviar el correo de cobro, reclamar por correo, enviar factura",
     z.object({ notice_id: z.string().min(1) }), { openWorldHint: true },
     async ({ notice_id }) => rec.sendNotice(notice_id)),
+
+  tool("receivable_record_payment",
+    "Link an income movement to an invoice, including partial payments. Vincular abono.\nref is the invoice ID or reference. entry_id is the ID of an existing income movement. Returns both family addresses and the remaining balance. The invoice closes when the balance reaches zero.\nSinónimos: abono, pago parcial, cobro a plazos, vincular ingreso, conciliar factura",
+    z.object({ ref: z.string().min(1), entry_id: z.string().min(1) }), { idempotentHint: true },
+    ({ ref, entry_id }) => rec.recordReceivablePayment(findReceivable(ref).id, entry_id)),
 
   tool("receivable_mark_paid",
     "Mark an invoice as collected (optionally with the date and the entry that paid it). Marcar cobrada.\nref is the id or the reference. Pending reminders are discarded. The entry is only referenced, never changed.\nSinónimos: marcar cobrada, ya está pagada, cobrado, me ha pagado el cliente, cerrar factura, ingreso recibido",
