@@ -1,4 +1,4 @@
-import FamilyArrival, { addressTarget, useAddressParam } from "../components/FamilyArrival.jsx";
+import FamilyArrival, { addressTarget, familyLanguage, useAddressParam } from "../components/FamilyArrival.jsx";
 import FamilyLinks from "../components/FamilyLinks.jsx";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
@@ -127,7 +127,84 @@ function NoticeCard({ notice, onSave, onSend, onDiscard, busy }) {
   );
 }
 
-function Detail({ id, onChanged, busy, run }) {
+function Payments({ invoice, payments, busy, onRecord }) {
+  const language = familyLanguage();
+  const en = language === "en";
+  const [choosing, setChoosing] = useState(false);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(null);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!choosing) return;
+    let active = true;
+    setSearch(null);
+    const timer = setTimeout(async () => {
+      try {
+        const { items } = await api.receivables.paymentCandidates(invoice.id, query);
+        if (active) setSearch({ items });
+      } catch {
+        if (active) setSearch({ error: true });
+      }
+    }, query ? 180 : 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [choosing, invoice.id, invoice.remaining_cents, query, retry]);
+
+  return (
+    <section className="rounded-md border p-3 space-y-3" style={{ borderColor: "var(--line)" }} aria-label={en ? "Payments" : "Abonos"}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[13px] font-semibold">{en ? "Payments" : "Abonos"}</h3>
+        {invoice.remaining_cents > 0 && <button type="button" className="btn btn-primary btn-sm" aria-expanded={choosing}
+          onClick={() => setChoosing((open) => !open)}>{choosing ? (en ? "Close search" : "Cerrar búsqueda") : (en ? "Link income" : "Vincular ingreso")}</button>}
+      </div>
+      <dl className="grid grid-cols-2 gap-3 text-[13px]">
+        <div><dt className="help">{en ? "Collected" : "Cobrado"}</dt><dd className="num font-semibold">{invoice.paid_amount}</dd></div>
+        <div><dt className="help">{en ? "Outstanding" : "Por cobrar"}</dt><dd className="num font-semibold">{invoice.remaining_amount}</dd></div>
+      </dl>
+      {payments.length > 0 && <ul className="divide-y divide-[var(--line)]">
+        {payments.map((payment) => (
+          <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13px]">
+            <span className="min-w-0">
+              {payment.path ? <a className="btn-link font-semibold" href={payment.path}>
+                {payment.counterparty || (en ? "Open income" : "Abrir ingreso")}
+              </a> : <span>{en ? "Deleted movement" : "Movimiento eliminado"}</span>}
+              <span className="help block">{dateLabel(payment.date)}{payment.account && ` · ${payment.account}`}</span>
+            </span>
+            <span className="income num">{payment.amount}</span>
+          </li>
+        ))}
+      </ul>}
+      {choosing && invoice.remaining_cents > 0 && <div className="space-y-2 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+        <label className="block">
+          <span className="label">{en ? "Search income" : "Buscar ingresos"}</span>
+          <input type="search" className="field w-full" value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder={en ? "Name, account or date" : "Nombre, cuenta o fecha"} />
+        </label>
+        {!search ? <p className="help" role="status">{en ? "Loading income…" : "Cargando ingresos…"}</p>
+          : search.error ? <p className="help" role="alert">
+            {en ? "Income could not be loaded." : "No se pudieron cargar los ingresos."}{" "}
+            <button type="button" className="btn-link" onClick={() => setRetry((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button>
+          </p>
+          : !search.items.length ? <p className="help" role="status">{en ? "No matching income available." : "No hay ingresos disponibles que encajen."}</p>
+          : <ul className="max-h-64 overflow-auto divide-y divide-[var(--line)]">
+            {search.items.map((payment) => (
+              <li key={payment.entry_id} className="flex flex-wrap items-center justify-between gap-y-1 gap-x-3 py-2 text-[13px]">
+                <span className="min-w-0">
+                  <span className="font-semibold">{payment.counterparty || payment.note || (en ? "Income" : "Ingreso")}</span>
+                  <span className="help block">{dateLabel(payment.date)} · {payment.account}</span>
+                </span>
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={async () => {
+                  const result = await onRecord(payment.entry_id, language);
+                  if (result) setChoosing(false);
+                }}>{en ? "Link" : "Vincular"} {payment.amount}</button>
+              </li>
+            ))}
+          </ul>}
+      </div>}
+    </section>
+  );
+}
+
+function Detail({ id, updatedAt, onChanged, busy, run }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const load = useCallback(async () => {
@@ -136,7 +213,7 @@ function Detail({ id, onChanged, busy, run }) {
       setError(null);
     } catch (e) { setError(e.message); }
   }, [id]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, updatedAt]);
 
   const act = async (fn, okText) => {
     const out = await run(fn, okText);
@@ -168,6 +245,9 @@ function Detail({ id, onChanged, busy, run }) {
         {r.paid_date && <><dt className="help">Cobrada</dt><dd className="num">{dateLabel(r.paid_date)}</dd></>}
         {r.notes && <><dt className="help">Notas</dt><FamilyLinks as="dd" key={r.notes}>{r.notes}</FamilyLinks></>}
       </dl>
+
+      <Payments invoice={r} payments={data.payments} busy={busy} onRecord={(entryId, language) =>
+        act(() => api.receivables.recordPayment(r.id, entryId, language), language === "en" ? "Income linked." : "Ingreso vinculado.")} />
 
       {data.proposals.filter((p) => p.state === "pending").length > 0 && (
         <div className="rounded-md border p-3" style={{ background: "var(--warn-bg)", borderColor: "var(--line)" }}>
@@ -295,7 +375,7 @@ export default function Cobros() {
   );
 
   const invoiceDetail = (r) => <>
-    <Detail key={r.id} id={r.id} busy={busy} run={run} onChanged={load} />
+    <Detail key={r.id} id={r.id} updatedAt={r.updated_at} busy={busy} run={run} onChanged={load} />
     <div className="mt-3 flex flex-wrap gap-2 border-t pt-3" style={{ borderColor: "var(--line)" }}>
       {r.status !== "paid" && <button type="button" className="btn btn-primary btn-sm" onClick={() => markPaid(r)} disabled={busy}>Marcar cobrada</button>}
       {r.status === "pending" || r.status === "overdue"
@@ -330,7 +410,7 @@ export default function Cobros() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <div className="panel"><div className="label">Pendiente</div><div className="num text-[22px] font-semibold">{data.summary.pending}</div><div className="help text-[11px]">{data.summary.counts.pending} {data.summary.counts.pending === 1 ? "factura" : "facturas"}</div></div>
             <div className="panel"><div className="label">Vencido</div><div className="num text-[22px] font-semibold expense">{data.summary.overdue}</div><div className="help text-[11px]">{data.summary.counts.overdue} {data.summary.counts.overdue === 1 ? "factura" : "facturas"}</div></div>
-            <div className="panel"><div className="label">Cobrado este mes</div><div className="num text-[22px] font-semibold income">{data.summary.paid}</div><div className="help text-[11px]">{data.summary.counts.paid} {data.summary.counts.paid === 1 ? "factura" : "facturas"}</div></div>
+            <div className="panel"><div className="label">Cobrado este mes</div><div className="num text-[22px] font-semibold income">{data.summary.paid}</div><div className="help text-[11px]">{data.summary.counts.paid} {data.summary.counts.paid === 1 ? "factura liquidada" : "facturas liquidadas"}</div></div>
             <div className="panel"><div className="label">Borradores</div><div className="num text-[22px] font-semibold">{data.summary.drafts}</div><div className="help text-[11px]">{data.summary.proposals} pagos por confirmar</div></div>
           </div>
 
@@ -364,7 +444,12 @@ export default function Cobros() {
                             <div className="help text-[11px]">{r.concept || "—"}{r.reference ? ` · ${r.reference}` : ""}</div>
                           </td>
                           <td className="num px-2 py-2">{dateLabel(r.due_date)}</td>
-                          <td className="num px-2 py-2 text-right">{r.amount}</td>
+                          <td className="num px-2 py-2 text-right">
+                            {r.amount}
+                            {r.paid_cents > 0 && r.remaining_cents > 0 && <div className="help text-[11px]">
+                              {r.remaining_amount} {familyLanguage() === "en" ? "outstanding" : "por cobrar"}
+                            </div>}
+                          </td>
                           <td className="num px-2 py-2 text-right">{r.status === "paid" ? "—" : r.days_overdue > 0 ? `${r.days_overdue} d` : <span className="help">—</span>}</td>
                           <td className="px-2 py-2"><span className={STATUS_CHIP[r.status] || "chip"}>{STATUS[r.status] || r.status}</span></td>
                           <td className="px-2 py-2 text-right">

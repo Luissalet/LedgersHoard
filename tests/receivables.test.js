@@ -320,6 +320,51 @@ test("payment sweep only proposes matching account and invoice currencies", asyn
   }
 });
 
+test("an invoice tracks partial income up to settlement without adding movements", async (t) => {
+  const s = await bootServer();
+  t.after(() => s.stop());
+  const date = today();
+  const { body: account } = await s.call("POST", "/api/accounts", { name: "Example bank", type: "bank" });
+  const { body: bill } = await s.call("POST", "/api/receivables", invoice({
+    amount: "100,00", issued_date: date, due_date: date,
+  }));
+  const base = "/api/receivables/" + bill.id;
+  const entry = async (cents, counterparty) => {
+    const made = await s.call("POST", "/api/entries", { account_id: account.id, amount_cents: cents, date, counterparty });
+    assert.equal(made.status, 201);
+    return made.body;
+  };
+  const first = await entry(4000, "Example deposit");
+  const second = await entry(6000, bill.client);
+  const candidates = await s.call("GET", base + "/payment-candidates?q=deposit");
+  assert.deepEqual(candidates.body.items.map((row) => row.entry_id), [first.id]);
+
+  const linked = await s.call("POST", base + "/payments", { entry_id: first.id });
+  assert.equal(linked.status, 200);
+  assert.equal(linked.body.receivable.status, "pending");
+  assert.equal(linked.body.receivable.paid_cents, 4000);
+  assert.equal(linked.body.receivable.remaining_cents, 6000);
+  assert.equal(linked.body.payments[0].uri, "hoard://ledger/tx/" + first.id);
+  const retry = await s.call("POST", base + "/payments", { entry_id: first.id });
+  assert.equal(retry.body.payments.length, 1);
+  const summary = await s.call("GET", "/api/receivables");
+  assert.equal(summary.body.summary.pending_cents, 6000);
+  assert.equal(summary.body.summary.paid_cents, 4000);
+  const agenda = await s.call("GET", "/api/agenda/upcoming");
+  assert.match(agenda.body.items.find((row) => row.url === linked.body.receivable.uri).detail, /60,00/);
+
+  const sweep = await s.call("POST", "/api/receivables/sweep", {});
+  const proposal = sweep.body.proposals.find((row) => row.entry_id === second.id);
+  assert.ok(proposal);
+  const settled = await s.call("POST", "/api/receivables/proposals/" + proposal.id + "/accept", {});
+  assert.equal(settled.status, 200);
+  assert.equal(settled.body.receivable.status, "paid");
+  assert.equal(settled.body.receivable.remaining_cents, 0);
+  assert.equal((await s.call("GET", base)).body.payments.length, 2);
+  assert.equal((await s.call("GET", "/api/entries")).body.total, 2);
+  assert.equal((await s.call("GET", "/api/receivables")).body.summary.paid_cents, 10000);
+});
+
 test("a legacy cross-currency payment proposal cannot settle an invoice", async () => {
   const s = await bootServer();
   try {

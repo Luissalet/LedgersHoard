@@ -73,14 +73,14 @@ export function agendaItems(from, to, _sphere = "", { today = todayLocal(), lang
       }
     }
   }
-  const receivables = db().prepare(`SELECT id, client, due_date, amount_cents, currency FROM receivables
+  const receivables = db().prepare(`SELECT id, client, due_date, remaining_cents, currency FROM receivable_balances
     WHERE status = 'pending' AND ((due_date >= ? AND due_date BETWEEN ? AND ?) OR (? AND due_date < ?))`)
     .all(today, from, to, Number(inRange(today, from, to)), today);
   for (const invoice of receivables) {
     const overdue = invoice.due_date < today;
     const id = encodeURIComponent(invoice.id);
     const label = overdue ? (en ? "Overdue invoice" : "Cobro vencido") : (en ? "Invoice due" : "Vence un cobro");
-    const amount = money(invoice.amount_cents, invoice.currency);
+    const amount = money(invoice.remaining_cents, invoice.currency);
     items.push({ id: `ledger:receivable:${invoice.id}`, title: `${label}: ${invoice.client}`, start: overdue ? today : invoice.due_date,
       all_day: true, kind: overdue ? "followup" : "deadline", priority: overdue || invoice.due_date === today ? "urgent" : "normal",
       path: `#/cobros?receivable=${id}`, url: `hoard://ledger/receivable/${id}`,
