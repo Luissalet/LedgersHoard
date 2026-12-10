@@ -166,7 +166,7 @@ export default function Movimientos() {
       {tx && <FamilyArrival id={tx} title={result.items[0]?.counterparty || (result.items.length ? "Movimiento" : null)}
         ready={storedResult.key === queryKey && !currentRequest} list={listAddress} uri={"hoard://ledger/tx/" + encodeURIComponent(tx)} />}
       {!tx && showTransfer && <div className="mb-4"><TransferForm accounts={activeAccounts} run={run} busy={busy} onDone={() => { setShowTransfer(false); load(); refresh(); }} /></div>}
-      {!tx && <PaymentLookup accounts={accounts} />}
+      {!tx && <PaymentLookup accounts={accounts} onLinked={load} />}
       {!tx && <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-[150px_150px_1fr_1fr_1fr]">
         <input type="date" className="field field-sm" value={filter.from} onChange={setF("from")} aria-label="Desde" />
         <input type="date" className="field field-sm" value={filter.to} onChange={setF("to")} aria-label="Hasta" />
