@@ -21,7 +21,7 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `find_family_documents` y `POST /api/family/documents/search` buscan documentos por el texto indicado en la memoria central. Devuelven título, app y dirección. El diálogo Vincular documento añade el resultado a un movimiento directamente. La dirección se puede introducir a mano y editar su etiqueta en el mismo diálogo. `publish_movement_document` y `POST /api/entries/:id/docs/publish` publican las dos direcciones como relación `purchase` en las referencias de la familia y en la memoria central. El diálogo informa de cada resultado por separado.
 
-`link_payment_document` y `POST /api/family/documents/link-payment` reciben la dirección de un justificante, el importe y la fecha del gasto. La moneda y el comercio ayudan a elegir la coincidencia. La respuesta devuelve la referencia del movimiento vinculado o los candidatos. `tx_id` permite elegir uno, y repetir el vínculo conserva la misma referencia.
+`link_payment_document` y `POST /api/family/documents/link-payment` reciben la dirección de un justificante, el importe y la fecha del gasto. La moneda y el comercio ayudan a elegir la coincidencia. La respuesta devuelve la referencia del movimiento vinculado o los candidatos. `tx_id` permite elegir uno, y repetir el vínculo conserva la misma referencia. Buscar pago puede rellenar la dirección y el título desde la memoria central y lanzar la búsqueda con el importe y la fecha ya escritos.
 
 ## Conciliación de compras
 
