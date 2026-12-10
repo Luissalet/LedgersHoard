@@ -132,6 +132,7 @@ Read the catalogue with `GET /api/agent/tools` and call a tool with `POST /api/a
 - **App Dock**: opened beside a Faustus chat, the page registers `ledger_open`, `ledger_filter` and `ledger_view` so the assistant can open records, apply filters and switch sections.
 - **Hub** handles the mail gateway, notifications (quiet hours and phone), the address book for shared expenses and the family agenda. `GET /api/family/agenda` uses Ledger's bearer token and includes invoices due and overdue, renewals, trial ends, expected charges and old shared debts.
 - **Skills**: `faustus-plugin.json` names the family skill `household-ledger-month-close`. When skills are installed for Ledger, the MCP bridge also exposes `skills_list` and `skill_read`. Set `HOARD_SKILLS=0` to disable those MCP tools.
+- The manifest's `x-knowledge` block tells the family's central memory what this app knows: it writes no kind; the events it emits (`ledger.mail.recorded`); and the tables its catalog may read (`accounts`, `categories`, `entries` without their hidden columns). See the Hub's docs/KNOWLEDGE.md.
 
 All of these are optional: with the hub or Faustus away, every local feature still works and the ones that need another app say so.
 
