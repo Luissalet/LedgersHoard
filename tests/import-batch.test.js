@@ -26,6 +26,24 @@ test("statement batch detail retains exact added and matched movements after a r
   assert.equal((await server.call("GET", "/api/entries")).body.total, 2);
 });
 
+test("an imported statement supplies the account and period for the native balance comparison", async (t) => {
+  const server = await bootServer();
+  t.after(() => server.stop());
+  const { body: account } = await server.call("POST", "/api/accounts", { name: "Example bank", opening_balance: 10000 });
+  const { body: batch } = await server.call("POST", "/api/imports/commit", {
+    account_id: account.id, csv: "Fecha;Concepto;Importe\n2026-10-10;Example paper;-13,20\n2026-10-13;Example books;-21,00\n",
+  });
+  const result = await server.agent("import_movements", { id: batch.id });
+  assert.equal(result.status, 200);
+  const statement = result.body.statement;
+  assert.equal(statement.account_id, account.id);
+  assert.equal(statement.from, "2026-10-10");
+  assert.equal(statement.at, "2026-10-13");
+  const compared = await server.call("POST", "/api/accounts/compare-statement", { ...statement, statement_balance: "65,80" });
+  assert.equal(compared.status, 200);
+  assert.equal(compared.body.matches, true);
+});
+
 test("movement detail and the agent link back to its imported statement", async (t) => {
   const server = await bootServer();
   t.after(() => server.stop());

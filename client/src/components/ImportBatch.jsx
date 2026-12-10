@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { dateLabel, formatCents } from "../format.js";
+import BalanceCheck from "./BalanceCheck.jsx";
 import FamilyArrival, { addressTarget, familyLanguage } from "./FamilyArrival.jsx";
 import { Empty, Page, Section } from "./ui.jsx";
 
@@ -26,6 +27,7 @@ export default function ImportBatch({ id }) {
   }, [id, offset, attempt]);
 
   const batch = detail?.batch;
+  const statement = detail?.statement;
   const title = batch && (batch.filename || (en ? "Pasted statement" : "Extracto pegado"));
   const outcomes = en ? { added: "Added", mail: "Matched to mail", manual: "Matched to a manual entry" }
     : { added: "Añadido", mail: "Casado con el correo", manual: "Casado con lo apuntado a mano" };
@@ -34,6 +36,11 @@ export default function ImportBatch({ id }) {
     {batch && <div {...addressTarget(batch.id)}>
       <Section title={title}>
         <p className="help mb-3">{batch.rows_total} {en ? "rows" : "filas"} · {batch.rows_added} {en ? "added" : "añadidas"} · {batch.rows_skipped} {en ? "skipped" : "omitidas"}</p>
+        {statement && <details className="mb-3">
+          <summary className="btn-link mb-2 cursor-pointer">{en ? "Check closing balance" : "Cuadrar saldo del extracto"}</summary>
+          <BalanceCheck accounts={[{ id: statement.account_id, name: statement.account_name, currency: statement.currency }]}
+            at={statement.at} from={statement.from} statementCents={statement.statement_cents} editDate />
+        </details>}
         {detail.movements.length ? <ul className="divide-y divide-[var(--line)]">
           {detail.movements.map((item) => <li key={item.position} className="flex flex-wrap justify-between gap-2 py-2 text-[13px]">
             <div className="min-w-0 [overflow-wrap:anywhere]">
