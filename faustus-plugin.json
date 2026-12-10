@@ -102,6 +102,7 @@
     "open": [
       {"uri": "hoard://ledger/tx/{id}", "path": "/#/movimientos?tx={id}"},
       {"uri": "hoard://ledger/account/{id}", "path": "/#/cuentas?account={id}"},
+      {"uri": "hoard://ledger/statement-close/{id}", "path": "/#/cuentas?statement={id}"},
       {"uri": "hoard://ledger/category/{id}", "path": "/#/categorias?category={id}"},
       {"uri": "hoard://ledger/subscription/{id}", "path": "/#/suscripciones?subscription={id}"},
       {"uri": "hoard://ledger/receivable/{id}", "path": "/#/cobros?receivable={id}"},
