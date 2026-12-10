@@ -180,15 +180,19 @@ export function CompareCard({ data, symbol }) {
 
 export default function Resumen() {
   const { settings } = useApp();
+  const en = familyLanguage() === "en";
   const symbol = settings?.currency_symbol || "€";
   const [month, setMonth] = useState(thisMonth());
   const [summary, setSummary] = useState(null);
   const [recent, setRecent] = useState([]);
   const [mail, setMail] = useState(null);
-  const [forecast, setForecast] = useState(null);
+  const [forecastRequest, setForecastRequest] = useState(null);
+  const [forecastAttempt, setForecastAttempt] = useState(0);
   const [compare, setCompare] = useState(null);
   const [error, setError] = useState(null);
   const [tick, setTick] = useState(0);   // bumped when the assistant finishes a turn
+  const forecastKey = `${month}:${tick}:${forecastAttempt}`;
+  const forecast = forecastRequest?.key === forecastKey ? forecastRequest : null;
   useCopilotRefresh(() => setTick((t) => t + 1));
   useCopilotContext(() => ({ view: { month } }));
 
@@ -208,9 +212,11 @@ export default function Resumen() {
 
   useEffect(() => {
     let alive = true;
-    api.forecastMonth(month).then((f) => alive && setForecast(f)).catch(() => alive && setForecast(null));
+    api.forecastMonth(month)
+      .then((value) => { if (alive) setForecastRequest({ key: forecastKey, value }); })
+      .catch(() => { if (alive) setForecastRequest({ key: forecastKey, error: true }); });
     return () => { alive = false; };
-  }, [month, tick]);
+  }, [month, forecastKey]);
 
   useEffect(() => {
     let alive = true;
@@ -235,9 +241,15 @@ export default function Resumen() {
         </>
       )}
       <UpcomingFinances refreshToken={tick} />
+      {forecast?.value ? <ForecastCard forecast={forecast.value} symbol={symbol} />
+        : <div className="panel mb-5">
+          {forecast?.error ? <p className="help" role="alert">
+            {en ? "The monthly forecast could not be loaded." : "No se pudo cargar la previsión del mes."}{" "}
+            <button type="button" className="btn-link" onClick={() => setForecastAttempt((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button>
+          </p> : <p className="help" role="status">{en ? "Loading the monthly forecast…" : "Cargando la previsión del mes…"}</p>}
+        </div>}
       {summary && (
         <>
-          <ForecastCard forecast={forecast} symbol={symbol} />
           {mail && mail.count > 0 && (
             <a href="#/correo" className="panel mb-5 flex flex-wrap items-baseline justify-between gap-2 no-underline" style={{ color: "inherit" }}>
               <span>
