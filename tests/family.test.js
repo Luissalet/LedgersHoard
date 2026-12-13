@@ -219,7 +219,8 @@ test("mail.source: hub down falls back to the helper in auto, never in hub, and 
 
 test("a hub mail with a deep search re-reads from the start and leaves the watermark alone", async () => {
   const hub = fakeHub({ messages: [hubMessage(5, "netflix"), hubMessage(6, "spotify11")] });
-  const router = createMailSource({ runHelper: helperOf(fakeSource([])) });
+  // The 90-day window counts back from the router's clock: fixed beside the messages (5 Oct and 12 Sep 2026), not today.
+  const router = createMailSource({ runHelper: helperOf(fakeSource([])), clock: () => Date.parse("2026-10-09T12:00:00Z") });
   setSetting(WATERMARK_KEY, 6);
   const out = await engine.scanMail({ trigger: "test", source: router, since_days: 90, nowMs: Date.parse("2026-10-09T12:00:00Z") });
   assert.equal(out.recorded, 2);
