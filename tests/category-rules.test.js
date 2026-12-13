@@ -22,6 +22,10 @@ test("rules categorise stored movements, new imports, and history suggests them;
   const hint = suggested.body.suggestions.find((x) => x.category_id === food.id);
   assert.ok(hint && hint.source === "history" && hint.covers >= 1, JSON.stringify(suggested.body));
   assert.deepEqual((await s.agent("category_rules_list", {})).body.rules, []);
+  const withModel = await s.agent("category_rules_suggest", { use_model: true });           // no hub in tests: the history still answers
+  assert.equal(withModel.status, 200, JSON.stringify(withModel.body));
+  assert.equal(withModel.body.model.used, true);
+  assert.ok(withModel.body.suggestions.some((x) => x.source === "history"));
 
   const made = await s.agent("category_rule_save", { pattern: "supermercado ejemplo", category: "Comida", sign: "expense" });
   assert.equal(made.status, 200, JSON.stringify(made.body));

@@ -209,6 +209,8 @@ export async function suggestRules({ useModel = true, limit = 30 } = {}) {
     });
     model = { used: true, ok: !!answer.ok, model: answer.model || null, error: answer.ok ? null : answer.error, proposed: 0, kept: 0 };
     const rules = answer.ok && answer.json ? (Array.isArray(answer.json) ? answer.json : Array.isArray(answer.json.rules) ? answer.json.rules : []) : [];
+    model.proposed = rules.length;
+    const before = out.length;
     for (const r of rules.slice(0, 20)) {
       if (!r || typeof r.pattern !== "string" || typeof r.category !== "string") continue;
       const { category } = resolveCategory(r.category);
