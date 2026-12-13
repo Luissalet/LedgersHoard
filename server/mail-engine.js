@@ -10,6 +10,7 @@ import { today as todayLocal, parseDate, monthRange, isMonth, thisMonth, daysBet
 import { formatCents, parseAmount } from "./money.js";
 import * as accountsApi from "./accounts.js";
 import * as categoriesApi from "./categories.js";
+import { matchRule } from "./category-rules.js";
 import { createEntry, getEntry, deleteEntry } from "./entries.js";
 import { parseMail, oneLine, normText } from "./mail-parse.js";
 import { fold } from "./hoard-commons/text.js";
@@ -89,10 +90,14 @@ export function resolveMailAccount(settings = mailSettings()) {
   return { account: null, reason: "elige la cuenta para los cargos del correo", candidates: active.map((a) => a.name) };
 }
 
-/** Category: most used before for that counterparty, else the merchant hint by name, else none. Never creates one. */
+/** Category: the user's category rule for that merchant, else the most used before for that counterparty, else the merchant hint by name, else none. Never creates one. */
 export function guessCategory(merchant, hint) {
   const categories = categoriesApi.listCategories({ includeArchived: false }).filter((c) => c.kind === "expense");
   const usable = new Set(categories.map((c) => c.id));
+  const ruled = matchRule({ counterparty: merchant, amount_cents: -1 });
+  if (ruled && usable.has(ruled.category_id)) {
+    return { category_id: ruled.category_id, how: `regla «${ruled.pattern}»` };
+  }
   const rows = db().prepare(
     "SELECT category_id, counterparty FROM entries WHERE category_id IS NOT NULL AND counterparty <> '' AND transfer_id IS NULL ORDER BY date DESC, created_at DESC LIMIT 1500",
   ).all();

@@ -6,6 +6,7 @@ import { tabulate, guessMapping, mapRows } from "./csv.js";
 import { createEntry, getEntry, hasImportHash } from "./entries.js";
 import { getAccount } from "./accounts.js";
 import { resolveCategory } from "./categories.js";
+import { categoryByRule } from "./category-rules.js";
 import { findMatchingEntry, merchantMatches } from "./mail-match.js";
 import { looksLikeOfx, ofxTable, OFX_MAPPING } from "./ofx.js";
 import { addDays } from "./dates.js";
@@ -138,7 +139,8 @@ export function commitImport(input) {
         continue;
       }
       const entry = createEntry({
-        date: r.date, amount_cents: r.amount_cents, account_id: data.account_id, category_id,
+        date: r.date, amount_cents: r.amount_cents, account_id: data.account_id,
+        category_id: category_id || categoryByRule({ counterparty: r.counterparty, note: r.note, amount_cents: r.amount_cents }),
         counterparty: r.counterparty.slice(0, 200), note: r.note.slice(0, 2000), source: "import", import_hash: r.hash,
       });
       entries.push(entry);
