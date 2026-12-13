@@ -31,6 +31,14 @@ export const api = {
     update: (id, data) => request("PATCH", `/api/categories/${id}`, data),
     remove: (id) => request("DELETE", `/api/categories/${id}`),
   },
+  categoryRules: {
+    list: () => request("GET", "/api/category-rules"),
+    create: (data) => request("POST", "/api/category-rules", data),
+    update: (id, data) => request("PATCH", `/api/category-rules/${id}`, data),
+    remove: (id) => request("DELETE", `/api/category-rules/${id}`),
+    apply: (data) => request("POST", "/api/category-rules/apply", data || {}),
+    suggest: (data) => request("POST", "/api/category-rules/suggest", data || {}),
+  },
   entries: {
     list: (filter) => request("GET", `/api/entries${qs(filter)}`),
     create: (data) => request("POST", "/api/entries", data),

@@ -67,6 +67,104 @@ function NewCategoryForm({ categories, onCreate, onDraft, busy }) {
   );
 }
 
+const FIELD_LABEL = { counterparty: "Contraparte", note: "Concepto", any: "Cualquiera" };
+const SIGN_LABEL = { expense: "Gastos", income: "Ingresos", any: "Ambos" };
+const SOURCE_LABEL = { user: "tuya", model: "propuesta por la IA", history: "del historial" };
+
+/** Category rules: the model (or the history) proposes them, the user keeps them, a plain matcher applies them. */
+function CategoryRules({ categories, notify, refresh }) {
+  const [run, busy] = useAction(notify);
+  const [rules, setRules] = useState([]);
+  const [suggestions, setSuggestions] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [form, setForm] = useState({ pattern: "", category_id: "", field: "counterparty", sign: "expense" });
+  const load = async () => { const out = await api.categoryRules.list().catch(() => null); if (out) setRules(out.rules); };
+  useEffect(() => { load(); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const save = async (data, ok = "Regla guardada.") => { const out = await run(() => api.categoryRules.create(data), ok); if (out) { await load(); setPreview(null); } return out; };
+  const submit = async (e) => {
+    e.preventDefault();
+    if (await save({ ...form, source: "user" })) setForm((f) => ({ ...f, pattern: "" }));
+  };
+  const toggle = async (r) => { if (await run(() => api.categoryRules.update(r.id, { enabled: !r.enabled }), null)) load(); };
+  const remove = async (r) => { if (await run(() => api.categoryRules.remove(r.id), "Regla borrada.")) load(); };
+  const suggest = async (useModel) => {
+    const out = await run(() => api.categoryRules.suggest({ use_model: useModel }), null);
+    if (out) setSuggestions(out);
+  };
+  const dryRun = async () => { const out = await run(() => api.categoryRules.apply({ dry_run: true }), null); if (out) setPreview(out); };
+  const apply = async () => {
+    const out = await run(() => api.categoryRules.apply({}), null);
+    if (out) { notify({ kind: "ok", text: `${out.applied} movimientos categorizados.` }); setPreview(null); load(); refresh(); }
+  };
+  const accept = async (s) => {
+    if (await save({ pattern: s.pattern, category_id: s.category_id, field: s.field, sign: s.sign, source: s.source, note: s.why || "" }, "Regla añadida.")) {
+      setSuggestions((cur) => cur && { ...cur, suggestions: cur.suggestions.filter((x) => x !== s) });
+    }
+  };
+  const active = categories.filter((c) => !c.archived);
+  return (
+    <Section title="Reglas automáticas">
+      <p className="help mb-3">Una regla pone categoría a los movimientos cuya contraparte (o concepto) contiene un texto. Se aplican solas a lo que entra por importación o por correo; la IA puede proponerlas, pero solo se guardan las que aceptas.</p>
+      <form onSubmit={submit} className="panel mb-3 grid gap-3 sm:grid-cols-[2fr_1.5fr_1fr_1fr_auto] sm:items-end">
+        <Field label="Si contiene"><input className="field" value={form.pattern} onChange={set("pattern")} required minLength={2} maxLength={80} placeholder="mercadona" /></Field>
+        <Field label="Categoría">
+          <select className="field" value={form.category_id} onChange={set("category_id")} required>
+            <option value="">Elige…</option>
+            {active.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Mirar en"><select className="field" value={form.field} onChange={set("field")}>{Object.entries(FIELD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label="Solo"><select className="field" value={form.sign} onChange={set("sign")}>{Object.entries(SIGN_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <button type="submit" className="btn btn-primary" disabled={busy}>Añadir regla</button>
+      </form>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <button type="button" className="btn" disabled={busy} onClick={() => suggest(true)}>Proponer reglas con IA</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => suggest(false)}>Proponer desde el historial</button>
+        <button type="button" className="btn" disabled={busy || !rules.length} onClick={dryRun}>Ver qué categorizarían</button>
+      </div>
+      {preview && (
+        <div className="panel mb-3">
+          <p>{preview.matched} de {preview.uncategorized} movimientos sin categoría encajan con alguna regla.</p>
+          {preview.examples.slice(0, 8).map((x) => <div key={x.entry_id} className="help">{x.date} · {x.counterparty || "—"} → {x.category} <span className="chip">{x.rule}</span></div>)}
+          {preview.matched > 0 && <button type="button" className="btn btn-primary mt-2" disabled={busy} onClick={apply}>Aplicar a {preview.matched} movimientos</button>}
+        </div>
+      )}
+      {suggestions && (
+        <div className="panel mb-3">
+          <p className="help">{suggestions.suggestions.length ? `${suggestions.suggestions.length} propuestas` : "Sin propuestas"}{suggestions.model?.used ? (suggestions.model.ok ? ` · modelo ${suggestions.model.model || ""}` : ` · el modelo no respondió (${suggestions.model.error})`) : ""}</p>
+          {suggestions.suggestions.map((s) => (
+            <div key={`${s.pattern}-${s.category_id}`} className="flex flex-wrap items-center gap-2 py-1">
+              <span className="chip">{s.pattern}</span> → <strong>{s.category}</strong>
+              <span className="help">{s.covers} mov. · {SOURCE_LABEL[s.source]}{s.why ? ` · ${s.why}` : ""}</span>
+              <button type="button" className="btn btn-sm ml-auto" disabled={busy} onClick={() => accept(s)}>Aceptar</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="overflow-x-auto"><table className="table">
+        <thead><tr><th>Si contiene</th><th>Categoría</th><th>Mirar en</th><th>Solo</th><th className="num">Usos</th><th></th></tr></thead>
+        <tbody>
+          {rules.length === 0 && <tr><td colSpan={6} className="help">Sin reglas todavía.</td></tr>}
+          {rules.map((r) => (
+            <tr key={r.id} style={r.enabled ? undefined : { opacity: 0.55 }}>
+              <td><span className="chip">{r.pattern}</span> <span className="help">{SOURCE_LABEL[r.source]}</span></td>
+              <td>{r.category?.name || "—"}</td>
+              <td>{FIELD_LABEL[r.field]}</td>
+              <td>{SIGN_LABEL[r.sign]}</td>
+              <td className="num">{r.hits}</td>
+              <td className="whitespace-nowrap text-right">
+                <button type="button" className="btn btn-sm" onClick={() => toggle(r)}>{r.enabled ? "Pausar" : "Activar"}</button>
+                <button type="button" className="btn btn-danger btn-sm ml-1" onClick={() => remove(r)}>Borrar</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </Section>
+  );
+}
+
 export default function Categorias() {
   const { categories, settings, refresh, notify } = useApp();
   const symbol = settings?.currency_symbol || "€";
@@ -148,6 +246,7 @@ export default function Categorias() {
         <Section title="Gastos">{table("expense")}</Section>
         <Section title="Ingresos">{table("income")}</Section>
       </div>
+      <div className="mt-4"><CategoryRules categories={categories} notify={notify} refresh={refresh} /></div>
       <ConfirmDialog open={!!pendingDelete} title="Borrar categoría" text={`Se borrará "${pendingDelete?.name}". Solo es posible si no tiene movimientos.`} onConfirm={remove} onCancel={() => setPendingDelete(null)} />
     </Page>
   );

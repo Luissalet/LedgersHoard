@@ -15,6 +15,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 **Entries and accounts**
 - Accounts (cash, bank, card, savings, other) with a currency and opening balance. Archive accounts with entries or forecast assumptions attached. In **Cuentas > Consultar saldo a una fecha**, you can see each account's recorded balance through the selected date, inclusive, in its own currency. Enter a statement's closing balance to see the difference and open the movements in that account and period. The comparison also opens supporting documents in the apps that own them. Save a statement closing to reopen it from **Statement closings** and compare it with the movements currently recorded. Download the period as CSV or send it to analysis directly from the saved closing. The closing also lists expenses with and without supporting documents and lets you link them there.
 - Expense and income categories with optional parent, colour and an editable monthly budget; a Spanish default set is seeded on first run.
+- **Category rules**: «when the counterparty contains X, use category Y» (also by note and by sign). The family model proposes them from the counterparties without a category and the history proposes the ones it already implies; only the rules you accept are saved. Imports and mail receipts use them on their own, and «Ver qué categorizarían» / «Aplicar» fill the stored movements without a category. Each rule counts its uses and can be paused or deleted (Categorías → Reglas automáticas).
 - Entries table with filters (dates, account, category, free text, partial tag), quick-add row, inline edit, delete with confirmation, tag editor, "create a similar entry" and incremental loading with totals per currency.
 - Transfers between accounts (two linked entries): they change balances but are excluded from income, expense and budgets.
 - **Buscar pago** finds expenses of the exact amount up to five days before or after a date. You can filter by currency and use the merchant to rank matches. Select a supporting document from central memory or enter its address. Ledger attaches it to the matching payment or lets you choose a candidate from the results.
@@ -108,6 +109,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 | Area | Tools |
 | --- | --- |
 | Accounts and categories | `list_accounts`, `upsert_account`, `list_categories`, `upsert_category`, `set_budget` |
+| Category rules | `category_rules_list`, `category_rule_save`, `category_rule_delete`, `category_rules_apply`, `category_rules_suggest` |
 | Entries | `add_entry`, `list_entries`, `search_entries`, `update_entry`, `delete_entry`, `transfer`, `balance`, `tx_find`, `tx_attach_doc` |
 | Reports | `upcoming_finances`, `summary`, `budget_status`, `months_report`, `report_year`, `month_compare`, `recurring_candidates`, `spending_anomalies`, `mail_spending` |
 | Forecast | `forecast_month`, `list_scenarios`, `get_scenario`, `create_scenario`, `add_scenario_line`, `update_scenario_line`, `delete_scenario_line`, `cash_forecast`, `compare_cash_forecasts` |

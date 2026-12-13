@@ -382,6 +382,23 @@ const MIGRATIONS = [
     statement_cents INTEGER
   );
   `,
+  `
+  CREATE TABLE IF NOT EXISTS category_rules (
+    id TEXT PRIMARY KEY,
+    pattern TEXT NOT NULL,
+    pattern_key TEXT NOT NULL,
+    field TEXT NOT NULL DEFAULT 'any',
+    sign TEXT NOT NULL DEFAULT 'any',
+    category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+    source TEXT NOT NULL DEFAULT 'user',
+    note TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    hits INTEGER NOT NULL DEFAULT 0,
+    last_hit_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS category_rules_key ON category_rules(pattern_key);
+  `,
 ];
 
 /** The migration that re-keys the merchants (its number is what the tests replay). */

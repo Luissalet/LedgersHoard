@@ -17,6 +17,7 @@ import { compareStatement } from "./balance-check.js";
 import { installStatementClosingRoutes } from "./statement-closings.js";
 import { installPurchaseRoutes } from "./purchase-reconciliation.js";
 import { installDatasetRoutes } from "./movement-dataset.js";
+import { installCategoryRuleRoutes } from "./category-rule-tools.js";
 import { linkPaymentDocument, publishMovementDocument, searchFamilyDocuments } from "./family-documents.js";
 import { installTxRelated } from "./related.js";
 import { agendaItems, upcomingFinances } from "./agenda.js";
@@ -60,6 +61,7 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installPurchaseRoutes(app);
   installStatementClosingRoutes(app);
   installDatasetRoutes(app);
+  installCategoryRuleRoutes(app);
   app.post("/api/accounts/compare-statement", (req, res) => res.json(compareStatement(req.body)));
   // «Related across the family» on one movement and family links: the question is built here from the concept's words only.
   installTxRelated(app);
