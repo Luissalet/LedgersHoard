@@ -173,7 +173,7 @@ function historySuggestions(groups) {
     }
     const best = [...votes.entries()].sort((a, b) => b[1] - a[1])[0];
     if (best && getCategory(best[0])) {
-      out.push({ pattern: g.key.split(" ").slice(0, 3).join(" "), field: "counterparty", sign: g.income > g.expense ? "income" : "expense",
+      out.push({ pattern: g.key.split(" ").slice(0, 3).join(" "), field: "any", sign: g.income > g.expense ? "income" : "expense",
         category_id: best[0], category: getCategory(best[0]).name, source: "history", why: `Ya hay ${best[1]} movimientos parecidos en esa categoría.`, covers: g.count });
     }
   }
@@ -194,7 +194,7 @@ export async function suggestRules({ useModel = true, limit = 30 } = {}) {
     const key = `${flat(s.pattern)}|${s.category_id}`;
     if (seen.has(key) || flat(s.pattern).length < 2) return;
     seen.add(key);
-    const probe = { pattern_key: flat(s.pattern), field: s.field || "counterparty", sign: s.sign || "any", category_id: s.category_id, enabled: 1 };
+    const probe = { pattern_key: flat(s.pattern), field: s.field || "any", sign: s.sign || "any", category_id: s.category_id, enabled: 1 };
     const covers = groups.filter((g) => matchRule({ counterparty: g.sample, amount_cents: g.income > g.expense ? 1 : -1 }, [probe])).reduce((n, g) => n + g.count, 0);
     if (covers > 0) out.push({ ...s, field: probe.field, sign: probe.sign, covers });
   };
@@ -207,16 +207,17 @@ export async function suggestRules({ useModel = true, limit = 30 } = {}) {
                  { role: "user", content: JSON.stringify({ categories, counterparties: groups.map((g) => ({ text: g.sample, movements: g.count, income: g.income > g.expense })) }) }],
       json: true, effort: "low", maxTokens: 1500, temperature: 0, timeoutMs: 120000,
     });
-    model = { used: true, ok: !!answer.ok, model: answer.model || null, error: answer.ok ? null : answer.error };
-    const rules = answer.ok && answer.json && Array.isArray(answer.json.rules) ? answer.json.rules : [];
+    model = { used: true, ok: !!answer.ok, model: answer.model || null, error: answer.ok ? null : answer.error, proposed: 0, kept: 0 };
+    const rules = answer.ok && answer.json ? (Array.isArray(answer.json) ? answer.json : Array.isArray(answer.json.rules) ? answer.json.rules : []) : [];
     for (const r of rules.slice(0, 20)) {
       if (!r || typeof r.pattern !== "string" || typeof r.category !== "string") continue;
       const { category } = resolveCategory(r.category);
       if (!category) continue;
       const sign = RULE_SIGNS.includes(r.sign) ? r.sign : "any";
-      add({ pattern: r.pattern.slice(0, 80), field: "counterparty", sign, category_id: category.id, category: category.name, source: "model",
+      add({ pattern: r.pattern.slice(0, 80), field: "any", sign, category_id: category.id, category: category.name, source: "model",
             why: String(r.why || "").slice(0, 200) });
     }
+    model.kept = out.length - before;
   }
   return { uncategorized_groups: groups.length, suggestions: out.sort((a, b) => b.covers - a.covers), model };
 }
