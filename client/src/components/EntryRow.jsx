@@ -4,6 +4,7 @@ import { useCopilotContext } from "../copilot-hooks.js";
 import { formatCents, centsToText, dateLabel } from "../format.js";
 import FamilyLinks, { FamilyAnchor, hasFamilyUri } from "./FamilyLinks.jsx";
 import FamilyRelated from "./FamilyRelated.jsx";
+import ChargeExplanation from "./ChargeExplanation.jsx";
 import PurchaseReconciliation from "./PurchaseReconciliation.jsx";
 import MovementDataset from "./MovementDataset.jsx";
 import IncomeAllocation from "./IncomeAllocation.jsx";
@@ -158,6 +159,7 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
       {docs.length > 0 && <div className="flex flex-wrap gap-2">{docs}</div>}
       {actions}
       {onReceivablesChanged && <IncomeAllocation entry={entry} onChanged={onReceivablesChanged} />}
+      {entry.amount_cents < 0 && !isTransfer && entry.counterparty && <ChargeExplanation key={entry.id} txId={entry.id} />}
       {entry.amount_cents < 0 && !isTransfer && <PurchaseReconciliation entryId={entry.id} />}
       <MovementDataset entryId={entry.id} />
       {!isTransfer && <FamilyRelated txId={entry.id} version={entry.updated_at} privateItem={!entry.family_related} />}

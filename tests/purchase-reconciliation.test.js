@@ -35,3 +35,23 @@ test("purchase deliveries match partial payments once in the movement's currency
   assert.equal(history.receipts[0].lines[2].paid_minor, 0);
   assert.equal((await server.call("GET", `/api/entries/${movement.id}`)).body.docs[0].ref, doc.uri);
 });
+
+test("the payments of a line add up across apps and can be limited to one order", async (t) => {
+  const server = await bootServer();
+  t.after(() => server.stop());
+  const { body: account } = await server.call("POST", "/api/accounts", { name: "Example card" });
+  const { body: movement } = await server.call("POST", "/api/entries", { account_id: account.id, amount_cents: -5000 });
+  const item = { uri: "hoard://homehoard/item/example", revision: "2" };
+  const pay = (request_id, origin, received, paid_minor) => server.agent("reconcile_purchase", { v: 1, request_id, flow_id: "f", origin: { uri: origin, revision: "1" },
+    scope: { sphere: "personal" }, project: { uri: "hoard://atlas/project/example", revision: "1" },
+    payload: { movement: { uri: `hoard://ledger/tx/${movement.id}`, revision: "1" }, currency: "EUR", lines: [{ line_id: "a", item, received, unit: "unit", paid_minor }] } });
+  await pay("one", "hoard://hermes/shipment/first", 1, 1000);
+  await pay("two", "hoard://cookhoard/menu-purchase/first", 2, 1500);
+  await pay("two", "hoard://cookhoard/menu-purchase/first", 2, 1500);
+  const read = async (args) => (await server.agent("purchase_line_payments", args)).body.lines;
+  const [line, unknown] = await read({ line_ids: ["a", "b"] });
+  assert.deepEqual(line.totals, [{ currency: "EUR", unit: "unit", received: 3, paid_minor: 2500 }]);
+  assert.deepEqual(unknown, { line_id: "b", totals: [], payments: [] });
+  const [one] = await read({ line_ids: ["a"], origins: ["hoard://hermes/shipment/first"] });
+  assert.deepEqual(one.payments.map((entry) => entry.request_id), ["one"]);
+});
