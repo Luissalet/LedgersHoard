@@ -6,6 +6,7 @@ import { MonthsChart, CategoryDonut } from "../components/charts.jsx";
 import { formatCents, monthLabel, monthShort, thisMonth, addMonths } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 import AnnualReport from "../components/AnnualReport.jsx";
+import CategoryTrend from "../components/CategoryTrend.jsx";
 
 import ReportEvidence from "../components/ReportEvidence.jsx";
 
@@ -53,6 +54,7 @@ export default function Informes() {
       <Section title={`Gasto por categoría · ${monthLabel(month)}`} className="mt-4">
         {summary && <CategoryDonut lines={summary.categories.filter((l) => l.kind === "expense" || !l.id)} symbol={symbol} />}
       </Section>
+      <CategoryTrend month={month} lines={summary?.categories} tick={tick} symbol={symbol} />
       <ReportEvidence month={month} tick={tick} symbol={symbol} />
     </Page>
   );

@@ -4,6 +4,7 @@ import { useApp } from "../App.jsx";
 import { Page, Section, Empty, Field, ConfirmDialog, MonthPicker, useAction } from "../components/ui.jsx";
 import { centsToText, dateLabel, monthLabel, thisMonth } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
+import ChargeExplanation from "../components/ChargeExplanation.jsx";
 
 const KIND_LABEL = { charge: "Cobro", refund: "Reembolso", upcoming: "Próximo cobro", cancel: "Cancelación", failed: "Pago fallido", noise: "Sin interés" };
 const SEVERITY_CHIP = { high: "chip chip-danger", medium: "chip chip-warn", low: "chip" };
@@ -150,6 +151,7 @@ function ReviewItem({ item, accounts, categories, onAccept, onIgnore, onRemove, 
           </>
         )}
       </div>
+      {open && item.kind === "charge" && <div className="mt-3"><ChargeExplanation messageId={item.message_id} /></div>}
       {open && item.kind !== "cancel" && (
         <div className="panel mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Field label="Comercio"><input className="field field-sm" value={form.merchant} onChange={set("merchant")} /></Field>

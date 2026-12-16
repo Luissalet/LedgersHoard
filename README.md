@@ -111,7 +111,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 | Accounts and categories | `list_accounts`, `upsert_account`, `list_categories`, `upsert_category`, `set_budget` |
 | Category rules | `category_rules_list`, `category_rule_save`, `category_rule_delete`, `category_rules_apply`, `category_rules_suggest` |
 | Entries | `add_entry`, `list_entries`, `search_entries`, `update_entry`, `delete_entry`, `transfer`, `balance`, `tx_find`, `tx_attach_doc` |
-| Reports | `upcoming_finances`, `summary`, `budget_status`, `months_report`, `report_year`, `month_compare`, `recurring_candidates`, `spending_anomalies`, `mail_spending` |
+| Reports | `upcoming_finances`, `summary`, `budget_status`, `months_report`, `report_year`, `month_compare`, `category_trend`, `explain_charge`, `recurring_candidates`, `spending_anomalies`, `mail_spending` |
 | Forecast | `forecast_month`, `list_scenarios`, `get_scenario`, `create_scenario`, `add_scenario_line`, `update_scenario_line`, `delete_scenario_line`, `cash_forecast`, `compare_cash_forecasts` |
 | CSV and OFX/QFX import | `import_csv_preview`, `import_csv_commit`, `import_movements`, `movement_imports` |
 | Mail | `mail_status`, `mail_scan`, `mail_review`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
@@ -122,7 +122,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 | Savings goals | `savings_goals`, `savings_goal_create`, `savings_goal_update`, `savings_goal_contribute` |
 | Statement comparison and closings | `compare_statement_balance`, `save_statement_closing`, `statement_closings`, `statement_document_review` |
 | Supporting documents | `find_family_documents`, `publish_movement_document`, `link_payment_document` |
-| Purchase reconciliation | `reconcile_purchase`, `purchase_reconciliations`, `family_delivery_get` |
+| Purchase reconciliation | `reconcile_purchase`, `purchase_reconciliations`, `purchase_line_payments`, `family_delivery_get` |
 | Analysis datasets | `movement_dataset_projects`, `movement_datasets`, `send_movement_dataset`, `statement_datasets`, `send_statement_dataset`, `retry_movement_dataset` |
 
 Account and category names are matched fuzzily and accent-insensitively. Ambiguous names return candidates so the assistant can ask. `mail_undo`, `mail_reset` and `subscription_delete` require `confirm: true`. `delete_entry` takes an ID and its tool instructions tell the assistant to ask before deleting.

@@ -12,6 +12,7 @@ import { SAVINGS_TOOLS } from "./savings-goals.js";
 import { BALANCE_CHECK_TOOL } from "./balance-check.js";
 import { UPCOMING_FINANCES_TOOL } from "./agenda.js";
 import { STATEMENT_CLOSING_TOOLS } from "./statement-closings.js";
+import { CHARGE_TOOLS } from "./charges.js";
 import { PURCHASE_TOOLS } from "./purchase-reconciliation.js";
 import { DATASET_TOOLS } from "./movement-dataset.js";
 import { FAMILY_DOCUMENT_PUBLISH, FAMILY_DOCUMENT_SEARCH, FAMILY_PAYMENT_DOCUMENT } from "./family-documents.js";
@@ -27,6 +28,7 @@ const personSpec = z.object({
 export const FAMILY_TOOLS = [
   ...SAVINGS_TOOLS,
   ...PURCHASE_TOOLS,
+  ...CHARGE_TOOLS,
   ...DATASET_TOOLS,
   BALANCE_CHECK_TOOL,
   UPCOMING_FINANCES_TOOL,

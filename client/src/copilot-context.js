@@ -96,6 +96,11 @@ export async function buildContext({ hash, editors = [], view: viewInfo = {}, ge
 
   const view = { page };
   if (page === "reports" && viewInfo.report_evidence) view.report_evidence = { ...viewInfo.report_evidence };
+  if (page === "reports" && viewInfo.category_trend) {
+    view.category_trend = { ...viewInfo.category_trend };
+    const row = await category(viewInfo.category_trend.category_id);
+    if (row) add(categoryObject(row));
+  }
   const month = viewInfo.month;
   if (month && ["summary", "reports", "mail"].includes(page)) {
     view.month = month;

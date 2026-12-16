@@ -15,6 +15,7 @@ import { installFamilyRoutes } from "./family-routes.js";
 import { installSavingsRoutes } from "./savings-goals.js";
 import { compareStatement } from "./balance-check.js";
 import { installStatementClosingRoutes } from "./statement-closings.js";
+import { installChargeRoutes } from "./charges.js";
 import { installPurchaseRoutes } from "./purchase-reconciliation.js";
 import { installDatasetRoutes } from "./movement-dataset.js";
 import { installCategoryRuleRoutes } from "./category-rule-tools.js";
@@ -59,6 +60,7 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installFamilyRoutes(app);
   installSavingsRoutes(app);
   installPurchaseRoutes(app);
+  installChargeRoutes(app);
   installStatementClosingRoutes(app);
   installDatasetRoutes(app);
   installCategoryRuleRoutes(app);

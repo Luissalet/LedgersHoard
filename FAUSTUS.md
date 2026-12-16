@@ -37,6 +37,14 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `reconcile_purchase` y `POST /api/family/reconcile-purchase` aplican entregas parciales a un gasto en su propia moneda. La entrega v1 conserva las líneas con sus referencias, el origen, el justificante y sus revisiones y localizadores. Las líneas con importe cero quedan pendientes. `family_delivery_get` recupera por `request_id` el resultado confirmado. `purchase_reconciliations` lista el detalle de un movimiento, con el importe aplicado y el pendiente en unidades menores de su moneda. La ficha del movimiento muestra las líneas y permite conciliar y abrir el justificante.
 
+`purchase_line_payments` y `POST /api/family/purchase-line-payments` reciben identificadores de línea y devuelven, por línea y moneda, lo recibido y lo pagado con cada petición y su movimiento, sea cual sea la app que envió el pago. `origins` limita la consulta a las direcciones de origen indicadas cuando un identificador se repite entre pedidos.
+
+## Categorías y recibos
+
+`category_trend` y `GET /api/reports/category` siguen una categoría (con sus subcategorías) mes a mes: gasto neto, mismo mes del año anterior, media de los meses completos, mes más alto y principales comercios, por moneda. Informes lo dibuja en «Una categoría en doce meses» y el copiloto recibe la serie que está en pantalla.
+
+`explain_charge` y `GET /api/charges/explain` comparan un cargo con el último aceptado del mismo comercio. Aceptan `tx_id`, `merchant` o el `message_id` de un recibo en revisión del correo. Si la nota, el correo o los documentos vinculados traen kWh, m³, GB o el periodo facturado, reparten la diferencia entre consumo y precio por unidad. También dan los días entre cargos, el importe de hace un año y lo habitual. Cuando los datos no dicen la causa, la respuesta lo indica. Está en la ficha del movimiento y en la revisión del correo.
+
 ## Enviar un movimiento a análisis
 
 `movement_dataset_projects` lista proyectos personales, `send_movement_dataset` registra en Atlas una tabla de la revisión del movimiento y llama a `dataset_from_revision` con su esquema y clave de fila. `movement_datasets` lista los envíos y `retry_movement_dataset` consulta el resultado por su clave original antes de repetirlo. La ficha ofrece **Enviar a análisis** y el enlace devuelto por el destino. Los envíos pendientes conservan la revisión original en Ledger.
