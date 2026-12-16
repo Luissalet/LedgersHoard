@@ -9,3 +9,6 @@ __pycache__/
 *.pyc
 OBJETIVOS.md
 PENDIENTES.md
+# Local agent and tool state (created per user at runtime)
+.faustus/
+.faustus-tmp/
