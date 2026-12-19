@@ -33,7 +33,13 @@ Forecasts: use cash_forecast for what-if questions. Saved scenarios are assumpti
 Anomalies: spending_anomalies answers "did they charge me twice?" or "anything odd this month?"; report each finding with its date, amount and the merchant's usual amount, and never call it fraud or an error.`;
 export const AGENT_INSTRUCTIONS = `${BASE_INSTRUCTIONS}\n${MAIL_INSTRUCTIONS}\n${RECEIVABLE_INSTRUCTIONS}\n${FAMILY_INSTRUCTIONS}\n${CATEGORY_RULE_INSTRUCTIONS}`;
 
+export const LINK_HEALTH = "ledger_link_health";
+
 export const TOOLS = [
+  tool(LINK_HEALTH,
+    "Check the HTTP tool connection. Comprobar la conexión HTTP de herramientas.\nSinónimos: sonda HTTP, salud del enlace",
+    z.strictObject({}), RO, () => ({ ok: true, app: "ledger", status: "ready" })),
+
   tool("list_accounts",
     "List accounts with currency and balance; call before adding entries.\nList the user's accounts (cash, bank, card, savings, other) with currency and current balance in cents. Call before adding entries.\nSinónimos: cuentas, saldo, banco, efectivo, tarjeta, ahorros, cuánto tengo, dinero en el banco",
     z.object({ include_archived: z.boolean().default(false) }), RO,

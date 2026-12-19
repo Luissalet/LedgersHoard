@@ -131,6 +131,8 @@ Consulta el catálogo con `GET /api/agent/tools` y llama a una herramienta con `
 
 ## Conexión con Faustus y la familia Hoard
 
+La herramienta de solo lectura `ledger_link_health` acepta una llamada HTTP autenticada sin argumentos. Devuelve el ID y el estado de la app sin consultar cuentas, movimientos o correo ni programar un barrido de presupuestos.
+
 - **Copiloto**: cada página tiene un botón flotante de Faustus que abre el asistente en un panel lateral. La conversación vive en Faustus; esta app la retransmite e informa al asistente de la página, el mes, los filtros y el formulario abierto. Cuando el asistente termina un turno, la página recarga sus datos en el sitio sin perder lo que habías escrito.
 - **App Dock**: abierta junto a un chat de Faustus, la página registra `ledger_open`, `ledger_filter` y `ledger_view` para que el asistente abra registros, aplique filtros y cambie de sección.
 - **Hub** proporciona la pasarela de correo, las notificaciones (horas de silencio y móvil), la agenda de contactos para los gastos compartidos y la agenda familiar. `GET /api/family/agenda` usa el token de Ledger e incluye cobros por vencer y vencidos, renovaciones, fin de pruebas, cargos esperados y deudas compartidas antiguas.
