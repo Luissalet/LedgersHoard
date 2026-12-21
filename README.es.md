@@ -68,9 +68,11 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 Requiere Node.js 22.13 o posterior (usa `node:sqlite` integrado). Sin módulos nativos ni Docker.
 
 ```sh
+git clone https://github.com/Luissalet/LedgersHoard.git
+cd LedgersHoard
 npm install
 npm run build
-npm start          # http://127.0.0.1:5180
+npm start   # http://127.0.0.1:5180
 ```
 
 `npm run open` arranca el servidor y abre el navegador en Windows. `npm run dev` ejecuta la API y Vite a la vez. Con `npm start`, el servidor escucha en `127.0.0.1` y busca hasta 100 puertos por encima del preferido si está ocupado. Usa `PORT_STRICT=1` para limitarlo al puerto preferido. Para permitir que `npm run open` o `npm run dev` busquen otro puerto, indica `PORT` y deja `LEDGER_PORT` sin definir.
