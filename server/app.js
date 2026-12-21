@@ -21,6 +21,7 @@ import { installDatasetRoutes } from "./movement-dataset.js";
 import { installCategoryRuleRoutes } from "./category-rule-tools.js";
 import { linkPaymentDocument, publishMovementDocument, searchFamilyDocuments } from "./family-documents.js";
 import { installTxRelated } from "./related.js";
+import { installFamilyMaterials } from "./family-materials.js";
 import { agendaItems, upcomingFinances } from "./agenda.js";
 import { mailSource } from "./mail-source.js";
 import { PAYMENT_SUBJECT_TERMS } from "./mail-engine.js";
@@ -76,6 +77,7 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   app.post("/api/accounts/compare-statement", (req, res) => res.json(compareStatement(req.body)));
   // «Related across the family» on one movement and family links: the question is built here from the concept's words only.
   installTxRelated(app);
+  installFamilyMaterials(app);
   app.post("/api/family/documents/link-payment", (req, res) => res.json(linkPaymentDocument(req.body)));
   app.post("/api/family/documents/search", async (req, res, next) => {
     try { res.json(await searchFamilyDocuments(req.body)); } catch (error) { next(error); }

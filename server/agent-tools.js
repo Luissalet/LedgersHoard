@@ -18,6 +18,7 @@ import { RECEIVABLE_TOOLS, RECEIVABLE_INSTRUCTIONS } from "./receivable-tools.js
 import { alertSettings, updateAlertSettings, sweepAll } from "./alerts.js";
 import { FAMILY_TOOLS, FAMILY_INSTRUCTIONS } from "./family-tools.js";
 import { CATEGORY_RULE_TOOLS, CATEGORY_RULE_INSTRUCTIONS } from "./category-rule-tools.js";
+import { MATERIAL_TOOLS } from "./family-materials.js";
 
 const BASE_INSTRUCTIONS = `Ledger's Hoard is the user's household ledger (accounts, categories, entries, budgets, CSV imports). Amounts are integer cents in tool results; format them for the user as "12,50 €".
 Read before you write: call list_accounts and list_categories once per session before add_entry, transfer or set_budget.
@@ -340,6 +341,7 @@ export const TOOLS = [
   ...RECEIVABLE_TOOLS,
   ...FAMILY_TOOLS,
   ...CATEGORY_RULE_TOOLS,
+  ...MATERIAL_TOOLS,
 ];
 
 export function findTool(name) {

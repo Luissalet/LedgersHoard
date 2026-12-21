@@ -104,7 +104,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 }
 ```
 
-`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 80 herramientas:
+`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 81 herramientas:
 
 | Área | Herramientas |
 | --- | --- |
@@ -121,7 +121,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 | Ventas | `income_from_sales` |
 | Objetivos de ahorro | `savings_goals`, `savings_goal_create`, `savings_goal_update`, `savings_goal_contribute` |
 | Cuadre y cierres de extractos | `compare_statement_balance`, `save_statement_closing`, `statement_closings`, `statement_document_review` |
-| Justificantes | `find_family_documents`, `publish_movement_document`, `link_payment_document` |
+| Justificantes | `expense_record`, `find_family_documents`, `publish_movement_document`, `link_payment_document` |
 | Conciliación de compras | `reconcile_purchase`, `purchase_reconciliations`, `purchase_line_payments`, `family_delivery_get` |
 | Envío a análisis | `movement_dataset_projects`, `movement_datasets`, `send_movement_dataset`, `statement_datasets`, `send_statement_dataset`, `retry_movement_dataset` |
 
@@ -134,6 +134,7 @@ Consulta el catálogo con `GET /api/agent/tools` y llama a una herramienta con `
 La herramienta de solo lectura `ledger_link_health` acepta una llamada HTTP autenticada sin argumentos. Devuelve el ID y el estado de la app sin consultar cuentas, movimientos o correo ni programar un barrido de presupuestos.
 
 - **Copiloto**: cada página tiene un botón flotante de Faustus que abre el asistente en un panel lateral. La conversación vive en Faustus; esta app la retransmite e informa al asistente de la página, el mes, los filtros y el formulario abierto. Cuando el asistente termina un turno, la página recarga sus datos en el sitio sin perder lo que habías escrito.
+- **Materiales**: movimientos, meses, cuentas, facturas emitidas, suscripciones, cierres de extracto y escenarios se ofrecen a cualquier app de la familia con su vista previa y sus formatos (gasto, tabla CSV, plazo y calendario, y el mes contado en Markdown). `expense_record` recibe el gasto de cualquier app, por ejemplo una factura archivada: si el banco ya lo había traído lo enlaza con su papel en lugar de repetirlo, y si no, lo apunta en la cuenta y la categoría de siempre para ese comercio.
 - **App Dock**: abierta junto a un chat de Faustus, la página registra `ledger_open`, `ledger_filter` y `ledger_view` para que el asistente abra registros, aplique filtros y cambie de sección.
 - **Hub** proporciona la pasarela de correo, las notificaciones (horas de silencio y móvil), la agenda de contactos para los gastos compartidos y la agenda familiar. `GET /api/family/agenda` usa el token de Ledger e incluye cobros por vencer y vencidos, renovaciones, fin de pruebas, cargos esperados y deudas compartidas antiguas.
 - **Skills**. `faustus-plugin.json` nombra la skill familiar `household-ledger-month-close`. Cuando Ledger tiene skills instaladas, el puente MCP también ofrece `skills_list` y `skill_read`. Usa `HOARD_SKILLS=0` para desactivar esas herramientas MCP.
