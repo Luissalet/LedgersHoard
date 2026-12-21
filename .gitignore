@@ -12,3 +12,15 @@ PENDIENTES.md
 # Local agent and tool state (created per user at runtime)
 .faustus/
 .faustus-tmp/
+
+# Local notes, run output and databases: never published
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+.claude/
+.codex/
+.agora/
+.pytest_cache/
+.venv/
