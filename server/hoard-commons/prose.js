@@ -210,6 +210,13 @@ export class View {
     const middle = Math.floor((a + b) / 2), i = after(this.speech, middle) - 1;
     return i >= 0 && middle < this.speech[i][1];
   }
+  /** Words of the narrator's that go with a line of dialogue, before it or after it, in the same sentence. */
+  beside(a, b) {
+    const i = after(this.speech, a) - 1, gaps = [];
+    if (i >= 0) gaps.push(this.clean.slice(this.speech[i][1], a));
+    if (i + 1 < this.speech.length) gaps.push(this.clean.slice(b, this.speech[i + 1][0]));
+    return !this.spoken(a, b) && gaps.some((gap) => gap.length <= 60 && !/[.!?;\n]/.test(gap));
+  }
   told(s) { return (s.kind === "body" || s.kind === "quote") && !this.spoken(s.start, s.end); }
   back(a, b) { return b > a ? [this.at[a], this.at[b - 1] + 1] : [this.at[a], this.at[a]]; }
 }
@@ -477,7 +484,7 @@ class Reader {
       }
     }
     if (view.speech.length) {
-      const outside = (set) => [...set].flatMap((word) => places.get(word) || []).filter(([, a, b]) => !view.spoken(a, b));
+      const outside = (set) => [...set].flatMap((word) => places.get(word) || []).filter(([, a, b]) => view.beside(a, b));
       const fancy = outside(this.sets.said), plain = outside(this.sets.plain).length;
       if (fancy.length >= 3 && fancy.length > 0.6 * (fancy.length + plain)) for (const [, a, b] of fancy.sort((x, y) => x[1] - y[1])) this.add("said", a, b);
     }
@@ -697,12 +704,12 @@ export async function polish(text, again, { genre = "general", lang, voice, trie
   let best = done.text, seen = check(best, options);
   const rounds = [{ round: 0, score: seen.score, faults: seen.counts.fault, checks: seen.counts.check, fixed: done.applied.length }];
   for (let n = 1; n <= Math.max(0, Math.min(2, tries)); n++) {
-    if (["clean", "short"].includes(seen.verdict) && !seen.counts.fault) break;
+    if (["clean", "short"].includes(seen.verdict) && !seen.counts.fault && new Set(seen.findings.filter((f) => f.grade === "check").map((f) => f.id)).size < 2) break;
     const said = advice(seen);
     if (!said) break;
     let next;
     try { next = String((await again(best, said)) || "").trim(); } catch (error) { rounds.push({ round: n, error: String(error?.message || error).slice(0, 200) }); break; }
-    if (!next || !whole(best, next) || next.length < 0.6 * best.length || next.length > 1.6 * best.length) { rounds.push({ round: n, rejected: next && !whole(best, next) ? "facts" : "length" }); continue; }
+    if (!next || !whole(best, next) || next.length < (best.length > 800 ? 0.6 : 0.4) * best.length || next.length > 1.6 * best.length) { rounds.push({ round: n, rejected: next && !whole(best, next) ? "facts" : "length" }); continue; }
     next = fix(next, null, { genre, lang }).text;
     const then = check(next, options), better = then.counts.fault < seen.counts.fault || (then.counts.fault === seen.counts.fault && loadOf(then) < loadOf(seen));
     rounds.push({ round: n, score: then.score, faults: then.counts.fault, checks: then.counts.check, kept: better });
