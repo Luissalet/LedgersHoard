@@ -10,11 +10,11 @@ import { appLink, callApp } from "./family.js";
 import { getScenario } from "./forecast.js";
 import { merchantMatches } from "./mail-match.js";
 import { formatCents } from "./money.js";
-import { averageSpend, incomeLines, mainCurrency, occurrences, subscriptionLines } from "./outlook.js";
+import { averageSpend, incomeLines, mainCurrency, occurrences, subscriptionLines, subscriptionsMonthly } from "./outlook.js";
 import { filedAsPaper, unpaidBills } from "./bills.js";
 import { outstandingReceivableLines } from "./receivables.js";
 import { merchantKey, recurringCandidates } from "./recurring.js";
-import { listSubscriptions, monthlyCents } from "./subscriptions.js";
+import { listSubscriptions } from "./subscriptions.js";
 
 const PAPERS = "cash.papers";
 const SETTINGS = "cash.settings";
@@ -156,7 +156,7 @@ export async function cashLine(input = {}, { today = todayLocal() } = {}) {
   events.push(...filed);
 
   const plan = scenarioLines(scenario_id, accounts, first, to);
-  const fixed = subscriptions.filter((s) => s.status === "active" && s.currency === currency).reduce((s, x) => s + (monthlyCents(x) || 0), 0) + again.monthly;
+  const fixed = subscriptionsMonthly(currency, subscriptions) + again.monthly;
   const daily = settings.daily ? (Math.max(0, averageSpend(currency, today) - fixed) * 12) / 365 : 0;
   const days = Array.from({ length: ahead + 1 }, (_, i) => addDays(today, i));
   const base = run(start, days, events, daily);

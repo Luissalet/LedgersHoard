@@ -6,7 +6,7 @@ import { db } from "./db.js";
 import { accountBalances } from "./accounts.js";
 import { addDays, addMonths, addMonthsToDate, daysBetween, isMonth, monthRange, today as todayLocal } from "./dates.js";
 import { formatCents } from "./money.js";
-import { listSubscriptions, monthlyCents } from "./subscriptions.js";
+import { chargeIn, listSubscriptions, monthlyCents } from "./subscriptions.js";
 import { recurringCandidates, merchantKey } from "./recurring.js";
 import { merchantMatches } from "./mail-match.js";
 import { outstandingReceivableLines } from "./receivables.js";
@@ -40,17 +40,23 @@ export function occurrences(first, period, from, to) {
 export function subscriptionLines(currency, from, to) {
   const lines = [];
   for (const sub of listSubscriptions()) {
-    if (sub.status === "cancelled" || sub.status === "paused" || sub.currency !== currency || !sub.amount_cents) continue;
+    if (sub.status === "cancelled" || sub.status === "paused" || !sub.amount_cents) continue;
+    const cents = chargeIn(sub, currency);
+    if (!cents) continue;
+    const about = sub.currency === currency ? {} : { estimated: true };       // the bank changes the dollars at the price of the day
     const period = sub.period === "unknown" ? "" : sub.period;
     let first = sub.next_charge_date || null;
     if (sub.status === "trial" && sub.trial_end_date) first = sub.trial_end_date;
     if (!first) continue;
-    if (!period) { if (first >= from && first <= to) lines.push({ kind: "subscription", label: sub.merchant, date: first, amount_cents: -sub.amount_cents, source: sub.id }); continue; }
+    if (!period) { if (first >= from && first <= to) lines.push({ kind: "subscription", label: sub.merchant, date: first, amount_cents: -cents, source: sub.id, ...about }); continue; }
     // a next date that is already behind the window repeats forward from it
-    for (const date of occurrences(first, period, from, to)) lines.push({ kind: "subscription", label: sub.merchant, date, amount_cents: -sub.amount_cents, source: sub.id });
+    for (const date of occurrences(first, period, from, to)) lines.push({ kind: "subscription", label: sub.merchant, date, amount_cents: -cents, source: sub.id, ...about });
   }
   return lines;
 }
+
+/** What the active subscriptions cost a month, in this currency. */
+export const subscriptionsMonthly = (currency, subscriptions) => subscriptions.filter((s) => s.status === "active").reduce((sum, s) => sum + (monthlyCents({ ...s, amount_cents: chargeIn(s, currency) || 0 }) || 0), 0);
 
 function recurringLines(currency, from, to, subscriptions, today) {
   const lines = [];
@@ -150,7 +156,7 @@ function project(month, today) {
   // the rest of the spending: the three-month average, less what the lines above already stand for, over the days left
   const daysInMonth = Number(range.to.slice(8));
   const daysLeft = month === current ? Math.max(0, daysBetween(today, to)) : daysInMonth;
-  const fixedMonthly = subscriptions.filter((s) => s.status === "active" && s.currency === currency).reduce((s, x) => s + (monthlyCents(x) || 0), 0);
+  const fixedMonthly = subscriptionsMonthly(currency, subscriptions);
   const variableMonthly = Math.max(0, averageSpend(currency, today) - fixedMonthly);
   const variable = Math.round((variableMonthly * daysLeft) / daysInMonth);
   if (variable > 0) lines.push({ kind: "variable", label: "Resto de gastos (media de los 3 últimos meses)", date: to, amount_cents: -variable, source: "average" });

@@ -52,6 +52,16 @@ export function yearlyCents(sub) {
   return null;
 }
 
+/** What each charge of a subscription costs in another currency: what the bank took the last time. Null while it never has. */
+export function chargeIn(sub, currency) {
+  if (sub.currency === currency) return sub.amount_cents;
+  const paid = db().prepare(`
+    SELECT e.amount_cents, e.counterparty FROM entries e JOIN accounts a ON a.id = e.account_id
+    WHERE a.currency = ? AND e.amount_cents < 0 AND e.transfer_id IS NULL AND e.date >= ? ORDER BY e.date DESC`).all(currency, addDays(todayLocal(), -400))
+    .find((e) => merchantMatches(sub.merchant, e.counterparty));
+  return paid ? -paid.amount_cents : null;
+}
+
 /** Totals of active subscriptions per currency. */
 export function totals() {
   const byCurrency = new Map();

@@ -71,3 +71,15 @@ test("undoing the import takes back the movement and the mail waits again", asyn
   assert.equal(undone.status, 200, JSON.stringify(undone.body));
   assert.deepEqual([entries().length, engine.getMail("<fx-6@test>").state], [0, "review"]);
 });
+
+test("a subscription in dollars counts in the days ahead for what the bank took the last time", async () => {
+  const { cashLine } = await import("../server/cash.js");
+  const { createSubscription } = await import("../server/subscriptions.js");
+  const { today, addDays } = await import("../server/dates.js");
+  const sub = createSubscription({ merchant: "Example Cloud", amount_cents: 2000, currency: "USD", period: "monthly", next_charge_date: addDays(today(), 5) });
+  const lines = async () => (await cashLine({ days: 30 })).events.filter((l) => l.source === sub.id);
+  assert.deepEqual(await lines(), [], "nothing is made up while the bank has not said it");
+  await s.agent("add_entry", { amount: "-18,42", date: addDays(today(), -25), counterparty: "Example Cloud", account: "Banco Ficticio" });
+  const [charge] = await lines();
+  assert.deepEqual([charge.amount_cents, charge.estimated, charge.date], [-1842, true, addDays(today(), 5)]);
+});

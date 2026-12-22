@@ -475,7 +475,8 @@ export async function acceptMail(message_id, overrides = {}) {
       facts: { ...f, merchant, amount_cents, charge_date: date, currency: account.currency, accepted_by: "user", review_reasons: [], ...(isForeign(f, account) ? { charged_cents: f.amount_cents, charged_currency: f.currency } : {}) },
     });
   });
-  if (kind === "charge") await followSubscription({ facts: f, merchant, amount_cents, currency: account.currency, date, account_id: account.id, category_id });
+  const price = isForeign(f, account) ? { amount_cents: f.amount_cents, currency: f.currency } : { amount_cents, currency: account.currency };      // what the service asks for
+  if (kind === "charge") await followSubscription({ facts: f, merchant, ...price, date, account_id: account.id, category_id });
   const accepted = { ...f, kind, merchant, currency: account.currency };
   await notify({
     kind: "mail.recorded", severity: "low", title: `${kind === "refund" ? "Reembolso" : "Pago"} apuntado: ${merchant} ${money(amount_cents, accepted.currency)}`,
