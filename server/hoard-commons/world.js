@@ -21,6 +21,7 @@ const WORDS = {
   none: ['Aún no hay personajes. Se crean en Writer', 'There are no characters yet. Writer has them'], openWriter: ['Abrir Writer', 'Open Writer'], pick: ['Elegir del mundo', 'Choose from the world'], undo: ['Deshacer', 'Undo'],
   replaced: ['Se conservó otra más nueva', 'A newer one was kept'], make: ['Hacer', 'Make'], upToDate: ['Al día', 'Up to date'], redoAll: ['Rehacer lo que se ha quedado atrás', 'Make again what was left behind'],
   nothing: ['Ninguna app ha hecho nada con esto todavía', 'No app has made anything of it yet'], start: ['Al principio', 'At the start'], accepted: ['Se da por bueno', 'Taken as right'], madeFrom: ['Viene de', 'Comes from'], cameOut: ['De aquí salió', 'Made from this'], behind: ['Se ha quedado atrás', 'Left behind'], less: ['Menos', 'Less'], keptNew: ['Te quedas con la nueva', 'The new one stays'], keptOld: ['Te quedas con la de antes', 'The old one stays'], open: ['Abrir', 'Open'], gone: ['Ya no está en su app', 'No longer in its app'],
+  others: ['En otras apps', 'In other apps'],
 };
 const t = (key, more = {}) => Object.entries(more).reduce((text, [k, v]) => text.replace(`{${k}}`, v), WORDS[key][lang() === 'es' ? 0 : 1]);
 const q = encodeURIComponent;
@@ -91,7 +92,7 @@ class Element extends HTMLElement {
   /** Something was decided here: this one, and the others on the page. */
   changed() { this.load(); this.dispatchEvent(new CustomEvent('hoard-world-changed', { bubbles: true, composed: true })); }
   attributeChangedCallback() { if (this.box) this.load(); }
-  static get observedAttributes() { return ['uri']; }
+  static get observedAttributes() { return ['uri', 'heading', 'only-made']; }
   get uri() { return this.getAttribute('uri') || ''; }
   set uri(value) { this.setAttribute('uri', value || ''); }
   async load() {
@@ -159,7 +160,8 @@ class World extends Element {
         row.offer ? pair(row.result, row.offer, done) : row.state === 'ok' ? null : el('div', null, row.state === 'until' ? t('until', { x: lower(both(row.until.label)) }) : null, reasons(row))), el('div.actos', null, row.offer ? [] : acts)));
     }
     const missing = data.can_make.filter((c) => !c.have);
-    return [el('div.w', null, parts.length ? el('div', null, parts) : el('div.t2', null, t('nothing')),
+    if (this.hasAttribute('only-made') && !parts.length) return [];
+    return [el('div.w', null, this.hasAttribute('heading') ? el('b', null, t('others')) : null, parts.length ? el('div', null, parts) : el('div.t2', null, t('nothing')),
       data.behind > 1 ? el('div', null, button(t('redoAll'), () => post('redo', { source: data.thing.uri }).then((r) => { toast(`${t('redoing')}: ${r.started.length}`, { iconName: 'go' }); setTimeout(done, 3000); }, said))) : null,
       missing.length ? el('div.fila', null, missing.slice(0, 6).map((c) => button(`${appName(c.app)}: ${lower(both(c.label))}`, () => kit.convert([{ uri: data.thing.uri, title: data.thing.title }], { route: c.route }).then(done, () => {}), { ic: c.type }))) : null)];
   }
@@ -186,8 +188,14 @@ export async function pick({ type = 'character', reads = null, title = null, pro
     const take = async () => {
       if (!chosen) return; go.disabled = true;
       const moment = card.querySelector('select')?.value || ''; const uri = chosen.uri + (moment ? '#at:' + moment : ''); let data = null;
-      try { data = await ask(`/api/things/material?uri=${q(uri)}&type=${chosen.type}/json,data/json`); } catch (error) { said(error); go.disabled = false; return; }
-      const stage = chosen.stages.find((s) => s.at === moment); const json = data.json || {};
+      const stage = chosen.stages.find((s) => s.at === moment);
+      try { data = await ask(`/api/things/material?uri=${q(uri)}&type=${chosen.type}/json,data/json`); } catch (error) {
+        // their app is closed: what the Hub remembers of them is the same card, without the picture
+        const values = moment ? await ask('/api/world?uri=' + q(chosen.uri)).then((got) => got.thing.stages.find((s) => s.at === moment)?.values, () => null) : chosen.values;
+        if (!values) { said(error); go.disabled = false; return; }
+        data = { json: { name: chosen.title, uri: chosen.uri, project: chosen.project?.title, at: stage ? { id: stage.at, label: stage.label, order: stage.order } : null, traits: Object.fromEntries(Object.entries(values).map(([part, said_]) => [part, { values: said_ }])) } };
+      }
+      const json = data.json || {};
       result = { uri, name: chosen.title, at: json.at || (stage && { id: stage.at, label: stage.label, order: stage.order }) || null, card: json, prompt: promptOf(json.traits || chosen.values, reads), thing: chosen };
       box.close();
     };

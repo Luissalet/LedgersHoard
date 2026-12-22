@@ -20,7 +20,7 @@
 //   place: () => ({title, uri})               where the person is, when the page's title does not say it
 //   pathsOf: (files) => ['C:\\…']           where dropped files are on this computer, when the window can tell
 //   calm: () => true                          nothing opens by itself now: a detail that is missing waits in its notice
-//   off: ['space', 'palette', 'search', 'tray', 'trayUI', 'drag', 'touch', 'back']   or  true  for all of them
+//   off: ['space', 'palette', 'search', 'tray', 'trayUI', 'drag', 'touch', 'back', 'model']   or  true  for all of them
 //
 // and it gives back: preview(), palette(), tray, convert(), ask(), tonight(), listen(), provide(), shortcut(), toast(), paint(), ratio(), here(), goBack().
 // <hoard-preview uri="hoard://…" small></hoard-preview> paints a thing anywhere; .data = {blocks} paints without asking.
@@ -140,7 +140,7 @@ function icon(name) {
 }
 const mark = (app) => el('i.h-canal', { style: `--hoard-tono:${toneOf(app)}` });
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const coarse = () => matchMedia('(pointer: coarse)').matches || innerWidth <= 760;
+const coarse = () => matchMedia('(pointer: coarse)').matches || (innerWidth <= 760 && !root.dataset.outside);      // a small window on the desk is no phone
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem('hoard-gestures.' + k)); } catch { return null; } },
   set(k, v) { try { v == null ? localStorage.removeItem('hoard-gestures.' + k) : localStorage.setItem('hoard-gestures.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
@@ -158,9 +158,13 @@ export function parse(uri) {
 /** Who this page is: {app, name, hub, things, open: {kind: pattern}}. */
 let info = { app: root.dataset.hoardApp || '', name: doc.title, hub: FAMILY + 'hub', things: false, open: {} };
 const asked = (tries = 0) => fetch(FAMILY + 'gestures/info', { credentials: 'same-origin', headers: HEADERS }).then((r) => (r.ok ? r.json()
-  : r.status === 401 && tries < 4 ? new Promise((next) => { setTimeout(next, 400 * 2 ** tries); }).then(() => asked(tries + 1)) : null));   // the page may still be getting its session
+  : r.status === 401 && tries < 4 ? new Promise((next) => { setTimeout(next, 400 * 2 ** tries); }).then(() => asked(tries + 1)) : null), () => null);   // the page may still be getting its session
 export const ready = asked()
-  .then((data) => { if (data && typeof data.app === 'string') info = { ...info, ...data }; return info; }).catch(() => info);
+  .then((data) => {
+    // Without an answer (no connection), the last one: where the Hub is does not change from one day to the next.
+    try { if (data && typeof data.app === 'string') localStorage.setItem('hoard-gestures.info', JSON.stringify(data)); else data = JSON.parse(localStorage.getItem('hoard-gestures.info')); } catch { /* private mode */ }
+    if (data && typeof data.app === 'string') info = { ...info, ...data }; return info;
+  }).catch(() => info);
 
 class Failure extends Error { constructor(message, status, body) { super(message); this.status = status; this.body = body; } }
 async function ask(path, { method = 'GET', body, base, raw, type, signal } = {}) {
@@ -384,7 +388,7 @@ blockSheet.replaceSync(`
 .gr .minis{display:flex;gap:8px;padding:2px 14px 12px;overflow-x:auto;flex:none;scrollbar-width:none}
 .gr .minis button{flex:none;height:66px;padding:0;border:0;border-radius:3px;background:none;cursor:pointer;overflow:hidden}.gr .minis img{height:100%;width:auto}
 .gr .minis button[aria-current=true]{box-shadow:0 0 0 2px var(--hoard-acento)}
-.gr .hoja{max-width:660px;margin:24px auto;min-height:calc(100% - 48px);padding:52px 60px 64px;font:400 14.5px/22px var(--hoard-sans);background:var(--hoard-papel);color:var(--hoard-papel-tinta);border-radius:2px;box-shadow:var(--hoard-s2)}
+::highlight(hoard-found){background-color:rgba(232,178,58,.42)}.gr .hoja{max-width:660px;margin:24px auto;min-height:calc(100% - 48px);padding:52px 60px 64px;font:400 14.5px/22px var(--hoard-sans);background:var(--hoard-papel);color:var(--hoard-papel-tinta);border-radius:2px;box-shadow:var(--hoard-s2)}
 .gr .hoja>*{margin:0 0 12px}.gr .hoja h1{font-size:22px;line-height:28px;font-weight:600;margin-bottom:16px}.gr .hoja h2{font-size:17px;line-height:23px;font-weight:600;margin-top:22px}.gr .hoja :is(h3,h4,h5){font-size:14.5px;font-weight:600;margin-top:16px}
 .gr .hoja.letras{max-width:680px;margin:0 auto;padding:44px 32px 80px;font:400 17px/28px var(--hoard-serif);background:none;color:var(--hoard-tinta);box-shadow:none;text-wrap:pretty}
 .hoja a{color:inherit;text-underline-offset:2px}.hoja code{font-family:var(--hoard-mono);font-size:.9em}.hoja pre{overflow:auto;font-family:var(--hoard-mono);font-size:.88em}.hoja blockquote{padding-left:14px;border-left:2px solid currentColor;opacity:.8}
@@ -1006,7 +1010,7 @@ export function asThing(value) {
   if (!value) return null;
   if (value instanceof Element) {
     const node = value.closest(THING); const p = node && parse(node.dataset.hoardThing);
-    return p ? { ...p, title: titleIn(node), type: node.dataset.hoardType || '', el: node } : null;
+    return p ? { ...p, title: titleIn(node), type: node.dataset.hoardType || '', el: node, ...(node.hoardFound ? { found: node.hoardFound } : {}) } : null;
   }
   if (typeof value === 'string') {
     const p = parse(value); if (!p) return null;
@@ -1370,6 +1374,7 @@ export function preview(what, options = {}) {
       const blocks = data.blocks || []; const main = blocks.map((b, i) => [b, i]).filter(([b]) => b.as !== 'facts'); if (main.length) facts = blocks.filter((b) => b.as === 'facts').flatMap((b) => b.items || []);
       const show = (index) => {
         if (stop) stop(); else if (!guess) last?.(); panel.toggleAttribute('data-bajo', brief(blocks[index])); view.className = blocks[index]?.as === 'mesh' ? 'ver aire' : 'ver'; const frame = el('div', { style: 'position:relative;height:100%' }); view.replaceChildren(frame); view.scrollTop = 0; stop = paint(frame, { ...data, uri: thing.uri || data.uri }, { block: index });
+        if (thing.found) { const { found } = thing; const now = stop; Promise.resolve(now.ready).then(() => { if (stop === now) lightFound(view, frame, found); }, () => {}); }
         [...seg.children].forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.i) === index)));
       };
       if (main.length > 1) { seg.hidden = false; seg.replaceChildren(...main.map(([b, i]) => el('button', { type: 'button', 'data-i': String(i), onpointerdown: noFocus, onclick: () => show(i) }, blockName(b)))); }
@@ -1395,6 +1400,19 @@ export function preview(what, options = {}) {
   if (M && !M.still() && at) landed = new Promise((ok) => { setTimeout(ok, M.MOVE + 20); }); loadNames(); draw(thing, answer); const mine = look; Promise.all([styled, moving]).then(() => { if (look === mine) arrive(); });
   return look;
 }
+/** The words that found a thing, lit in what is seen of it, and the place that has most of them in sight. */
+function lightFound(view, frame, found) {
+  const words = new Set((found?.marks || []).map(([a, b]) => plain(found.text.slice(a, b)))); if (!words.size || !window.Highlight || !CSS.highlights || !frame.isConnected || !frame.shadowRoot) return;
+  const hits = []; const walk = doc.createTreeWalker(frame.shadowRoot, NodeFilter.SHOW_TEXT); let length = 0;
+  while (walk.nextNode() && hits.length < 400) {
+    const node = walk.currentNode;
+    for (const m of node.data.matchAll(/[\p{L}\p{N}]+/gu)) if (words.has(plain(m[0]))) { const range = doc.createRange(); range.setStart(node, m.index); range.setEnd(node, m.index + m[0].length); hits.push({ range, word: plain(m[0]), at: length + m.index }); }
+    length += node.data.length;
+  }
+  if (!hits.length) return; CSS.highlights.set('hoard-found', new Highlight(...hits.map((h) => h.range)));
+  let most = 0; let place = hits[0]; hits.forEach((h, i) => { const near = new Set(); for (let j = i; j < hits.length && hits[j].at < h.at + 260; j += 1) near.add(hits[j].word); if (near.size > most) { most = near.size; place = h; } });
+  const v = view.getBoundingClientRect(); const r = place.range.getBoundingClientRect(); if (r.height && (r.top < v.top || r.bottom > v.bottom - 48)) view.scrollTop += r.top - v.top - view.clientHeight / 3;
+}
 /** Little to see: it gets a smaller window. */
 const brief = (b) => !b || /^(audio|facts|link|place|colors)$/.test(b.as) || (b.as === 'text' && (b.text || '').length < 700 && (b.text || '').split('\n').length < 14) || (b.as === 'table' && (b.rows || []).length < 12);
 const blockName = (b) => ({ image: ['Imagen', 'Image'], gallery: ['Imágenes', 'Images'], text: ['Texto', 'Text'], code: ['Código', 'Code'], table: ['Tabla', 'Table'], audio: ['Audio', 'Audio'], video: ['Vídeo', 'Video'], mesh: ['3D', '3D'], document: ['PDF', 'PDF'], colors: ['Colores', 'Colours'], link: ['Enlace', 'Link'], place: ['Lugar', 'Place'] }[b.as] || [b.as, b.as])[lang() === 'es' ? 0 : 1];
@@ -1408,13 +1426,20 @@ function take(route, things, into) {
 // The Hub joins a sentence («imprimir el mapa de mi novela»), or a thing, with what every app declares, and answers with
 // plans: what it does, with which thing of the person, through which apps (docs/commons/can.md).
 
-const plansFor = (text, uri, signal, limit = 4) => ask('/api/can', { method: 'POST', body: { q: text, limit, ...(uri ? { uri } : {}) }, signal }).then((d) => (d.plans || []).filter((p) => p.sure));
+const plansFor = (text, uri, signal, limit = 4) => ask('/api/can', { method: 'POST', body: { q: text, limit, ...(uri ? { uri } : {}) }, signal }).then((d) => (d.plans || []).filter((p) => p.sure).map((p) => ({ ...p, q: text })));
 const appsIn = (p) => (p.apps || []).map((a) => names[a.id] || shortName(a.name) || appName(a.id)).join(', ');
 /** Start a plan. Which thing, when it was not said, and what only the person knows are asked first. */
 export async function begin(p, { things = null, into = p.into, args = null } = {}) {
   const list = things || (p.with ? [asThing(p.with)] : p.loose ? [asThing(p.loose)] : []); const asks = p.asks || [];
+  if (p.q && p.key) { ask('/api/can/chose', { method: 'POST', body: { q: p.q, key: p.key } }).catch(() => {}); p = { ...p, q: '' }; }      // the next time it is said, this goes first
   if (p.act === 'convert') { const route = { id: p.id.replace(/^route:/, ''), to: p.gives, to_label: p.gives_label, does: p.does, asks }; take(route, list, into?.uri); return; }
   if (p.act === 'ask') { askFaustus(list, p.text || both(p.does)); return; }
+  if (p.act === 'shortcut') { shortcut(p.id.replace(/^shortcuts:/, ''), list, p.does); return; }
+  if (p.act === 'open') {
+    if (!info.hub && String(p.path || '').startsWith('#')) { location.hash = p.path; return; }
+    const at = await ask('/api/can/start', { method: 'POST', body: { id: 'open', app: p.app, path: p.path || '', ...(p.path ? {} : { uri: list[0]?.uri || p.uri }) } }); if (at.mode === 'url' && at.url) window.open(at.url, '_blank', 'noopener'); return;
+  }
+  args = args || p.args || null;                                              // what the sentence already said
   if (!args && asks.some((a) => a.required)) { palette({ things: list, form: { to_label: p.does, asks, submit: (more) => begin(p, { things: list, into, args: more }) } }); return; }
   const done = await ask('/api/can/start', { method: 'POST', body: { id: p.id, args: args || {}, ...(list[0]?.uri ? { uri: list[0].uri } : {}), ...(into ? { into: into.uri } : {}) } });
   if (done.url || done.open) window.open(done.url || done.open, '_blank', 'noopener'); else toast(both(p.does), { iconName: 'ok' });
@@ -1495,7 +1520,7 @@ export function palette({ things = null, query = '', form = null, into = null, o
       movable.length > 0 && !isOff('tray') && !on[0].tray && { id: 'tray', title: t('toTray'), icon: 'tray', keywords: 'bandeja guardar llevar mover tray keep carry move', run: () => tray.add(on) },
       one && one.uri && { id: 'copy', title: t('copy'), icon: 'copy', keywords: 'copiar enlace direccion copy link address', run: () => copy(one.uri) },
       ...(one ? formats.map((f) => ({ id: 'save:' + f, title: t('save', nameOf(f)), icon: 'save', keywords: `guardar descargar exportar bajar save download export ${f} ${ALSO[bare(f)] || ''}`, weight: -4, quiet: true, run: () => saveAs(one, f) })) : []));
-    const listed = new Set(found.map((r) => r.uri)); for (const list of fromProviders.values()) out.push(...list.filter((r) => !(r.thing?.uri && listed.has(r.thing.uri))));
+    const listed = new Set(found.map((r) => r.uri)); for (const list of fromProviders.values()) out.push(...list.filter((r) => !(r.thing?.uri && listed.has(r.thing.uri)) && !out.some((o) => o?.plan?.act === 'shortcut' && r.id === 'shortcut:' + o.plan.id.replace(/^shortcuts:/, ''))));
     for (const a of apps) if (a.id !== info.app) out.push({ id: 'app-' + a.id, group: t('goto'), title: shortName(a.name), icon: mark(a.id), detail: both(a.tagline || a.short || ''), keywords: `${a.id} ${allWords(a.description || '')} app`, weight: -2, quiet: on.length > 0, run: () => openApp(a.id) });
     out.push(...found);
     if (text && !text.startsWith('>')) out.push({ id: 'ask-text', title: t('askQ', text), icon: 'faustus', always: true, weight: /^¿|\?$/.test(text) ? 60 : -90, run: () => askFaustus(on, text) }, on.some((x) => x.uri || g.prepare) && { id: 'night-text', title: t('tonightQ', text), icon: 'moon', always: true, weight: -91, run: () => tonight(on, text) });
@@ -1554,7 +1579,7 @@ export function palette({ things = null, query = '', form = null, into = null, o
       const find = () => ask('/api/find', { method: 'POST', body: { q: text, limit: 8 }, signal: mine.signal }).catch((error) => { if (error.status === 404) return ask(`/api/things?limit=8&q=${q(text)}`, { signal: mine.signal }); throw error; });
       const put = (d) => {
         lastFound = { q: text, uris: (d.things || []).map((x) => x.uri), at: Date.now() };
-        const list = (d.things || []).map((x) => foundRow(asThing(x), x.summary, x.updated, { weight: Math.round((x.score || 0) * 20), ...(x.found?.text ? { piece: x.found } : {}) })); found = [...list, ...found.filter((r) => r.deep && !list.some((x) => x.uri === r.uri))];
+        const list = (d.things || []).map((x, i) => foundRow(asThing(x), x.summary, x.updated, { weight: d.named && !i ? 66 : Math.round((x.score || 0) * 20), ...(x.found?.text ? { piece: x.found } : {}) })); found = [...list, ...found.filter((r) => r.deep && !list.some((x) => x.uri === r.uri))];
         if (d.meaning === 'loading' && !put.again) { put.again = true; load(new Promise((resolve) => { setTimeout(resolve, 1000); }).then(() => (mine.signal.aborted ? d : find())), put); }
         // Little found: what no list has reached yet is asked to each app's own search.
         if (list.length < 3 && !put.deep && !isOff('search')) { put.deep = true; load(ask('/api/search', { method: 'POST', body: { q: text, limit: 6 }, signal: mine.signal }), (deep) => {
@@ -1570,6 +1595,7 @@ export function palette({ things = null, query = '', form = null, into = null, o
   box.key = (e) => {
     const key = e.key.toLowerCase(); if ((e.ctrlKey || e.metaKey) && key === 'k') { e.preventDefault(); if (!e.repeat) box.close(); else if (!input.value && !asking) hold(); return; } if (asking || e.isComposing) return;
     if (key === 'arrowdown' || key === 'arrowup') { e.preventDefault(); moved = stepped = true; if (rows.length) active = (active + (key === 'arrowdown' ? 1 : -1) + rows.length) % rows.length; marker(); }
+    else if ((key === 'home' || key === 'end') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); moved = stepped = true; if (rows.length) active = key === 'home' ? 0 : rows.length - 1; marker(); }
     else if (key === 'tab') { e.preventDefault(); const starts = rows.map((r, i) => (i === 0 || groupOf(rows[i - 1]) !== groupOf(r) ? i : -1)).filter((i) => i >= 0); if (!starts.length) return; const now = starts.filter((i) => i <= active).length - 1; active = starts[(now + (e.shiftKey ? -1 : 1) + starts.length) % starts.length]; moved = true; marker(); }
     else if (key === 'enter') { e.preventDefault(); pick(active, e.shiftKey); }
     else if (key === ' ' && (e.altKey || stepped) && rows[active]?.thing) { e.preventDefault(); if (!e.repeat) preview(rows[active].thing); }              // the arrows left the text: Space looks
@@ -1628,7 +1654,7 @@ export const tray = {
   },
 };
 /** The window tells where a dropped file is (`hoardWindow.pathsOf`); what a program only lent for the drop has no lasting place. */
-function realPaths(files) { try { const list = (g.pathsOf || window.hoardWindow?.pathsOf)?.(files) || []; return list.map((p) => (p && !/[\\/](te?mp|temporary internet files|inetcache)[\\/]/i.test(p) ? p : '')); } catch { return []; } }
+function realPaths(files) { try { const list = (g.pathsOf || window.hoardWindow?.pathsOf)?.(files) || []; return list.map((p) => (p && !/[\\/](appdata[\\/]local[\\/]temp|temporary internet files|inetcache)[\\/]|^\/tmp\//i.test(p) ? p : '')); } catch { return []; } }
 /** The previews of what has just been left, so its place below is painted when it lands. */
 const lately = new Map();
 /** Once the tray has its place for it, the picture goes there and becomes it. */
@@ -1884,7 +1910,13 @@ async function shortcutsFor(things, signal) {
   const one = things[0]; const key = one ? one.uri : ''; const had = kept.get(key); if (had && Date.now() - had.at < 20000) return had.list;
   const list = (await ask(`/api/shortcuts/buttons?place=palette${one ? `&uri=${q(one.uri)}&type=${q(one.type || '')}` : ''}`, { signal })).buttons || []; kept.set(key, { at: Date.now(), list }); return list;
 }
-provide('shortcuts', async (text, things, signal) => (await shortcutsFor(things, signal)).map((b) => ({ id: 'shortcut:' + b.id, group: { es: 'Atajos', en: 'Shortcuts' }, title: b.name, detail: b.does, icon: b.icon === 'play' ? 'go' : b.icon, weight: 7, keywords: 'atajo shortcut automatismo', run: () => shortcut(b.id, things, b.name) })));
+const WHEN = /^(cuando|cada|si|todos los|todas las|(de|los) (lunes|martes|miércoles|jueves|viernes|sábados?|domingos?)|when(ever)?|every|each|if|on (mon|tues|wednes|thurs|fri|satur|sun)days?)\s/i;
+/** «cuando guarde una receta, pásala al recetario»: it is put together, kept switched off and opened. */
+async function build(text) {
+  const note = toast({ es: 'Montando el atajo', en: 'Building the shortcut' }[lang()], { progress: 0.3, ms: 0 });
+  try { const made = await ask('/api/shortcuts/write', { method: 'POST', body: { text, lang: lang(), save: true } }); note.close(); if (made.url) { if (new URL(made.url).origin === location.origin) location.href = made.url; else window.open(made.url, '_blank', 'noopener'); } } catch (error) { note.close(); complain(error); }
+}
+provide('shortcuts', async (text, things, signal) => [...(text.length > 14 && WHEN.test(text) ? [{ id: 'build', title: { es: 'Montar un atajo con eso', en: 'Build a shortcut from that' }, detail: '', icon: 'plus', always: true, weight: 90, run: () => build(text) }] : []), ...(await shortcutsFor(things, signal)).map((b) => ({ id: 'shortcut:' + b.id, group: { es: 'Atajos', en: 'Shortcuts' }, title: b.name, detail: b.does, icon: b.icon === 'play' ? 'go' : b.icon, weight: 7, keywords: 'atajo shortcut automatismo', run: () => shortcut(b.id, things, b.name) }))]);
 /** shortcut('sc-1a2b', things) runs one now and follows it to its end. */
 export async function shortcut(id, things = [], name = '') {
   const list = (Array.isArray(things) ? things : [things]).map(asThing).filter((x) => x && x.uri); const title = both(name) || t('working'); const note = toast(title, { progress: 0.05, ms: 0 });
@@ -1955,9 +1987,9 @@ doc.addEventListener('contextmenu', (e) => { if (long || press) e.preventDefault
 // ------------------------------------------------------------------------------------------------------------ start
 
 /** What another module of the family draws with (world.js, compare-view.js): the same nodes, look, windows, 3D and way to the Hub. */
-/** Hold and talk (voice.js), loaded the first time it is needed; on a phone, at the start: there is no Ctrl K there. */
+/** Hold and talk (voice.js; the browser extension does not carry it), loaded the first time it is needed; on a phone, at the start: there is no Ctrl K there. */
 const voice = () => import('./voice.js');
-const canListen = async () => { if (!navigator.mediaDevices?.getUserMedia || isOff('talk')) return false; const s = await cached('talk', 60000, () => ask('/api/talk')).catch(() => null);
+const canListen = async () => { if (!navigator.mediaDevices?.getUserMedia || isOff('talk') || !import.meta.url.startsWith('http')) return false; const s = await cached('talk', 60000, () => ask('/api/talk')).catch(() => null);
   try { if (s) localStorage.setItem('hoard-voice.can', s.listen?.ready ? '1' : '0'); else return localStorage.getItem('hoard-voice.can') === '1'; } catch { /* private mode */ } return Boolean(s?.listen?.ready); };   // without a connection, what it said last: the sound waits
 const dictate = (input, options) => { const held = voice().then((v) => v.dictate(input, options)); const done = held.then((h) => h.done); done.catch(() => {}); return { stop: () => held.then((h) => h.stop()), cancel: () => { held.then((h) => h.cancel(), () => {}); }, done }; };
 doc.addEventListener('pointerdown', (e) => {
@@ -1978,8 +2010,9 @@ export default g;
 async function start() {
   await Promise.all([ready, styled]); if (g.off === true || root.dataset.hoardGestures === 'off') return;
   layer(); dispatch('hoard-gestures', { version: VERSION });
-  if (coarse() && !nested && !isOff('talk')) setTimeout(() => voice().then((v) => v.edge()).catch(() => {}), 600);
+  if (coarse() && !nested && !isOff('talk') && !isOff('talkKey')) setTimeout(() => voice().then((v) => v.edge()).catch(() => {}), 600);
   import(FAMILY + 'place.js').catch(() => {});                        // where each thing was left (place.js)
+  if (!isOff('model')) import(FAMILY + 'modelq.js').catch(() => {});  // who is waiting for the model, and how long
   for (const job of running()) if (Date.now() - job.at < 6 * 36e5) follow(job.id, job.title); else store.set('jobs', running().filter((x) => x.id !== job.id));
   const kept = session.get('way'); if (kept && Date.now() / 1000 - kept.ts < 43200) { way = kept; drawWay(); }
   lookBack(true); for (const type of ['hashchange', 'popstate', 'focus', 'pageshow']) addEventListener(type, () => lookBack()); doc.addEventListener('visibilitychange', () => lookBack());
