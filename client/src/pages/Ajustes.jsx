@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../context.js";
-import { Page, Section, Field, ConfirmDialog, useAction } from "../components/ui.jsx";
+import { Datum, Page, Section, ConfirmDialog, useAction } from "../components/ui.jsx";
 import { changedFields } from "../copilot-context.js";
 import { useCopilotContext } from "../copilot-hooks.js";
 
@@ -20,38 +20,23 @@ function MailSettings({ notify }) {
   const save = async () => {
     const changed = changedFields(saved, form);   // only what the user changed, so a concurrent change of the other field survives
     if (!Object.keys(changed).length) return;
-    const out = await run(() => api.mail.saveSettings(changed), "Ajustes del correo guardados.");
-    if (out) setSaved(form);
+    if (await run(() => api.mail.saveSettings(changed), "Ajustes guardados.")) setSaved(form);
   };
   return (
-    <Section title="Correo (Faustus)">
-      <div className="space-y-3">
-        <Field label="Carpeta de Faustus" help="Vacía: se busca en LEDGER_FAUSTUS_DIR, FAUSTUS_DIR y las carpetas «faustus» vecinas. Debe contener mcp_servers/email_server.py.">
-          <input className="h-campo" value={form.faustus_dir} onChange={set("faustus_dir")} onBlur={save} placeholder="C:\Faustus" disabled={busy} />
-        </Field>
-        <Field label="Usuario de Faustus" help="Solo si hay varios usuarios con cuenta de correo.">
-          <input className="h-campo w-[240px]" value={form.faustus_owner} onChange={set("faustus_owner")} onBlur={save} disabled={busy} />
-        </Field>
-      </div>
-      <p className="h-sub mt-3">El resto (cuenta de los cobros, frecuencia, límite de importe, avisos) está en la página <a href="#/correo" className="k-link">Correo</a>.</p>
-      <div className="mt-4 border-t pt-3" style={{ borderColor: "var(--line)" }}>
-        <div className="k-et">Empezar de cero</div>
-        <p className="h-sub mb-2">Olvida los correos leídos, las suscripciones creadas desde el correo, los avisos y el historial de lecturas. Los movimientos no se tocan salvo que lo marques.</p>
-        <button type="button" className="h-btn h-btn-x" onClick={() => setResetting(true)} disabled={busy}>Reiniciar el correo…</button>
-      </div>
-      <ConfirmDialog
-        open={resetting}
-        title="¿Reiniciar el correo?"
-        text={<span>Se borra el registro de correos leídos, las suscripciones del correo y los avisos. La próxima lectura vuelve a mirar los últimos meses.<label className="mt-3 flex items-center gap-2"><input type="checkbox" className="h-cas" checked={withEntries} onChange={(e) => setWithEntries(e.target.checked)} /> Borrar también los movimientos que apuntó el correo (los que ya concilió el banco se quedan)</label></span>}
-        confirmLabel="Reiniciar"
-        onCancel={() => setResetting(false)}
+    <Section title="Correo">
+      <Datum label="Carpeta de Faustus"><input className="h-campo" value={form.faustus_dir} onChange={set("faustus_dir")} onBlur={save} placeholder="La encuentra sola" disabled={busy} /></Datum>
+      <Datum label="Usuario de Faustus"><input className="h-campo" value={form.faustus_owner} onChange={set("faustus_owner")} onBlur={save} placeholder="Solo si hay varios" disabled={busy} /></Datum>
+      <Datum as="div" label="Cobros y lecturas"><a href="#/correo?leer=1" className="k-link">Cómo se lee el correo</a></Datum>
+      <Datum as="div" label="Lo leído"><button type="button" className="h-btn h-btn-x" onClick={() => setResetting(true)} disabled={busy}>Empezar de cero</button></Datum>
+      <ConfirmDialog open={resetting} title="Empezar de cero con el correo" confirmLabel="Borrar" onCancel={() => setResetting(false)}
+        text={<>Se borran los correos leídos, las suscripciones que salieron de ellos y los avisos.
+          <span className="k-opcion"><input type="checkbox" className="h-cas" id="reset-entries" checked={withEntries} onChange={(e) => setWithEntries(e.target.checked)} /><label htmlFor="reset-entries">También sus movimientos, menos los que ya trajo el banco</label></span></>}
         onConfirm={async () => {
           setResetting(false);
           const out = await run(() => api.mail.reset({ delete_entries: withEntries }));
-          if (out) notify({ kind: "ok", text: `Reiniciado: ${out.mail_messages} correos, ${out.subscriptions} suscripciones${out.entries_deleted ? `, ${out.entries_deleted} movimientos` : ""}.` });
+          if (out) notify({ kind: "ok", text: `Borrados ${out.mail_messages} correos, ${out.subscriptions} suscripciones y ${out.entries_deleted || 0} movimientos.` });
           setWithEntries(false);
-        }}
-      />
+        }} />
     </Section>
   );
 }
@@ -61,63 +46,45 @@ function AlertSettings({ notify }) {
   const [run, busy] = useAction(notify);
   useEffect(() => { api.alerts.settings().then(setForm).catch(() => setForm(null)); }, []);
   if (!form) return null;
-  const save = async (patch) => {
-    const out = await run(() => api.alerts.save(patch), "Avisos guardados.");
-    if (out) setForm(out);
-  };
-  const number = (key, max) => (
-    <input type="number" min={0} max={max} className="h-campo num w-[90px]" defaultValue={form[key]} disabled={busy}
-      onBlur={(e) => { const v = Math.max(0, Math.min(max, Math.round(Number(e.target.value) || 0))); if (v !== form[key]) save({ [key]: v }); }} />
+  const save = async (patch) => { const out = await run(() => api.alerts.save(patch), "Ajustes guardados."); if (out) setForm(out); };
+  const number = (key, max, unit) => (
+    <span className="k-fila-c"><input type="number" min={0} max={max} className="h-campo num" style={{ width: 72 }} defaultValue={form[key]} disabled={busy}
+      onBlur={(e) => { const v = Math.max(0, Math.min(max, Math.round(Number(e.target.value) || 0))); if (v !== form[key]) save({ [key]: v }); }} /><span className="k-t2">{unit}</span></span>
   );
   return (
     <Section title="Avisos">
-      <div className="space-y-3">
-        <Field label="Antes de renovar una suscripción mensual o semanal" help="Días de antelación para avisarte y que puedas cancelarla. 0: sin aviso.">
-          <div className="flex items-center gap-2">{number("renew_days", 30)}<span className="h-sub">días</span></div>
-        </Field>
-        <Field label="Antes de renovar una suscripción anual" help="0: sin aviso.">
-          <div className="flex items-center gap-2">{number("renew_days_yearly", 60)}<span className="h-sub">días</span></div>
-        </Field>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" className="h-cas" checked={form.budget} disabled={busy} onChange={(e) => save({ budget: e.target.checked })} />
-          Avisar cuando una categoría se acerque a su presupuesto o lo supere
-        </label>
-        <Field label="Primer aviso al llegar al" help="Porcentaje del presupuesto del mes. 0: solo cuando se supera.">
-          <div className="flex items-center gap-2">{number("budget_warn_pct", 99)}<span className="h-sub">%</span></div>
-        </Field>
-      </div>
-      <p className="h-sub mt-3">Los avisos salen en Correo y Suscripciones, en el móvil a través del hub y, si el hub no está, como aviso de Windows.</p>
+      <Datum label="Renovación mensual o semanal">{number("renew_days", 30, "días antes, 0 para no avisar")}</Datum>
+      <Datum label="Renovación anual">{number("renew_days_yearly", 60, "días antes, 0 para no avisar")}</Datum>
+      <Datum label="Presupuestos"><input type="checkbox" role="switch" className="h-int" checked={form.budget} disabled={busy} onChange={(e) => save({ budget: e.target.checked })} /></Datum>
+      {form.budget && <Datum label="Primer aviso">{number("budget_warn_pct", 99, "% del presupuesto, 0 para avisar solo al pasarlo")}</Datum>}
     </Section>
   );
 }
 
 export default function Ajustes() {
-  const { settings, dataDir, version, refresh, notify } = useApp();
+  const { settings, dataDir, version, refresh, notify, theme, setTheme, language, setLanguage } = useApp();
   const [symbol, setSymbol] = useState(settings?.currency_symbol || "€");
   const [run, busy] = useAction(notify);
   useCopilotContext(() => ({ editors: [{ kind: "currency-form", object_id: null, dirty: settings?.currency_symbol != null && symbol.trim() !== settings.currency_symbol, fields: { currency_symbol: symbol } }] }));
   const save = async () => {
-    const out = await run(() => api.settings({ currency_symbol: symbol.trim() || "€" }), "Ajustes guardados.");
-    if (out) refresh();
+    const next = symbol.trim() || "€";
+    if (next !== settings?.currency_symbol && await run(() => api.settings({ currency_symbol: next }), "Ajustes guardados.")) refresh();
   };
   return (
     <Page title="Ajustes">
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Moneda">
-          <Field label="Símbolo" help="Se muestra junto a los importes; cada cuenta guarda su propia divisa.">
-            <input className="h-campo w-[120px]" value={symbol} maxLength={5} onChange={(e) => setSymbol(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} disabled={busy} />
-          </Field>
+      <div className="k-ancho">
+        <Section title="Pantalla">
+          <Datum as="div" label="Aspecto"><span className="h-seg" role="group" aria-label="Aspecto"><button type="button" aria-pressed={theme !== "light"} onClick={() => setTheme("dark")}>Oscuro</button><button type="button" aria-pressed={theme === "light"} onClick={() => setTheme("light")}>Claro</button></span></Datum>
+          <Datum as="div" label="Idioma"><span className="h-seg" role="group" aria-label="Idioma" translate="no"><button type="button" aria-pressed={language === "es"} onClick={() => setLanguage("es")}>Español</button><button type="button" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>English</button></span></Datum>
+          <Datum label="Símbolo del euro"><input className="h-campo" style={{ width: 72 }} value={symbol} maxLength={5} onChange={(e) => setSymbol(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} disabled={busy} /></Datum>
         </Section>
         <AlertSettings notify={notify} />
         <MailSettings notify={notify} />
         <Section title="Instalación">
-          <dl className="grid grid-cols-[120px_1fr] gap-y-2">
-            <dt className="h-sub">Versión</dt><dd>{version}</dd>
-            <dt className="h-sub">Carpeta de datos</dt><dd className="break-all font-mono">{dataDir}</dd>
-            <dt className="h-sub">Base de datos</dt><dd className="font-mono">ledgers-hoard.db (SQLite, WAL)</dd>
-            <dt className="h-sub">Puente MCP</dt><dd className="font-mono">server/mcp.js · token en {"<datos>"}/mcp-token</dd>
-          </dl>
-          <p className="h-sub mt-3">Para cambiar la carpeta, arranca la aplicación con la variable de entorno <code>LEDGER_DATA_DIR</code>. El asistente se conecta con <code>npm run mcp</code> o mediante el manifiesto <code>faustus-plugin.json</code>.</p>
+          <Datum as="div" label="Versión"><span>{version}</span></Datum>
+          <Datum as="div" label="Datos" tall><span className="k-mono">{dataDir}</span></Datum>
+          <Datum as="div" label="Cambiar la carpeta" tall><span className="k-mono">LEDGER_DATA_DIR</span></Datum>
+          <Datum as="div" label="Servidor MCP" tall><span className="k-mono">npm run mcp</span></Datum>
         </Section>
       </div>
     </Page>

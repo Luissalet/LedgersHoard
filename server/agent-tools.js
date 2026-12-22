@@ -19,6 +19,7 @@ import { alertSettings, updateAlertSettings, sweepAll } from "./alerts.js";
 import { FAMILY_TOOLS, FAMILY_INSTRUCTIONS } from "./family-tools.js";
 import { CATEGORY_RULE_TOOLS, CATEGORY_RULE_INSTRUCTIONS } from "./category-rule-tools.js";
 import { MATERIAL_TOOLS } from "./family-materials.js";
+import { CASH_TOOLS } from "./cash.js";
 import { UNDO_TOOLS } from "./undo.js";
 
 const BASE_INSTRUCTIONS = `Ledger's Hoard is the user's household ledger (accounts, categories, entries, budgets, CSV imports). Amounts are integer cents in tool results; format them for the user as "12,50 €".
@@ -343,6 +344,7 @@ export const TOOLS = [
   ...FAMILY_TOOLS,
   ...CATEGORY_RULE_TOOLS,
   ...MATERIAL_TOOLS,
+  ...CASH_TOOLS,
   ...UNDO_TOOLS,
 ];
 

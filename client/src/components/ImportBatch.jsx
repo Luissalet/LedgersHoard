@@ -35,19 +35,19 @@ export default function ImportBatch({ id }) {
     <FamilyArrival id={id} title={title} uri={batch?.uri} list="#/importar" ready={!!batch || error?.status === 404} />
     {batch && <div {...addressTarget(batch.id)}>
       <Section title={title}>
-        <p className="h-sub mb-3">{batch.rows_total} {en ? "rows" : "filas"} · {batch.rows_added} {en ? "added" : "añadidas"} · {batch.rows_skipped} {en ? "skipped" : "omitidas"}</p>
+        <p className="h-sub mb-3">{batch.rows_total} {en ? "rows" : "filas"}, {batch.rows_added} {en ? "added" : "añadidas"}, {batch.rows_skipped} {en ? "already there" : "ya estaban"}</p>
         {statement && <details className="mb-3">
           <summary className="k-link mb-2 cursor-pointer">{en ? "Check closing balance" : "Cuadrar saldo del extracto"}</summary>
           <BalanceCheck accounts={[{ id: statement.account_id, name: statement.account_name, currency: statement.currency }]}
             at={statement.at} from={statement.from} statementCents={statement.statement_cents} editDate />
         </details>}
-        {detail.movements.length ? <ul className="k-lista divide-[var(--line)]">
-          {detail.movements.map((item) => <li key={item.position} className="flex flex-wrap justify-between gap-2 py-2">
-            <div className="min-w-0 [overflow-wrap:anywhere]">
+        {detail.movements.length ? <ul className="k-lista">
+          {detail.movements.map((item) => <li key={item.position} className="k-fila-c">
+            <div className="h-crece">
               {item.path ? <a href={item.path} className="k-link font-semibold">
                 {item.counterparty || (en ? "Open movement" : "Abrir movimiento")}
               </a> : <span>{en ? "Deleted movement" : "Movimiento eliminado"}</span>}
-              <p className="h-sub">{outcomes[item.outcome]}{item.date && ` · ${dateLabel(item.date)}`}</p>
+              <p className="h-sub">{outcomes[item.outcome]}{item.date && `, ${dateLabel(item.date)}`}</p>
             </div>
             {item.path && <span className="num">{formatCents(item.amount_cents, item.currency === "EUR" ? "€" : item.currency)}</span>}
           </li>)}

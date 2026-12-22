@@ -27,7 +27,7 @@ function readHash() {
   const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
   const given = {};
   for (const k of KEYS) if (params.has(k)) given[k] = params.get(k);
-  return { given: Object.keys(given).length ? given : null, tx: params.get("tx") || "", adding: params.get("nuevo") || "" };
+  return { given: Object.keys(given).length ? given : null, tx: params.get("tx") || "", adding: params.get("nuevo") || "", transfer: { from: params.get("de") || "", to: params.get("a") || "", amount: params.get("importe") || "" } };
 }
 function address(filter, tx) {
   const params = new URLSearchParams();
@@ -38,8 +38,8 @@ function address(filter, tx) {
 const blankFilter = () => ({ from: monthStart(), to: "", account: "", category: "", text: "", tag: "", sort: "", order: "" });
 const applied = (filter) => Object.fromEntries(Object.entries(filter).map(([k, v]) => [k, k === "tag" || k === "text" ? v.trim() : v]).filter(([, v]) => v));
 
-function TransferForm({ accounts, onDone, onClose, run, busy }) {
-  const [form, setForm] = useState({ from: "", to: "", amount: "", date: today(), note: "" });
+function TransferForm({ accounts, initial, onDone, onClose, run, busy }) {
+  const [form, setForm] = useState({ from: "", to: "", amount: "", date: today(), note: "", ...initial });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const submit = async (e) => {
     e.preventDefault();
@@ -101,7 +101,7 @@ export default function Movimientos() {
   const body = useRef(null);
   const [draft, setDraft] = useState(() => emptyDraft({ date: today(), account_id: accounts.find((a) => !a.archived)?.id || "", income: start.adding === "ingreso" }));
   const [adding, setAdding] = useState(start.adding === "gasto" || start.adding === "ingreso");
-  const [dialog, setDialog] = useState(start.adding === "traspaso" ? { kind: "transfer" } : null);
+  const [dialog, setDialog] = useState(start.adding === "traspaso" ? { kind: "transfer", initial: start.transfer } : null);
   const [menu, setMenu] = useState(null);
   const [tags, setTags] = useState([]);
   const [run, busy] = useAction(notify);
@@ -154,10 +154,10 @@ export default function Movimientos() {
   useEffect(() => {
     const onHash = () => {
       if (!window.location.hash.startsWith("#/movimientos")) return;
-      const { given, tx: id, adding: what } = readHash();
+      const { given, tx: id, adding: what, transfer } = readHash();
       if (given) setFilter({ ...blankFilter(), ...given });
       if (id) { if (!given) arrived.current = id; setTx(id); }
-      if (what === "traspaso") setDialog({ kind: "transfer" });
+      if (what === "traspaso") setDialog({ kind: "transfer", initial: transfer });
       else if (what) { setAdding(true); setDraft((d) => ({ ...d, income: what === "ingreso" })); setTimeout(() => body.current?.querySelector("[data-nuevo]")?.focus(), 0); }
     };
     window.addEventListener("hashchange", onHash);
@@ -356,7 +356,7 @@ export default function Movimientos() {
         <button type="button" className="h-btn h-btn-0 h-btn-i" aria-label="Quitar la selección" onClick={() => setPicked([])}><Icon16 n="x" /></button></div>}
       {menu && <Menu at={menu.at} items={menu.items} label="Acciones" onClose={() => setMenu(null)} />}
       <Modal open={adding && phone()} title={draft.income ? "Ingreso" : "Gasto"} onClose={() => setAdding(false)}><EntryForm draft={draft} setDraft={setDraft} accounts={active} categories={categories} onSubmit={add} onCancel={() => setAdding(false)} busy={busy} /></Modal>
-      <Modal open={dialog?.kind === "transfer"} title="Traspaso entre cuentas" onClose={closeDialog}><TransferForm accounts={active} run={run} busy={busy} onClose={closeDialog} onDone={() => { closeDialog(); reload(); }} /></Modal>
+      <Modal open={dialog?.kind === "transfer"} title="Traspaso entre cuentas" onClose={closeDialog}><TransferForm accounts={active} initial={dialog?.initial} run={run} busy={busy} onClose={closeDialog} onDone={() => { closeDialog(); reload(); }} /></Modal>
       <Modal open={dialog?.kind === "lookup"} wide title="Buscar un pago por importe" onClose={closeDialog}><PaymentLookup accounts={accounts} onLinked={reload} onClose={closeDialog} /></Modal>
       <SplitDialog entry={dialog?.kind === "split" ? dialog.entry : null} symbol={unit(dialog?.entry)} run={run} busy={busy} onClose={closeDialog} onDone={(out) => { if (out) closeDialog(); reload(); }} />
       {dialog?.kind === "repeat" && <EntryRepeatDialog key={dialog.entry.id} entry={dialog.entry} accounts={accounts} categories={categories} onClose={closeDialog} onCreated={(created) => { notify({ kind: "ok", text: "Movimiento apuntado." }); setTx(created.id); reload(); }} />}

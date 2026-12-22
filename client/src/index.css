@@ -175,7 +175,7 @@
 .h-herr h1 + .h-crece:empty { flex: 1; }
 .k-mes { display: inline-flex; align-items: center; }
 .k-mes > label { position: relative; padding: 0 4px; min-width: 128px; }
-.k-mes input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; }
+.k-mes > label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; }
 .k-mes label:focus-within { outline: 2px solid var(--hoard-acento); outline-offset: 1px; }
 .k-lista > li + li, .k-lista > li + .k-li { border-top: 1px solid var(--hoard-linea-suave); }
 .k-lista > li { padding: 6px 0; }
@@ -245,7 +245,7 @@
   .k-forma > .k-todo { grid-column: 1 / -1; }
   .h-herr { gap: 6px; padding-inline: 8px; }
   .k-mov td { height: 52px; }
-  .k-link { min-height: 36px; }
+  .h-tabla .k-link { display: inline-block; padding: 10px 0; margin: -10px 0; }
 }
 
 /* Lines of a list with their figure at the end */
@@ -298,3 +298,50 @@
 .k-opcion:first-of-type { margin-top: 10px; }
 .k-cifras + .k-tabla { margin-top: 0; }
 @media (max-width: 760px) { .h-dato { min-height: 48px; } .k-par.h-dato { min-height: 40px; } }
+
+/* Reports */
+.k-leyenda { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-bottom: 8px; }
+.k-leyenda b { min-width: 120px; }
+.k-leyenda i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.k-meses { width: 100%; min-width: 520px; display: block; }
+.k-meses text { font-size: 11.5px; fill: var(--hoard-tinta-3); }
+.k-reparto { display: flex; gap: 2px; height: 14px; margin: 4px 0 12px; }
+.k-reparto > span { min-width: 2px; border-radius: 1px; transition: opacity var(--hoard-t2); }
+.k-dos-col { columns: 2; column-gap: 36px; }
+.k-dos-col > li { break-inside: avoid; }
+.k-tendencia a { display: grid; grid-template-columns: 58px minmax(0, 1fr) 92px; gap: 12px; align-items: center; min-height: 28px; color: inherit; text-decoration: none; border-radius: var(--hoard-r2); }
+.k-tendencia a:hover { background: var(--hoard-pasar); }
+.k-tendencia .num { text-align: right; }
+.k-tendencia .k-gasto { height: 10px; }
+@media (max-width: 760px) { .k-dos-col { columns: 1; } .k-tendencia a { min-height: 40px; } }
+.h-campo.k-ano { width: 64px; text-align: center; padding: 0; appearance: textfield; }
+.h-campo.k-ano::-webkit-inner-spin-button { display: none; }
+
+/* Dropping a statement */
+.k-soltar-f { display: grid; justify-items: center; gap: 4px; padding: 26px; border-radius: var(--hoard-r3); background: var(--hoard-pozo); box-shadow: inset 0 1px 2px rgba(0,0,0,.3); cursor: pointer; position: relative; }
+.k-soltar-f:hover { box-shadow: inset 0 0 0 1px var(--hoard-tinta-off); }
+.k-soltar-f.k-encima, .k-soltar-f:focus-within { box-shadow: inset 0 0 0 2px var(--hoard-acento); }
+.k-soltar-f input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.k-hoja .k-par.h-dato { max-width: none; }
+@media (max-width: 760px) { .h-tabla .k-dk { display: none; } .k-suelta details > summary { white-space: nowrap; } }
+.h-dato > :is(.h-seg, .h-btn) { justify-self: start; }
+.k-ancho > .k-bloque:first-child { border-top: 0; padding-top: 0; }
+.k-bloque > .h-vacio { padding: 6px 0; }
+@media (max-width: 760px) { .k-meses text { font-size: 16px; } }
+
+/* The money of each day */
+.k-caja { margin: 0 0 4px; border-radius: var(--hoard-r2); }
+.k-caja svg { display: block; max-width: 100%; cursor: crosshair; touch-action: pan-y; }
+.k-caja text { font-size: 11.5px; fill: var(--hoard-tinta-3); font-variant-numeric: tabular-nums; }
+.k-caja .k-leyenda { flex-wrap: nowrap; min-height: 20px; }
+.k-caja .k-leyenda b { min-width: 0; white-space: nowrap; }
+.k-cifras > button { border: 0; background: none; padding: 0; text-align: left; color: inherit; cursor: pointer; }
+.k-cifras > button:hover > span { color: var(--hoard-tinta); }
+.k-viene { table-layout: fixed; }
+.k-viene td:nth-child(2) { white-space: normal; }
+.h-lateral .k-supuesto, .k-supuesto { height: auto; min-height: 42px; }
+@media (max-width: 760px) { .k-viene th:first-child { width: 66px !important; } .k-caja .k-leyenda { flex-wrap: wrap; } }
+.k-escena { width: 190px; }
+@media (max-width: 760px) { .k-escena { width: 158px; } }
+.k-link.hoard-uri { display: inline; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; text-decoration: underline; text-decoration-color: var(--hoard-tinta-off); }
+@media (max-width: 760px) { .k-lista > .k-fila-c > .h-crece { min-width: 60%; } }

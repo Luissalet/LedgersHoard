@@ -92,6 +92,12 @@ export const api = {
   anomalies: (to, months = 12, recent_days = 45) => request("GET", `/api/reports/anomalies${qs({ to, months, recent_days })}`),
   forecast: (scenario_id, from, months = 6) => request("GET", `/api/forecast${qs({ scenario_id, from, months })}`),
   compareForecasts: (scenario_id, comparison_id, from, months = 6) => request("GET", `/api/forecast/compare${qs({ scenario_id, comparison_id, from, months })}`),
+  cash: {
+    line: (options) => request("GET", `/api/cash${qs(options)}`),
+    settings: () => request("GET", "/api/cash/settings"),
+    save: (patch) => request("PUT", "/api/cash/settings", patch),
+    closePaper: (data) => request("POST", "/api/cash/papers/close", data),
+  },
   scenarios: {
     list: () => request("GET", "/api/scenarios"),
     get: (id) => request("GET", `/api/scenarios/${encodeURIComponent(id)}`),

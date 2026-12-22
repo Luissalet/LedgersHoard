@@ -17,7 +17,7 @@ const monthIndex = (m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
 const dec = (cents) => Math.round(cents) / 100;
 
 /** The currency of the active accounts (the most common one; EUR on a tie). */
-function mainCurrency(accounts) {
+export function mainCurrency(accounts) {
   const counts = new Map();
   for (const a of accounts) counts.set(a.currency, (counts.get(a.currency) || 0) + 1);
   const best = [...counts.entries()].sort((a, b) => b[1] - a[1] || (a[0] === "EUR" ? -1 : 1))[0];
@@ -25,7 +25,7 @@ function mainCurrency(accounts) {
 }
 
 /** Dates of a repeating charge that fall in [from, to], stepping from its next known date. */
-function occurrences(first, period, from, to) {
+export function occurrences(first, period, from, to) {
   if (!first) return [];
   const step = (d) => (period === "yearly" ? addMonthsToDate(d, 12) : period === "weekly" ? addDays(d, 7) : period === "quarterly" ? addMonthsToDate(d, 3) : addMonthsToDate(d, 1));
   const out = [];
@@ -37,7 +37,7 @@ function occurrences(first, period, from, to) {
   return out;
 }
 
-function subscriptionLines(currency, from, to) {
+export function subscriptionLines(currency, from, to) {
   const lines = [];
   for (const sub of listSubscriptions()) {
     if (sub.status === "cancelled" || sub.status === "paused" || sub.currency !== currency || !sub.amount_cents) continue;
@@ -68,7 +68,7 @@ function recurringLines(currency, from, to, subscriptions, today) {
 }
 
 /** Income that arrived in each of the last three months from the same payer, about the same amount and day. */
-function incomeLines(currency, from, to, today) {
+export function incomeLines(currency, from, to, today) {
   const month = to.slice(0, 7);
   const range = monthRange(month);
   const received = new Set(db().prepare(`
@@ -103,7 +103,7 @@ function incomeLines(currency, from, to, today) {
 }
 
 /** Average monthly spending of the last three full months in a currency (transfers out), cents. */
-function averageSpend(currency, today) {
+export function averageSpend(currency, today) {
   const first = addMonths(today.slice(0, 7), -3);
   const last = addMonths(today.slice(0, 7), -1);
   const row = db().prepare(

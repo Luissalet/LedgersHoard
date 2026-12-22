@@ -6,7 +6,7 @@ import { Icon16, layer, useLayer } from "./kit.jsx";
 /** A page: its name and actions in the tool bar, its content under it. */
 export function Page({ title, actions, tools, children, wide = false, ...frame }) {
   return (
-    <Frame title={title} tools={<><h1 className="k-no-m">{title}</h1>{tools}<span className="h-crece" />{actions}</>} {...frame}>
+    <Frame title={title} bare={!tools && !actions} tools={<><h1 className="k-no-m">{title}</h1>{tools}<span className="h-crece" />{actions}</>} {...frame}>
       <div className={`k-hoja ${wide ? "k-hoja-a" : ""}`}>{children}</div>
     </Frame>
   );

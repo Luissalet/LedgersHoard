@@ -127,6 +127,8 @@ export default function Resumen() {
     return () => { alive = false; };
   }, [month, tick]);
 
+  const [cash, setCash] = useState(null);
+  useEffect(() => { let alive = true; if (month === thisMonth()) api.cash.line({ days: 30 }).then((c) => alive && setCash(c)).catch(() => {}); else setCash(null); return () => { alive = false; }; }, [month, tick]);
   const { summary, recent = [], mail, forecast, compare } = data;
   const active = accounts.filter((a) => !a.archived);
   const unit = (currency) => (currency === "EUR" ? symbol : currency);
@@ -134,7 +136,7 @@ export default function Resumen() {
     {active.map((a) => <SideRow key={a.id} own href={listOf({ from: "", account: a.id })} n={formatCents(a.balance, unit(a.currency))} alert={a.balance < 0 && a.type !== "card"}>{a.name}</SideRow>)}</SideGroup>;
 
   return (
-    <Page title="Resumen" side={side} wide tools={<MonthPicker value={month} onChange={setMonth} />}
+    <Page title="Resumen" side={side} wide notice={cash?.missing_cents > 0 && <div className="h-aviso" role="status"><span className="h-crece num">{cash.short_from === cash.today ? "Ya faltan" : `El ${dateShort(cash.short_from)} faltan`} {formatCents(cash.missing_cents, unit(cash.currency))}</span><a className="h-btn h-btn-0 h-btn-s" href="#/prevision">Ver</a></div>} tools={<MonthPicker value={month} onChange={setMonth} />}
       actions={<button type="button" className="h-btn h-btn-1" onClick={() => write("gasto")} disabled={!active.length}><Icon16 n="mas" /><span className="k-no-m">Apuntar</span></button>}>
       {error && <p className="h-error" role="alert">{error} <button type="button" className="k-link" onClick={() => setTick((t) => t + 1)}>Reintentar</button></p>}
       {!active.length && <Empty text="Empieza por una cuenta" action={<a href="#/cuentas" className="h-btn h-btn-1">Crear cuenta</a>} />}

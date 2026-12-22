@@ -59,7 +59,7 @@ function StatusBar({ status }) {
 }
 
 // The window: bar, side panel, content, inspector and status. A page fills the parts it uses.
-export default function Frame({ title, side, tools, notice, inspector, inspectorLabel, status, children, className = "", flat = false }) {
+export default function Frame({ title, side, tools, notice, inspector, inspectorLabel, status, children, className = "", flat = false, bare = false }) {
   const { route, pane, error, refresh } = useApp();
   const here = sectionOf(route);
   const sisters = here?.pages.length > 1 ? here.pages : null;
@@ -89,7 +89,7 @@ export default function Frame({ title, side, tools, notice, inspector, inspector
         </aside>
       )}
       <main id="main" className="h-centro" tabIndex={-1}>
-        {tools && <div className="h-herr">{tools}</div>}
+        {tools && <div className={bare ? "h-herr k-no-m" : "h-herr"}>{tools}</div>}
         {error && <div className="h-aviso k-aviso-x" role="alert"><span className="h-crece">No se pudo cargar: {error}</span><button type="button" className="h-btn h-btn-0 h-btn-s" onClick={refresh}>Reintentar</button></div>}
         {notice}
         {flat ? children : <div className="h-rueda">{children}</div>}
