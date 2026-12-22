@@ -123,3 +123,13 @@ test("filters, search and transfer deletion", () => {
   assert.throws(() => createEntry({ date: "2026-09-01", amount_cents: 0, account_id: bank.id }), /cero/);
   assert.throws(() => createEntry({ date: "nope", amount_cents: 100, account_id: bank.id }), /Fecha/);
 });
+
+test("each category brings its last twelve months and what a month usually takes", () => {
+  createEntry({ date: "2026-07-20", amount_cents: -5000, account_id: bank.id, category_id: comida.id });
+  const line = (month, name = "Comida") => summary(month).categories.find((c) => c.name === name);
+  assert.deepEqual(line("2026-09").history, [0, 0, 0, 0, 0, 0, 0, 0, 0, 5000, 7000, 32050]);
+  assert.equal(line("2026-09").usual, 6000, "the months before, from the first with any movement");
+  assert.equal(line("2026-08").usual, null, "one month is not a habit");
+  assert.equal(line("2026-09", "Casa").usual, 0);
+  assert.equal(line("2026-09", "Nómina").history, undefined);
+});

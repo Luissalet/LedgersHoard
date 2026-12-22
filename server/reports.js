@@ -76,9 +76,26 @@ export function categoryLines(month) {
   return lines;
 }
 
+const YEAR = 12;
+
+/** Spending of each category in the twelve months that end in `month`, and what a month usually takes. */
+function yearOf(month) {
+  const months = monthsBetween(addMonths(month, 1 - YEAR), month);
+  const rows = db().prepare(`
+    SELECT COALESCE(category_id, '') AS id, substr(date, 1, 7) AS month, -SUM(amount_cents) AS spent FROM entries
+    WHERE amount_cents < 0 AND transfer_id IS NULL AND date BETWEEN ? AND ? GROUP BY 1, 2`).all(`${months[0]}-01`, monthRange(month).to);
+  const first = rows.reduce((m, r) => (r.month < m ? r.month : m), month), before = months.filter((m) => m >= first && m < month);
+  const by = new Map(rows.map((r) => [`${r.id} ${r.month}`, r.spent]));
+  return (id) => {
+    const at = (m) => by.get(`${id || ""} ${m}`) || 0;
+    return { history: months.map(at), usual: before.length > 1 ? Math.round(before.reduce((s, m) => s + at(m), 0) / before.length) : null };
+  };
+}
+
 export function summary(month = thisMonth()) {
   const { from, to } = monthRange(month);
-  const lines = categoryLines(month);
+  const year = yearOf(month);
+  const lines = categoryLines(month).map((l) => (l.kind === "expense" ? { ...l, ...year(l.id) } : l));
   const budgeted = lines.filter((l) => l.budget != null);
   return {
     month,

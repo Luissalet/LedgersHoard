@@ -751,6 +751,8 @@ export const SHAPES = [
   ["{} nuevas", "{} new"],
   ["{} de más", "{} over"],
   ["quedan {}", "{} left"],
+  ["suelen ser {}", "usually {}"],
+  ["Doce meses de {}", "Twelve months of {}"],
   ["Quitar {}", "Remove {}"],
   [", con {}", ", with {}"],
   ["{} veces", "{} times"],

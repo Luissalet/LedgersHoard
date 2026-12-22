@@ -13,6 +13,16 @@ import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 const listOf = (filter) => `#/movimientos?${new URLSearchParams(filter)}`;
 const inMonth = (month, extra = {}) => ({ from: `${month}-01`, to: monthEnd(month), ...extra });
 
+/** Twelve months of one category, the one on screen last. */
+function Year({ line, symbol, month }) {
+  const most = Math.max(...line.history, 1);
+  return (
+    <svg className="k-anyo" viewBox="0 0 96 18" preserveAspectRatio="none" role="img" aria-label={`Doce meses de ${line.name}`}>
+      {line.history.map((spent, i) => { const tall = spent ? Math.max(1.5, (spent / most) * 18) : 0.75; return <rect key={i} x={i * 8} y={18 - tall} width="6" height={tall}><title>{`${monthLabel(addMonths(month, i - 11))}: ${formatCents(spent, symbol)}`}</title></rect>; })}
+    </svg>
+  );
+}
+
 /** What was spent in each category, over its budget; a mark says where the month stands today. */
 export function BudgetBars({ lines, symbol, month }) {
   const expense = lines.filter((l) => l.kind === "expense" && (l.spent > 0 || l.budget)).sort((a, b) => b.spent - a.spent);
@@ -30,12 +40,12 @@ export function BudgetBars({ lines, symbol, month }) {
               <i className="k-punto" data-look="data" style={{ background: l.color || "var(--hoard-tinta-off)" }} />
               <span className="k-corta" translate={l.id ? "no" : undefined}>{l.name}</span>
               <span className={`num ${l.over ? "k-malo" : ""}`}>{formatCents(l.spent, symbol)}</span>
-              <span className="num k-t3 k-cat-de" title={l.carried ? `Con ${formatCents(l.carried, symbol)} de meses anteriores` : undefined}>{l.budget != null ? (l.over ? `${formatCents(l.spent - l.budget, symbol)} de más` : `quedan ${formatCents(l.remaining, symbol)}`) : ""}</span>
+              <span className="num k-t3 k-cat-de" title={l.carried ? `Con ${formatCents(l.carried, symbol)} de meses anteriores` : undefined}>{l.budget != null ? (l.over ? `${formatCents(l.spent - l.budget, symbol)} de más` : `quedan ${formatCents(l.remaining, symbol)}`) : l.usual ? `suelen ser ${formatCents(l.usual, symbol)}` : ""}</span>
               {l.budget != null ? (
                 <span className={`k-gasto ${l.over ? "k-pasa" : ""}`} role="meter" aria-valuemin="0" aria-valuemax={l.budget} aria-valuenow={l.spent} aria-label={`${l.name}: ${l.pct} % del presupuesto`}>
                   <span style={{ width: `${share * 100}%` }} />{passed !== null && <i style={{ left: `${passed * 100}%` }} />}
                 </span>
-              ) : <span />}
+              ) : l.history?.slice(0, -1).some(Boolean) ? <Year line={l} symbol={symbol} month={month} /> : <span />}
             </a>
           </li>
         );

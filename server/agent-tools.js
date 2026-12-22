@@ -127,7 +127,7 @@ export const TOOLS = [
     (a) => { const out = entries.listEntries({ text: a.query, from: a.from, to: a.to, limit: a.limit }); return { ...out, items: out.items.map(present) }; }),
 
   tool("summary",
-    "Monthly summary: income, expense, net, per category and account.\nMonthly summary (month YYYY-MM, default current): income, expense, net, per category spent vs budget, and per account balance. Transfers are excluded from totals.\nSinónimos: resumen del mes, cuánto llevo gastado, balance, cómo voy, cuánto he ingresado, gastos del mes",
+    "Monthly summary: income, expense, net, per category and account.\nMonthly summary (month YYYY-MM, default current): income, expense, net, per category spent vs budget with its last twelve months (history, cents, this month last) and what a month usually takes (usual), and per account balance. Transfers are excluded from totals.\nSinónimos: resumen del mes, cuánto llevo gastado, balance, cómo voy, cuánto he ingresado, gastos del mes",
     z.object({ month: monthField }), RO,
     ({ month }) => { const s = reports.summary(month || thisMonth()); return { ...s, income_text: formatCents(s.income), expense_text: formatCents(s.expense), net_text: formatCents(s.net) }; }),
 
