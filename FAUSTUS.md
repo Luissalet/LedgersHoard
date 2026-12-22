@@ -13,6 +13,10 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `cash_settings` y `/api/cash/settings` guardan el colchón, las cuentas que se miran y si se cuenta el gasto diario. `POST /api/cash/papers/close` cierra en Kafka un papel ya pagado. Si va a faltar dinero, la agenda de la familia recibe el día y cuánto falta. No hace falta modelo.
 
+## Facturas por pagar
+
+Una factura que llega por correo con un día para pagarla no es un gasto todavía. `mail_bills` y `GET /api/mail/bills` las listan con su día. Cuentan en `cash_line` y en la agenda, salvo que el mismo papel esté ya en Kafka. Se cierran solas cuando entra un movimiento con su importe y su comercio, a mano o desde el banco; `mail_accept` con su `message_id` la apunta como pagada hoy, o en la `date` que se diga. Si ese pago se borra, vuelve a estar por pagar.
+
 ## Deshacer
 
 Cada cambio, venga de la página o de un asistente, se puede devolver: `undo_list` enseña los últimos y `undo_change` devuelve uno. Si lo mismo ha cambiado después, contesta con un conflicto y no toca nada. Lo que sale de Ledger (un correo enviado, una lectura del buzón, un papel cerrado en Kafka) no entra. `GET /api/undo` y `POST /api/undo` hacen lo mismo desde la página, en Ctrl Z.

@@ -1,6 +1,11 @@
 // English for every text of the window. The pages are written in Spanish; jsx/jsx-runtime.js looks each text up here on its way to
 // the screen. EXACT: whole texts. SHAPES: texts with something inside, marked {}; the longest fixed part is tried first.
 export const EXACT = {
+  "Por pagar": "To pay",
+  "Ya está pagada": "It is paid",
+  "Pagada desde": "Paid from",
+  "La cuenta del correo": "The mail account",
+  "Factura por pagar.": "Bill to pay.",
   "Propuestas por decidir": "Proposals to decide",
   "por decidir": "to decide",
   "Movimiento nuevo": "New movement",
@@ -658,6 +663,9 @@ export const EXACT = {
 };
 
 export const SHAPES = [
+  ["Venció el {}", "It was due on {}"],
+  ["Hasta el {}", "By {}"],
+  ["{} correos leídos: {} apuntados, {} por revisar, {} por pagar, {} repetidos.", "{} messages read: {} recorded, {} to review, {} to pay, {} repeated."],
   ["No se pudo enviar: {}. El texto queda listo para copiar.", "It could not be sent: {}. The text is ready to copy."],
   ["{} correos leídos: {} apuntados, {} por revisar, {} repetidos.", "{} messages read: {} recorded, {} to review, {} repeated."],
   ["Borrados {} correos, {} suscripciones y {} movimientos.", "{} messages, {} subscriptions and {} movements deleted."],

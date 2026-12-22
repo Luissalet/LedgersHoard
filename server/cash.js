@@ -11,6 +11,7 @@ import { getScenario } from "./forecast.js";
 import { merchantMatches } from "./mail-match.js";
 import { formatCents } from "./money.js";
 import { averageSpend, incomeLines, mainCurrency, occurrences, subscriptionLines } from "./outlook.js";
+import { filedAsPaper, unpaidBills } from "./bills.js";
 import { outstandingReceivableLines } from "./receivables.js";
 import { merchantKey, recurringCandidates } from "./recurring.js";
 import { listSubscriptions, monthlyCents } from "./subscriptions.js";
@@ -132,16 +133,25 @@ export async function cashLine(input = {}, { today = todayLocal() } = {}) {
 
   const papers = how === "off" ? { ok: true, off: true, at: null, items: [] } : await readPapers({ fresh: how === "fresh" });
   const paid = []; const filed = [];
+  // what is known for sure takes the place of the estimate of the same merchant around that day
+  const takeEstimate = (date, names) => {
+    const twin = events.filter((e) => e.amount_cents < 0 && !e.paper && Math.abs(daysBetween(e.date, date)) <= SAME_CHARGE_DAYS && names.some((n) => n && (merchantMatches(e.label, n) || merchantMatches(n, e.label))))
+      .sort((a, b) => Math.abs(daysBetween(a.date, date)) - Math.abs(daysBetween(b.date, date)))[0];
+    if (twin) events = events.filter((e) => e !== twin);
+    return twin ? { instead_of_cents: twin.amount_cents } : {};
+  };
   for (const paper of papers.items) {
     if (paper.currency !== currency || paper.date > to || paper.date < addDays(today, -PAID_WITHIN)) continue;
     const entry = paidBy(paper);
     const line = { kind: "paper", label: paper.issuer || paper.title, title: paper.title, date: paper.date < first ? first : paper.date, due: paper.date, amount_cents: -paper.amount_cents, source: paper.id, uri: paperUri(paper), path: paperUri(paper) };
     if (entry) { paid.push({ id: paper.id, title: paper.title, amount_cents: paper.amount_cents, date: paper.date, uri: line.uri, tx_id: entry }); continue; }
     if (toldTwice(paper, papers.items, today)) continue;
-    const twin = events.filter((e) => e.amount_cents < 0 && !e.paper && Math.abs(daysBetween(e.date, paper.date)) <= SAME_CHARGE_DAYS && [paper.issuer, paper.title].some((n) => n && (merchantMatches(e.label, n) || merchantMatches(n, e.label))))
-      .sort((a, b) => Math.abs(daysBetween(a.date, paper.date)) - Math.abs(daysBetween(b.date, paper.date)))[0];
-    if (twin) events = events.filter((e) => e !== twin);
-    filed.push({ ...line, paper: true, ...(twin ? { instead_of_cents: twin.amount_cents } : {}) });
+    filed.push({ ...line, paper: true, ...takeEstimate(paper.date, [paper.issuer, paper.title]) });
+  }
+  const papersCounted = filed.length;
+  for (const { message_id, facts } of unpaidBills({ today })) {
+    if (facts.amount_cents == null || (facts.currency || "EUR") !== currency || facts.due_date > to || filedAsPaper(facts, papers.items)) continue;
+    filed.push({ kind: "bill", label: facts.merchant, date: facts.due_date < first ? first : facts.due_date, due: facts.due_date, amount_cents: -facts.amount_cents, source: `bill:${message_id}`, path: "#/correo", ...takeEstimate(facts.due_date, [facts.merchant]) });
   }
   events.push(...filed);
 
@@ -168,7 +178,7 @@ export async function cashLine(input = {}, { today = todayLocal() } = {}) {
     // what could cover the gap, from the ledger itself: invoices already due and money in the accounts left out
     ways: missing ? [...overdue.map((r) => ({ kind: "claim", label: r.label, amount_cents: r.amount_cents, path: r.path })), ...spare.map((a) => ({ kind: "transfer", label: a.name, account_id: a.id, to_account_id: accounts[0]?.id, amount_cents: Math.min(a.balance, missing), path: "" }))] : [],
     overdue: overdue.map((r) => ({ label: r.label, amount_cents: r.amount_cents, date: r.date, path: r.path })),
-    papers: { ok: papers.ok, off: !!papers.off, at: papers.at, count: filed.length, error: papers.error }, paid_papers: paid,
+    papers: { ok: papers.ok, off: !!papers.off, at: papers.at, count: papersCounted, error: papers.error }, paid_papers: paid,
     skipped_currencies: [...new Set(every.map((a) => a.currency).filter((c) => c !== currency))],
   };
 }
@@ -202,7 +212,7 @@ export function installCashRoutes(app) {
 }
 
 export const CASH_TOOLS = [
-  tool("cash_line", "Day-by-day money ahead, with the lowest day. ¿Llego a fin de mes, y a febrero?\nStarts from the balance at hand (savings apart) and adds subscriptions, repeating charges and income, invoices, the papers of Kafka with an amount, and the average of the rest. Says the lowest day, the first day under the cushion, how much is missing and what could cover it. scenario_id shows it with a what-if scenario.\nSinónimos: caja, tesorería, me llega el dinero, saldo futuro, números rojos, cuándo me quedo sin dinero",
+  tool("cash_line", "Day-by-day money ahead, with the lowest day. ¿Llego a fin de mes, y a febrero?\nStarts from the balance at hand (savings apart) and adds subscriptions, repeating charges and income, invoices, the bills a mail asks to pay, the papers of Kafka with an amount, and the average of the rest. Says the lowest day, the first day under the cushion, how much is missing and what could cover it. scenario_id shows it with a what-if scenario.\nSinónimos: caja, tesorería, me llega el dinero, saldo futuro, números rojos, cuándo me quedo sin dinero",
     cashInput, RO, async (a) => { const { days, without, ...rest } = await cashLine(a); return { ...rest, weekly: days.filter((_, i) => i % 7 === 0), ...(without ? { without_scenario: without.lowest } : {}) }; }),
   tool("cash_settings", "Which accounts the cash line counts and its cushion. Qué cuentas mira la caja y el colchón.\ncushion: amount that should always remain. accounts: account ids (empty: all but savings). daily: whether to spread the average of the rest of the spending.\nSinónimos: colchón, mínimo en la cuenta, avisar si bajo de",
     z.object({ cushion: z.union([z.string(), z.number()]).optional(), accounts: z.array(z.string()).optional(), daily: z.boolean().optional() }), { idempotentHint: true },

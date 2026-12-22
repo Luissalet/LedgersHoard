@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { useApp } from "../context.js";
 import { useAddressParam } from "../components/FamilyArrival.jsx";
 import { Datum, Page, Section, Empty, Modal, Field, MonthPicker, useAction } from "../components/ui.jsx";
-import { centsToText, dateShort, monthEnd, monthLabel, thisMonth } from "../format.js";
+import { centsToText, dateShort, monthEnd, monthLabel, thisMonth, today } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 import { english } from "../i18n.js";
 import ChargeExplanation from "../components/ChargeExplanation.jsx";
@@ -116,6 +116,28 @@ function ReviewItem({ item, accounts, categories, onAccept, onIgnore, onRemove, 
   );
 }
 
+/** A bill a mail asks to pay: its day, and one button for when it is paid. */
+function Bill({ item, accounts, onPaid, onIgnore, busy }) {
+  const [amount, setAmount] = useState("");
+  const [account, setAccount] = useState("");
+  const late = item.due_date < today();
+  const open = accounts.filter((a) => !a.archived);
+  const paid = (e) => { e.preventDefault(); onPaid(item, { ...(item.amount_cents == null ? { amount } : {}), ...(account ? { account } : {}) }); };
+  return (
+    <li>
+      <div className="k-fila-c"><b translate="no">{item.merchant || "Sin nombre"}</b>{item.order_ref && <span className="k-t3" translate="no">{item.order_ref}</span>}
+        <span className="h-crece" /><span className={`num ${late ? "k-malo" : "k-t3"}`}>{late ? `Venció el ${dateShort(item.due_date)}` : `Hasta el ${dateShort(item.due_date)}`}</span><b className="num">{item.amount || ""}</b></div>
+      <p className="k-t2 k-corta" title={item.subject} translate="no">{item.subject}</p>
+      <form className="k-fila-c mt-2" onSubmit={paid}>
+        {item.amount_cents == null && <input className="h-campo num" style={{ width: 96 }} inputMode="decimal" placeholder="12,50" aria-label="Importe" value={amount} onChange={(e) => setAmount(e.target.value)} required />}
+        {open.length > 1 && <select className="h-sel" style={{ width: 180 }} aria-label="Pagada desde" value={account} onChange={(e) => setAccount(e.target.value)}><option value="">La cuenta del correo</option>{open.map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}</select>}
+        <button type="submit" className="h-btn" disabled={busy}>Ya está pagada</button>
+        <button type="button" className="h-btn h-btn-0" onClick={() => onIgnore(item)} disabled={busy}>Ignorar</button>
+      </form>
+    </li>
+  );
+}
+
 function PasteForm({ onPaste, onClose, busy }) {
   const [form, setForm] = useState({ from: "", subject: "", text: "" });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -135,6 +157,7 @@ export default function Correo() {
   const [status, setStatus] = useState(null);
   const [source, setSource] = useState(null);
   const [review, setReview] = useState([]);
+  const [bills, setBills] = useState([]);
   const [recorded, setRecorded] = useState([]);
   const [duplicates, setDuplicates] = useState([]);
   const [notes, setNotes] = useState([]);
@@ -145,10 +168,10 @@ export default function Correo() {
 
   const load = useCallback(async () => {
     try {
-      const [st, rv, rc, du, nt] = await Promise.all([
-        api.mail.status(), api.mail.review(), api.mail.recorded(month), api.mail.messages({ state: "duplicate", limit: 20 }), api.mail.notifications(20),
+      const [st, rv, bl, rc, du, nt] = await Promise.all([
+        api.mail.status(), api.mail.review(), api.mail.bills(), api.mail.recorded(month), api.mail.messages({ state: "duplicate", limit: 20 }), api.mail.notifications(20),
       ]);
-      setStatus(st); setReview(rv.messages); setRecorded(rc.messages); setDuplicates(du.messages); setNotes(nt.notifications);
+      setStatus(st); setReview(rv.messages); setBills(bl.bills); setRecorded(rc.messages); setDuplicates(du.messages.filter((m) => m.kind !== "bill")); setNotes(nt.notifications);
     } catch (e) {
       notify({ kind: "error", text: e.message });
     }
@@ -173,7 +196,7 @@ export default function Correo() {
     const out = await run(() => api.mail.scan({}));
     if (!out) return;
     if (!out.ok) notify({ kind: "error", text: out.error || "La lectura ha fallado." });
-    else notify({ kind: "ok", text: `${out.scanned} correos leídos: ${out.recorded} apuntados, ${out.review} por revisar, ${out.duplicates} repetidos.` });
+    else notify({ kind: "ok", text: `${out.scanned} correos leídos: ${out.recorded} apuntados, ${out.review} por revisar${out.bills ? `, ${out.bills} por pagar` : ""}, ${out.duplicates} repetidos.` });
     await after();
   };
   const accept = async (item, overrides) => { const out = await run(() => api.mail.accept({ message_id: item.message_id, ...overrides }), "Apuntado."); if (out) await after(); };
@@ -185,7 +208,7 @@ export default function Correo() {
   const paste = async (form) => {
     const out = await run(() => api.mail.paste({ ...form, from: form.from || "" }));
     if (!out) return false;
-    notify({ kind: "ok", text: out.mail?.state === "recorded" ? "Recibo apuntado." : out.mail?.state === "review" ? "Recibo por revisar." : "No hay ningún cobro en ese texto." });
+    notify({ kind: "ok", text: out.mail?.state === "recorded" ? "Recibo apuntado." : out.mail?.state === "review" ? "Recibo por revisar." : out.mail?.state === "unpaid" ? "Factura por pagar." : "No hay ningún cobro en ese texto." });
     await after();
     return true;
   };
@@ -200,6 +223,7 @@ export default function Correo() {
         <button type="button" className="h-btn h-btn-1" onClick={scan} disabled={scanning || !status?.settings.enabled}><Icon16 n="correo" />{scanning ? "Leyendo" : "Leer ahora"}</button></>}>
       {!status ? <span className="h-carga" role="status">Cargando</span> : <>
         {review.length > 0 && <Section title="Por revisar"><ul className="k-lista">{review.map((m) => <ReviewItem key={m.message_id} item={m} accounts={accounts} categories={categories} onAccept={accept} onIgnore={ignore} onRemove={undo} busy={busy} />)}</ul></Section>}
+        {bills.length > 0 && <Section title="Por pagar"><ul className="k-lista">{bills.map((b) => <Bill key={b.message_id} item={b} accounts={accounts} onPaid={accept} onIgnore={ignore} busy={busy} />)}</ul></Section>}
         <Section title={`Apuntado en ${monthLabel(month)}`} aside={recorded.length > 0 && <a className="h-btn h-btn-0 h-btn-s" href={`#/movimientos?${new URLSearchParams({ from: `${month}-01`, to: monthEnd(month) })}`}>Ver el mes</a>}>
           {recorded.length ? <div className="k-rueda-x"><table className="h-tabla">
             <thead><tr><th>Fecha</th><th>Comercio</th><th className="k-dk">Categoría</th><th className="k-dk">Cuenta</th><th className="r">Importe</th><th /></tr></thead>

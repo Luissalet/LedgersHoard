@@ -102,7 +102,7 @@ test("recorded entry: expense on the charge date, counterparty = merchant, note 
   assert.equal(charge.amount_cents, -1299);
   assert.equal(charge.date, "2026-10-05");
   assert.equal(charge.counterparty, "Netflix");
-  assert.equal(charge.note, "«Tu recibo de Netflix» · correo");
+  assert.equal(charge.note, "Correo: «Tu recibo de Netflix»");
   assert.equal(charge.source, "mail");
   assert.equal(charge.source_ref, "mail:<m-netflix-1@test>");
   assert.deepEqual(charge.tags, ["correo"]);
@@ -124,9 +124,13 @@ test("category: most used for that counterparty first, then the merchant hint by
   await scan([msg("netflix")]);
   assert.equal(mailEntries()[0].category_name, "Ocio");
   wipe();
-  // hint with no matching category: none, and no category is created
-  const before = listCategories().length;
+  // a shop in no table whose own name says what it sells
   await scan([msg("bankCard")]);
+  assert.equal(entries()[0].category_name, "Salud", "FARMACIA EJEMPLO");
+  wipe();
+  // nothing to go by: none, and no category is created
+  const before = listCategories().length;
+  await scan([msg("bankCard", { text: MAIL.bankCard.text.replace("FARMACIA", "COMERCIO") })]);
   assert.equal(entries()[0].category_id, null);
   assert.equal(listCategories().length, before);
   // accent-insensitive: a user category "Telefonía" is found for the telecom hint

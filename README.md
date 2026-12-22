@@ -55,6 +55,8 @@ It is one app of the Hoard family and works on its own. Through family services 
 **Mail**
 - In **Mail > How mail is read**, choose automatic (Hub gateway first), Hub only or the Faustus mail helper. The helper uses Faustus's Python and requires a recognised installation and permission for Ledger in Faustus's mail settings. Ledger records detected payments as expenses and refunds as positive entries, with the charge date, merchant, amount, order number when available, and confidence.
 - Low-confidence mail and amounts above the review limit go to a review queue. You can accept or ignore an item, and undo a recorded payment. Ledger flags possible duplicates and skips repeat messages and matching orders during import.
+- A bill you are asked to pay is not recorded as spent: it waits in **To pay** with its day, counts in the forecast and closes by itself when its payment enters the ledger. A reminder completes it instead of repeating it.
+- When an order ends up costing something else, its movement takes the final amount. Mail from somebody who asks for an invoice of yours is not a charge.
 - Paste a receipt that is not in the inbox.
 - Ledger treats mail text as untrusted data and stores a short excerpt of the message body alongside the subject and extracted payment details.
 
@@ -118,7 +120,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 }
 ```
 
-`faustus-plugin.json` describes the app for Faustus, including the health check at `GET /api/health`, the launch hint and the MCP command. Ledger registers 107 tools:
+`faustus-plugin.json` describes the app for Faustus, including the health check at `GET /api/health`, the launch hint and the MCP command. Ledger registers 108 tools:
 
 | Area | Tools |
 | --- | --- |
@@ -129,7 +131,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 | Money of each day | `cash_line`, `cash_settings` |
 | Forecast | `forecast_month`, `list_scenarios`, `get_scenario`, `create_scenario`, `add_scenario_line`, `update_scenario_line`, `delete_scenario_line`, `cash_forecast`, `compare_cash_forecasts` |
 | CSV and OFX/QFX import | `import_csv_preview`, `import_csv_commit`, `import_movements`, `movement_imports` |
-| Mail | `mail_status`, `mail_scan`, `mail_review`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
+| Mail | `mail_status`, `mail_scan`, `mail_review`, `mail_bills`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
 | Subscriptions and alerts | `subscriptions_list`, `subscription_create`, `subscription_update`, `subscriptions_upcoming`, `subscription_delete`, `alert_settings`, `ledger_notifications` |
 | Shared expenses | `split_add`, `splits_balance`, `split_settle` |
 | Invoices issued | `receivables_list`, `receivable_add`, `receivable_update`, `receivables_check`, `receivable_drafts`, `receivable_send`, `receivable_payment_candidates`, `receivable_record_payment`, `receivable_unlink_payment`, `receivable_mark_paid` |

@@ -120,6 +120,7 @@ export const api = {
     saveSettings: (patch) => request("PUT", "/api/mail/settings", patch),
     scan: (data) => request("POST", "/api/mail/scan", data || {}),
     review: () => request("GET", "/api/mail/review"),
+    bills: () => request("GET", "/api/mail/bills"),
     recorded: (month) => request("GET", `/api/mail/recorded${qs({ month })}`),
     spending: (month) => request("GET", `/api/mail/spending${qs({ month })}`),
     messages: (filter) => request("GET", `/api/mail/messages${qs(filter)}`),

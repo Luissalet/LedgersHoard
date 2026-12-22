@@ -11,11 +11,12 @@ import { formatCents, parseAmount } from "./money.js";
 import * as accountsApi from "./accounts.js";
 import * as categoriesApi from "./categories.js";
 import { matchRule } from "./category-rules.js";
-import { createEntry, getEntry, deleteEntry } from "./entries.js";
+import { createEntry, getEntry, deleteEntry, updateEntry } from "./entries.js";
 import { parseMail, oneLine, normText } from "./mail-parse.js";
 import { fold } from "./hoard-commons/text.js";
 import { categoryHints } from "./hoard-commons/merchants.js";
-import { merchantMatches, findMatchingEntry, merchantKey, SHOP_CATS } from "./mail-match.js";
+import { merchantMatches, findMatchingEntry, merchantKey, nameHints, SHOP_CATS } from "./mail-match.js";
+import { UNPAID, completeBill, knownBill, settleBills, unpaidBills } from "./bills.js";
 import { mailSettings } from "./mail-settings.js";
 import { mailSource, claimMail } from "./mail-source.js";
 import { runtime } from "./mail-runtime.js";
@@ -70,7 +71,7 @@ export function presentMail(r) {
     amount: f.amount_cents != null ? money(f.amount_cents, f.currency || "EUR") : null,
     date: f.charge_date ?? null, period: f.period ?? "unknown", subscription: !!f.subscription,
     confidence: f.confidence ?? 0, reasons: f.reasons || [], review_reasons: f.review_reasons || [],
-    order_ref: f.order_ref ?? null, next_charge_date: f.next_charge_date ?? null,
+    order_ref: f.order_ref ?? null, next_charge_date: f.next_charge_date ?? null, due_date: f.due_date ?? null,
     entry_id: r.entry_id, entry: entry ? { id: entry.id, date: entry.date, amount_cents: entry.amount_cents, amount: money(entry.amount_cents), account: entry.account_name, category: entry.category_name, counterparty: entry.counterparty, source: entry.source } : null,
     duplicate_of: f.duplicate_of ?? null, duplicate_of_mail: f.duplicate_of_mail ?? null, matched_bank: !!f.matched_bank,
     order_cancel: !!f.order_cancel, cancels_message_id: f.cancels_message_id ?? null,
@@ -115,10 +116,15 @@ export function guessCategory(merchant, hint) {
     const hit = categories.find((c) => fold(c.name).trim() === fold(name).trim());
     if (hit) return { category_id: hit.id, how: `pista «${hint}»` };
   }
+  for (const name of nameHints(merchant)) {
+    const hit = categories.find((c) => fold(c.name).trim() === fold(name).trim());
+    if (hit) return { category_id: hit.id, how: `su nombre dice ${hit.name}` };
+  }
   return { category_id: null, how: "sin categoría" };
 }
 
-const entryNote = (subject) => `«${oneLine(subject, 160)}» · correo`;
+const dayText = (iso) => String(iso || "").split("-").reverse().join("/");
+const entryNote = (subject) => `Correo: «${oneLine(subject, 160)}»`;
 
 function recordEntry({ message_id, facts, subject, account_id, category_id, amount_cents, date, merchant, kind }) {
   const refund = kind === "refund";
@@ -170,6 +176,7 @@ export async function processMessage(raw, { settings = mailSettings(), nowMs = D
     await subs.observeFailed({ merchant: facts.merchant, amount_cents: facts.amount_cents, currency: facts.currency || "EUR", message_id });
     return { state: "ignored", kind: "failed", message_id, reasons: facts.reasons };
   }
+  if (facts.kind === "bill") return handleBill(base, facts);
   if (facts.kind === "cancel" && facts.order_cancel) return handleOrderCancel(base, facts);
   if (facts.kind === "cancel") {
     insertMail({ ...base, kind: "cancel", state: "ignored", facts: { ...facts, handled: "subscription" } });
@@ -271,7 +278,7 @@ async function recordNow({ base, facts, chosen, existing = false }) {
   await notify({
     kind: "mail.recorded", severity: "low",
     title: `${kind === "refund" ? "Reembolso" : "Pago"} apuntado: ${facts.merchant} ${money(facts.amount_cents, facts.currency || "EUR")}`,
-    body: `${facts.charge_date} · ${chosen.account.name}${category.category_id ? ` · ${entry.category_name}` : ""}`,
+    body: [dayText(facts.charge_date), chosen.account.name, entry.category_name].filter(Boolean).join(", "),
     dedupe_key: `recorded:${message_id}`, event: "ledger.mail.recorded",
     payload: recordedPayload(entry, facts, message_id),
   });
@@ -286,6 +293,7 @@ async function handleSameOrder(base, facts, prior, settings) {
   const { message_id } = base;
   const kind = facts.kind;
   let entry_id = prior.entry_id || null;
+  correctToFinal(facts, prior);
   if (prior.state === "review" && facts.amount_cents != null && (prior.facts.amount_cents == null || !prior.facts.charge_date)) {
     const merged = {
       ...prior.facts, merchant: prior.facts.merchant || facts.merchant, merchant_key: prior.facts.merchant_key || facts.merchant_key,
@@ -302,13 +310,48 @@ async function handleSameOrder(base, facts, prior, settings) {
   }
   insertMail({
     ...base, kind, state: "duplicate", entry_id,
-    facts: { ...facts, duplicate_of: entry_id, duplicate_of_mail: prior.message_id, duplicate_reason: "mismo pedido" },
+    facts: { ...facts, duplicate_of: entry_id, duplicate_of_mail: prior.message_id, duplicate_reason: facts.final_total ? "importe final del pedido" : "mismo pedido" },
   });
   if (kind === "charge" && prior.state === "recorded") {
     await followSubscription({ facts, merchant: facts.merchant, amount_cents: facts.amount_cents, currency: facts.currency || "EUR", date: facts.charge_date });
   }
   if (entry_id) await claimMail(facts.hub_id, txRef(entry_id));
   return { state: "duplicate", kind, message_id, entry_id, reasons: facts.reasons };
+}
+
+/** A bill to pay by a day: it waits, and a reminder of it only completes it. */
+async function handleBill(base, facts) {
+  const { message_id } = base;
+  const known = knownBill(facts, message_id);
+  if (known) {
+    if (known.state === UNPAID) completeBill(known, facts);
+    insertMail({ ...base, kind: "bill", state: "duplicate", entry_id: known.entry_id || null, facts: { ...facts, same_bill_as: known.message_id, duplicate_of_mail: known.message_id, duplicate_reason: "misma factura" } });
+    settleBills();
+    return { state: "duplicate", kind: "bill", message_id, reasons: facts.reasons };
+  }
+  insertMail({ ...base, kind: "bill", state: UNPAID, facts });
+  settleBills();
+  const bill = getMail(message_id);
+  if (bill.state === UNPAID && facts.due_date >= todayLocal()) {
+    await notify({
+      kind: "mail.bill", severity: "medium", title: `Factura por pagar: ${[facts.merchant, facts.amount_cents == null ? "" : money(facts.amount_cents, facts.currency || "EUR")].filter(Boolean).join(", ")}`,
+      body: `Hasta el ${dayText(facts.due_date)}.`, dedupe_key: `bill:${message_id}`, event: "ledger.mail.bill",
+      payload: { message_id, merchant: facts.merchant, amount_cents: facts.amount_cents, currency: facts.currency || "EUR", due: facts.due_date },
+    });
+  }
+  return { state: bill.state, kind: "bill", message_id, entry_id: bill.entry_id || undefined, reasons: facts.reasons };
+}
+
+/** «Importe final: 48,45 €» of an order already recorded: its movement takes the final amount, unless somebody or the bank has touched it. */
+function correctToFinal(facts, prior) {
+  if (!facts.final_total || facts.amount_cents == null || prior.facts.amount_cents === facts.amount_cents) return;
+  const refunded = db().prepare("SELECT 1 FROM mail_messages WHERE kind = 'refund' AND state = 'recorded' AND json_extract(facts, '$.order_ref') = ? AND json_extract(facts, '$.merchant_key') = ?").get(facts.order_ref, facts.merchant_key);
+  const entry = prior.entry_id ? getEntry(prior.entry_id) : null;
+  if (refunded) return;
+  if (prior.state === "recorded" && entry && entry.source === "mail" && !entry.import_hash && Math.abs(entry.amount_cents) === prior.facts.amount_cents) {
+    updateEntry(entry.id, { amount_cents: -facts.amount_cents, note: `${entry.note}. Importe final; antes, ${money(prior.facts.amount_cents, facts.currency || "EUR")}`.slice(0, 2000) });
+  } else if (prior.state !== "review") return;
+  updateMail(prior.message_id, { facts: { ...prior.facts, first_amount_cents: prior.facts.amount_cents, amount_cents: facts.amount_cents } });
 }
 
 async function recordOrReview(base, facts, settings) {
@@ -381,7 +424,7 @@ export async function acceptMail(message_id, overrides = {}) {
   const f = { ...r.facts };
   const merchant = overrides.merchant ? oneLine(overrides.merchant, 80) : f.merchant;
   const amount_cents = overrides.amount !== undefined && overrides.amount !== null ? amountOverride(overrides.amount) : f.amount_cents;
-  const date = overrides.date ? parseDate(String(overrides.date)) || fail(`Fecha no válida: "${overrides.date}".`) : f.charge_date;
+  const date = overrides.date ? parseDate(String(overrides.date)) || fail(`Fecha no válida: "${overrides.date}".`) : f.charge_date || (r.kind === "bill" ? todayLocal() : null);
   const missing = [];
   if (!merchant) missing.push("el comercio (merchant)");
   if (amount_cents == null) missing.push("el importe (amount)");
@@ -421,7 +464,7 @@ export async function acceptMail(message_id, overrides = {}) {
   const accepted = { ...f, kind, merchant, currency: f.currency || account.currency };
   await notify({
     kind: "mail.recorded", severity: "low", title: `${kind === "refund" ? "Reembolso" : "Pago"} apuntado: ${merchant} ${money(amount_cents, accepted.currency)}`,
-    body: `${date} · ${account.name}`, dedupe_key: `recorded:${message_id}`, event: "ledger.mail.recorded", payload: recordedPayload(entry, accepted, message_id),
+    body: `${dayText(date)}, ${account.name}`, dedupe_key: `recorded:${message_id}`, event: "ledger.mail.recorded", payload: recordedPayload(entry, accepted, message_id),
   });
   await claimMail(f.hub_id, txRef(entry.id));
   await announceProposals(proposeForEntry(entry)).catch(() => {});
@@ -443,7 +486,8 @@ export function undoMail(message_id, { confirm } = {}) {
   const entry = r.entry_id ? getEntry(r.entry_id) : null;
   if (entry && entry.source !== "mail") fail("El movimiento ya está conciliado con un extracto del banco; bórralo desde Movimientos si es lo que quieres.", 409, { entry_id: entry.id });
   if (entry) deleteEntry(entry.id);
-  updateMail(message_id, { state: "ignored", entry_id: null, facts: { ...r.facts, undone: true } });
+  if (r.facts.due_date) updateMail(message_id, { kind: "bill", state: UNPAID, entry_id: null, facts: { ...r.facts, charge_date: null } });
+  else updateMail(message_id, { state: "ignored", entry_id: null, facts: { ...r.facts, undone: true } });
   db().prepare("UPDATE mail_messages SET state = 'ignored' WHERE state = 'review' AND kind = 'cancel' AND json_extract(facts, '$.cancels_message_id') = ?").run(message_id);
   return { undone: true, deleted: entry ? { id: entry.id, date: entry.date, amount_cents: entry.amount_cents, amount: money(entry.amount_cents), counterparty: entry.counterparty } : null, mail: presentMail(getMail(message_id)) };
 }
@@ -503,6 +547,9 @@ export function listMail({ state = null, kind = null, limit = 100 } = {}) {
   const rows = db().prepare(`SELECT * FROM mail_messages${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY ts DESC LIMIT ?`).all(...params, limit);
   return rows.map(mailRow).map(presentMail);
 }
+
+/** Bills a mail asks to pay that no movement has paid yet, the first day first. */
+export const billsToPay = (options) => unpaidBills(options).map(presentMail);
 
 export function reviewQueue() {
   return withPossibleDuplicates(listMail({ state: "review", limit: 200 }));
@@ -627,6 +674,7 @@ export async function scanMail({ since_days = null, query = "", trigger = "manua
           if (out.state === "recorded") run.recorded++;
           else if (out.state === "review") run.review++;
           else if (out.state === "duplicate") run.duplicates++;
+          else if (out.state === UNPAID) run.bills = (run.bills || 0) + 1;
           else run.ignored++;
         } catch (error) {
           run.error = `${run.error ? `${run.error}; ` : ""}${String(error.message || error).slice(0, 120)}`.slice(0, 300);

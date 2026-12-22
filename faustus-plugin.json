@@ -31,7 +31,8 @@
     "cash-line",
     "undo",
     "proposals",
-    "savings-goals"
+    "savings-goals",
+    "bills-to-pay"
   ],
   "placeholders": [
     "LEDGER_DIR",
@@ -377,6 +378,18 @@
           "open": "/#/movimientos"
         },
         "words": "deshacer volver atrás borrar recuperar movimiento"
+      },
+      {
+        "id": "bills-to-pay",
+        "since": "2026-12-22",
+        "says": {
+          "es": "Las facturas que te piden por correo esperan en Por pagar y se cierran solas al pagarlas",
+          "en": "The bills you get by mail wait in To pay and close by themselves once paid"
+        },
+        "try": {
+          "open": "/#/correo"
+        },
+        "words": "factura pendiente pagar correo recordatorio"
       }
     ]
   },
@@ -412,7 +425,8 @@
       ]
     },
     "events": [
-      "ledger.mail.recorded"
+      "ledger.mail.recorded",
+      "ledger.mail.bill"
     ]
   }
 }

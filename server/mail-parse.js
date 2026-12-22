@@ -168,6 +168,7 @@ export function findDates(line, mailDate, prefer = "past") {
 const CHARGE_DATE_LABEL = /(fecha( de(l)?)?\s*(cobro|pago|cargo|compra|pedido|operacion|transaccion|factura|emision|facturacion|adeudo|recibo|domiciliacion|valor)?|date( of (purchase|payment|charge|order|transaction))?|billed on|paid on|charged on|purchased on|order date|invoice date|payment date|importe a cargar|a cargar|se (cargara|cobrara|adeudara|domiciliara)|cargo previsto|cargado el|cobrado el|pagado el|fecha de cargo|cargo el|compra del|(^|[^a-z])pedido\s*:?\s*$|(^|[^a-z])order\s*:?\s*$)/;
 const WEAK_CHARGE_LABEL = /( el dia| el )/;
 // "llega el 15 sept", "entrega prevista: ...": a delivery date is not the charge date
+const RETURN_BEFORE = /(devol|devuelv|cambi(o|ar|es)\b|return|exchange|reclam|desist|garantia|entrega|llega)[^.]{0,60}$/;
 const DELIVERY_BEFORE = /(llega|llegara|entrega|entregad|delivery|deliver|arriv|prevista?|estimad)\S*\s*(el|:)?\s*(dia|el)?\s*$/;
 const NEXT_DATE_LABEL = /(a partir del?|starting (on|from)|effective|proximo (cobro|pago|cargo|recibo|renovacion)|siguiente (cobro|pago|cargo|recibo)|next (billing|payment|charge|renewal)( date)?|renewal date|fecha de renovacion|se renovara|renews?\b|will renew|renovara automaticamente|renovacion (el|automatica)|se renueva|se cobrara|will be charged|cobraremos|vence el|expires on|fecha de vencimiento)/;
 const TRIAL_LABEL = /(prueba[^.\n]{0,50}(termina|finaliza|acaba|vence|expira)|trial[^.\n]{0,50}(ends?|expires?|will end|finishes)|free trial|periodo de prueba|prueba gratuita|hasta el)/;
@@ -178,7 +179,7 @@ function labelledDate(lines, mailDate, labelRe, prefer, { skip = null, reject = 
     for (const d of findDates(line, mailDate, prefer)) {
       if (skip && skip(d.date)) continue;
       const before = labelOf(lines, i, line.slice(Math.max(0, d.index - 70), d.index), 140);
-      if (reject && reject.test(before.slice(-40))) continue;
+      if (reject && reject.test(before.slice(-70))) continue;
       if (labelRe.test(before)) return d.date;
     }
   }
@@ -189,6 +190,15 @@ function labelledDate(lines, mailDate, labelRe, prefer, { skip = null, reject = 
 const FAILED = /(pago (ha sido )?(rechazad|fallid|denegad)|(tu )?pago no (se )?(ha )?(pudo|podido)|no (se )?ha podido (procesar|cobrar|completar|realizar)|no hemos podido (procesar|cobrar|completar)|payment (has )?(failed|declined|was declined|unsuccessful)|(was|has been) declined|(unable|couldn.?t|could not|were unable) to (process|charge|complete)|problema con tu (pago|metodo de pago|tarjeta)|there.?s a problem with your (payment|card)|tarjeta (rechazada|declinada|caducada)|card (was )?(declined|expired)|fallo (en|del) (el )?pago|actualiza tu (metodo|forma) de pago|update your payment (method|details)|cobro (fallido|rechazado)|no se ha autorizado el pago|pago no autorizado|no ha sido procesado con exito|payment (was )?not authori[sz]ed)/;
 const CANCEL = /((suscripcion|membresia|subscription|membership|plan)\b[^.\n]{0,40}\b(ha sido )?(cancelad[oa]|anulad[oa]|dad[oa] de baja|canceled|cancelled)|has cancelado|you(.ve| have) (canceled|cancelled)|cancelacion de (tu )?(suscripcion|membresia)|(cancellation|cancelation) (of|confirmation)|tu baja (ha|se)|hemos cancelado)/;
 const ORDER_CANCEL = /(\b(pedido|order)\b[^.\n]{0,60}\b(ha sido |has been |was )?(cancelad[oa]|anulad[oa]|canceled|cancelled)|has cancelado (correctamente )?(el|tu) pedido|you(.ve| have) (canceled|cancelled) (your|the) order)/;
+// Somebody asks the reader for an invoice of theirs: money to come in, never a charge.
+const ASKS_INVOICE = /(\b(necesit(o|amos|ariamos|aria)|me (hace )?falta|nos (hace )?falta|manda(me|nos)|mandar(me|nos)|envia(me|nos)|enviar(me|nos)|pasa(me|nos)|pasar(me|nos)|me la (mandas|envias|pasas)|nos la (mandas|envias|pasas)|esperamos|estoy esperando)\b[^.?!]{0,90}\b(tu|su|vuestra) factura\b|\b(tu|su|vuestra) factura\b[^.?!]{0,60}\b(me|nos) (la )?(mandas|envias|pasas|puedes|podrias)\b|\b(send (me|us)|we need|i need|waiting for)\b[^.?!]{0,50}\byour invoice\b)/;
+// A bill still to be paid: a document that asks for the money by a day. What a company collects by itself is not one.
+const BILL_DOC = /(\bfactura\b|\bminuta\b|\bderrama\b|\bcuota\b|\binvoice\b|\bbill\b)/;
+const ASKS_TO_PAY = /(transferencia|\bbizum\b|\bpaga(r|rse|dera|dero)?\b|\bel pago\b|\babona(r|rse)\b|\bingres(ar|e|o) (en|el)|bank transfer|\bpay(able|ment due)?\b|recordatorio|reminder)/;
+const SELF_COLLECTED = /(domiciliad|domiciliacion|se (te )?(cargara|cobrara|adeudara)|cargaremos|cobraremos|(cobrar|cargar)(emos)? (en|a) (tu|su) (cuenta|tarjeta)|fecha de cargo|direct debit|will be charged|auto-?pay)/;
+const DUE_LABEL = /(\bantes del?( dia)?|a mas tardar( el)?|no mas tarde del|vence( el)?|vencimiento|fecha limite( de pago)?|plazo( de pago)?( hasta| termina)?( el)?|pag\w* hasta( el)?|\bdue( date| on| by)?|(pay|payable|paid|payment) (by|before)|no later than)\s*:?\s*(el |the )?(dia )?(lunes |martes |miercoles |jueves |viernes |sabado |domingo |\w+day,? )?$/;
+/** «Importe final: 48,45 €» in a later mail of an order: what it cost in the end. */
+const FINAL_TOTAL = /(importe|total|precio|cobro|cargo) (final|definitivo)( del pedido| cobrado)?|(final|revised) (total|amount|charge)/;
 const REPLY_SUBJ = /^\s*(\[[^\]]{1,40}\]\s*)*(re|rv|aw|sv)\s*:/i;
 const OPINION_SUBJ = /(que tal (tu|el|la|los|las|esta)\b|da tu opinion|cumple tus expectativas|valora(r)? (tu|el|la|este|esta|nuestro)\b|valoranos|cuentanos que te ha parecido|opina sobre|deja (tu )?(una )?(opinion|resena)|rate your|how was your|how did we do|leave (us )?a review|tell us what you think|share your (feedback|experience)|encuesta de satisfaccion|customer survey)/;
 const MARKETING_LOCAL = /^(newsletters?|news|marketing|promos?|promociones?|ofertas?|info-?promo|deals|offers|mailing|novedades|campanas?|comunicaciones)([-_.+0-9]|$)/;
@@ -199,7 +209,7 @@ const SUPPORT_HOST = /(zendesk|freshdesk|helpscout|intercom|freshservice)/;
 const CARRIER = /(inpost|\bcorreos\b|\bseur\b|\bmrw\b|\bgls\b|\bups\b|fedex|\bdhl\b|\bctt\b|nacex|zeleris|packlink|mondial relay|redyser)/;
 const REFUND_SUBJ = /(reembolso|refund|devolucion de (tu )?(pago|importe|dinero|pedido)|hemos devuelto|devolucion del)/;
 const REFUND_BODY = /(hemos (procesado|emitido|realizado|iniciado|tramitado) (un|el|tu) reembolso|tu reembolso|your refund|we(.ve| have) (processed|issued|sent|initiated) (a|your) refund|refund (of|has been|was|will be)|se ha reembolsado|reembolso de|devolucion del importe|importe reembolsado|has been refunded|hemos reembolsado|te hemos devuelto|we(.ve| have) refunded)/;
-const PAST_VERB = /(has pagado|hemos (recibido|cobrado|procesado) (tu|el) pago|te hemos cobrado|hemos cobrado|pago (realizado|recibido|completado|confirmado|procesado|efectuado|correcto|aceptado)|se ha(n)? (cargado|cobrado)|(compra|cargo|pago|operacion|movimiento) (con|en) (tu )?tarjeta|aviso de (compra|cargo|pago|movimiento)|compra realizada|gracias por tu (compra|pedido|pago|suscripcion)|(your |tu )?(payment|pago|order|pedido|purchase|compra) (was |has been |ha sido )?(received|confirmed|successful|processed|complete|recibido|confirmado|realizado)|you(.ve| have) (paid|sent a payment|been charged)|has enviado un pago|you were charged|we (have )?charged|thank you for your (purchase|payment|order|subscription)|cobro realizado|has sido cobrado|payment confirmation|order confirmation|confirmacion de (pedido|pago|compra))/;
+const PAST_VERB = /(has pagado|pagad[oa] con (la |tu )?tarjeta|paid (with|by) (your )?card|hemos (recibido|cobrado|procesado) (tu|el) pago|te hemos cobrado|hemos cobrado|pago (realizado|recibido|completado|confirmado|procesado|efectuado|correcto|aceptado)|se ha(n)? (cargado|cobrado)|(compra|cargo|pago|operacion|movimiento) (con|en) (tu )?tarjeta|aviso de (compra|cargo|pago|movimiento)|compra realizada|gracias por tu (compra|pedido|pago|suscripcion)|(your |tu )?(payment|pago|order|pedido|purchase|compra) (was |has been |ha sido )?(received|confirmed|successful|processed|complete|recibido|confirmado|realizado)|you(.ve| have) (paid|sent a payment|been charged)|has enviado un pago|you were charged|we (have )?charged|thank you for your (purchase|payment|order|subscription)|cobro realizado|has sido cobrado|payment confirmation|order confirmation|confirmacion de (pedido|pago|compra))/;
 const DOC_WORD = /(\brecibo\b|\bfactura\b|\binvoice\b|\breceipt\b|\btu pedido\b|\byour order\b|total del pedido|\bsu pedido\b|importe a cargar|tu compra\b|your purchase)/;
 const UPCOMING = /((se )?renovara|se cobrara|se cargara|te cobraremos|cobraremos|se te cobrara|se te cargara|proximo (cobro|pago|cargo|recibo)|siguiente (cobro|pago|cargo)|(will|going to) (renew|be charged|be billed|auto-?renew)|(renews|renewing|renewal) (on|in)|will (automatically )?renew|aviso de renovacion|renewal (notice|reminder)|recordatorio de (pago|renovacion|cobro)|upcoming (charge|payment|renewal)|your (subscription|membership|plan) (will|renews)|(tu |su )?(suscripcion|membresia) se (renueva|renovara)|prueba (gratuita|gratis|de \d+ dias)|periodo de prueba|free trial|trial (ends|expires|ending|period)|(termina|finaliza|acaba) tu (prueba|periodo)|subimos el precio|cambio (en|de) (el )?precio|cambios en (el )?precio|(price|pricing) (change|increase|update)|nuevo precio|new price|actualizacion de precio|subida de precio)/;
 const UPCOMING_SUBJ = UPCOMING;
@@ -366,6 +376,7 @@ export function findOrderRef(subjectFolded, bodyFolded) {
   return null;
 }
 const LOCAL_ORDER_REFS = [
+  /\b(?:pedido|order)\s+(?:n\.?[º°o]\.?\s*|numero\s*|number\s*|#\s*)?([0-9]{3,10}-[0-9]{3,10})\b/,
   /\b(?:pedido|order)\s+con\s+(?:el\s+)?(?:numero|number|n\.?[º°o])\s*:?\s*([0-9][0-9-]{5,24}[0-9])\b/,
   /\b(?:pedido|order)\s+[a-z][a-z0-9&.'-]{1,24}\s+#?([0-9]{6,20})\b/,
 ];
@@ -400,7 +411,7 @@ export function parseMail(msg, { now = Date.now() } = {}) {
   const facts = {
     kind: "noise", merchant: null, merchant_key: null, category_hint: null, known: false, subscription: false,
     amount_cents: null, currency: null, charge_date: null, date_source: null, period: "unknown",
-    next_charge_date: null, trial_end_date: null, price_change: null, order_ref: null, card_last4: null, product: null, order_cancel: false,
+    next_charge_date: null, trial_end_date: null, price_change: null, due_date: null, final_total: false, order_ref: null, card_last4: null, product: null, order_cancel: false,
     confidence: 0, amount_source: null, conflict: false, mail_date: mailDate, reasons,
   };
   if (msg?.from_self) { reasons.push("correo propio"); return facts; }
@@ -441,8 +452,18 @@ export function parseMail(msg, { now = Date.now() } = {}) {
     return facts;
   }
 
+  // an order that cost something else in the end (something was missing, something was weighed)
+  const finalLine = !failed && !orderCancel ? bodyLines.map((l) => ({ l, at: l.search(FINAL_TOTAL) })).find(({ l, at }) => at >= 0 && findMoney(l.slice(at)).length) : null;
+  if (finalLine && findOrderRef(fs, fb)) facts.final_total = true;
+  // a bill to pay by a day, that nobody has charged
+  const due = failed || cancel || orderCancel || refund || pastAny || !BILL_DOC.test(full) || !ASKS_TO_PAY.test(full) || SELF_COLLECTED.test(fb) ? null
+    : labelledDate([fs, ...bodyLines], mailDate, DUE_LABEL, "future", { skip: (d) => d < mailDate || d > addDays(mailDate, 400), reject: RETURN_BEFORE });
+
   let kind;
   if (failed) kind = "failed";
+  else if (facts.final_total) kind = "charge";
+  else if (!pastAny && ASKS_INVOICE.test(fb)) { kind = "noise"; reasons.push("te piden una factura tuya, no es un cobro"); }
+  else if (due) { kind = "bill"; facts.due_date = due; }
   else if (orderCancel) { kind = "cancel"; facts.order_cancel = true; }
   else if (cancel) kind = "cancel";
   else if (promoSubject && !pastSubject && !docSubject) { kind = "noise"; reasons.push("oferta o promoción"); }
@@ -491,6 +512,10 @@ export function parseMail(msg, { now = Date.now() } = {}) {
       const cents = parseAmount(/(?<![\d.,])\d{1,6}(?:[.,]\d{3})*[.,]\d{2}(?![\d])/.exec(bare.l)?.[0] ?? "");
       if (cents) { amount = { cents, currency: "EUR", source: "total", tier: 2, conflict: false, assumed: true }; reasons.push("divisa asumida: EUR"); }
     }
+  }
+  if (facts.final_total) {
+    const last = findMoney(finalLine.l.slice(finalLine.at))[0];
+    amount = { cents: last.cents, currency: last.currency, source: "total", tier: 3, conflict: false };
   }
   if (amount) {
     facts.amount_cents = amount.cents;

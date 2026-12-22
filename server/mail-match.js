@@ -5,10 +5,28 @@
 // family's merchant table (hoard-commons/merchants.js).
 import { db } from "./db.js";
 import { addDays } from "./dates.js";
+import { fold } from "./hoard-commons/text.js";
 import { DATA, merchantSimilar, merchantKey as familyKey } from "./hoard-commons/merchants.js";
 
 /** Categories whose merchants are never a subscription by themselves: only explicit membership wording makes one. */
 export const SHOP_CATS = new Set(DATA.shop_categories);
+
+/** What a shop that is in no table sells, when its own name says it: names of categories to try, the likeliest first. */
+const NAME_HINTS = [
+  [/ultramarinos|supermerc|fruter|carnicer|pescader|panader|verduler|charcuter|alimentacion|\bgrocer|supermarket|bakery/, ["Comida", "Supermercado", "Compras"]],
+  [/restaurante|cafeter|trattoria|taberna|pizzer|hamburgues|\bbar\b|\bcafe\b/, ["Restaurantes", "Comida", "Ocio"]],
+  [/farmacia|clinica|dental|optica|fisio|pharmacy/, ["Salud", "Farmacia"]],
+  [/seguros|mutua|asegurad|insurance/, ["Seguros", "Casa"]],
+  [/electric|energia|\baguas?\b|\bgas\b|\bluz\b/, ["Suministros", "Luz", "Facturas", "Casa"]],
+  [/telecom|\bfibra\b/, ["Telefonía", "Internet", "Suministros", "Casa"]],
+  [/aerolinea|airline|\bhotel\b|\bhostal\b|albergue|albergo|agencia de viajes/, ["Viajes", "Transporte", "Ocio"]],
+  [/gasoliner|\btaxi|aparcamiento|parking|autobus|ferrocarril/, ["Transporte", "Coche"]],
+  [/libreria|bookshop/, ["Libros", "Ocio", "Compras"]],
+  [/ferreter|muebles|bricolaj/, ["Casa", "Hogar"]],
+  [/zapater|\bmoda\b|textil|\bropa\b/, ["Ropa", "Compras"]],
+  [/gimnasio|\bgym\b/, ["Gimnasio", "Deporte", "Salud"]],
+];
+export const nameHints = (merchant) => NAME_HINTS.find(([rx]) => rx.test(fold(String(merchant ?? ""))))?.[1] || [];
 
 /** Do two names plausibly denote the same merchant? */
 export const merchantMatches = merchantSimilar;

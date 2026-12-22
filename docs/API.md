@@ -16,7 +16,7 @@ The [README](../README.md) lists Ledger's tools. The stdio MCP bridge forwards l
 | Documents | `POST /api/entries/:id/docs` to attach a reference or edit its label, `DELETE /api/entries/:id/docs?ref=...` to detach, and `GET /api/doc-link?ref=...` to resolve where it opens. |
 | Imports | `POST /api/imports/preview` and `POST /api/imports/commit` for CSV and OFX/QFX, with `GET /api/imports` for import history. |
 | Reports and forecasts | `GET /api/reports/year`, `GET /api/reports/recurring`, `GET /api/reports/anomalies`, `GET /api/forecast/month`, `GET /api/forecast` and `GET /api/forecast/compare`. |
-| Payment mail and subscriptions | `GET /api/mail/source` for the active source, `GET /api/mail/settings` and `PUT /api/mail/settings` for its settings, and `GET /api/subscriptions` and `POST /api/subscriptions` to list and add subscriptions. |
+| Payment mail and subscriptions | `GET /api/mail/source` for the active source, `GET /api/mail/bills` for the bills to pay, `GET /api/mail/settings` and `PUT /api/mail/settings` for its settings, and `GET /api/subscriptions` and `POST /api/subscriptions` to list and add subscriptions. |
 | Shared expenses and invoices | `GET /api/splits/balance`, `POST /api/splits/settle`, `GET /api/receivables` and `GET /api/receivables/proposals`. |
 | Family agenda | `GET /api/family/agenda` takes `from`, `to` and an optional `sphere`. It requires Ledger’s bearer token. |
 

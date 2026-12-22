@@ -47,6 +47,7 @@ export function installMailRoutes(app) {
     res.json({ messages: engine.listMail({ state: req.query.state || null, kind: req.query.kind || null, limit }) });
   });
   app.get("/api/mail/review", (req, res) => res.json({ messages: engine.reviewQueue() }));
+  app.get("/api/mail/bills", (req, res) => res.json({ bills: engine.billsToPay() }));
   app.get("/api/mail/recorded", (req, res) => res.json({ month: req.query.month || thisMonth(), messages: engine.recordedInMonth(req.query.month || thisMonth()) }));
   app.get("/api/mail/spending", (req, res) => res.json(engine.mailSpending(req.query.month || thisMonth())));
   app.get("/api/mail/runs", (req, res) => res.json({ runs: engine.listRuns() }));

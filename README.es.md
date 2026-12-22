@@ -55,6 +55,8 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 **Correo**
 - En **Correo > Cómo se lee el correo** puedes elegir entre automático (primero la pasarela del Hub), solo Hub o el ayudante de correo de Faustus. El ayudante usa el Python de Faustus y requiere una instalación reconocida y permiso para Ledger en la configuración de correo de Faustus. Ledger registra los pagos detectados como gastos y los reembolsos como movimientos positivos, con fecha del cargo, comercio, importe, número de pedido si está disponible y confianza.
 - El correo de baja confianza y los importes por encima del límite de revisión van a una cola. Puedes aceptar o ignorar un elemento y deshacer un pago registrado. Ledger señala posibles duplicados y omite mensajes repetidos y pedidos coincidentes al importar.
+- Una factura que te piden pagar no se apunta como gasto: espera en **Por pagar** con su día, cuenta en la previsión y se cierra sola cuando su pago entra en el libro. Un recordatorio la completa en lugar de repetirla.
+- Si un pedido acaba costando otra cosa, el movimiento toma el importe final. El correo de quien te pide una factura tuya no es un cobro.
 - Pegado de un recibo que no está en la bandeja.
 - Ledger trata el texto del correo como dato no fiable y conserva un fragmento corto del cuerpo junto con el asunto y los datos extraídos del pago.
 
@@ -118,7 +120,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 }
 ```
 
-`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 107 herramientas:
+`faustus-plugin.json` describe la app para Faustus, con la comprobación de salud en `GET /api/health`, la pista de arranque y el comando MCP. Ledger registra 108 herramientas:
 
 | Área | Herramientas |
 | --- | --- |
@@ -129,7 +131,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 | Dinero de cada día | `cash_line`, `cash_settings` |
 | Previsión | `forecast_month`, `list_scenarios`, `get_scenario`, `create_scenario`, `add_scenario_line`, `update_scenario_line`, `delete_scenario_line`, `cash_forecast`, `compare_cash_forecasts` |
 | Importación CSV y OFX/QFX | `import_csv_preview`, `import_csv_commit`, `import_movements`, `movement_imports` |
-| Correo | `mail_status`, `mail_scan`, `mail_review`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
+| Correo | `mail_status`, `mail_scan`, `mail_review`, `mail_bills`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
 | Suscripciones y avisos | `subscriptions_list`, `subscription_create`, `subscription_update`, `subscriptions_upcoming`, `subscription_delete`, `alert_settings`, `ledger_notifications` |
 | Gastos compartidos | `split_add`, `splits_balance`, `split_settle` |
 | Facturas emitidas | `receivables_list`, `receivable_add`, `receivable_update`, `receivables_check`, `receivable_drafts`, `receivable_send`, `receivable_payment_candidates`, `receivable_record_payment`, `receivable_unlink_payment`, `receivable_mark_paid` |

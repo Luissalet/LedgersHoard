@@ -1,13 +1,14 @@
 // What Ledger puts on the family agenda (the hub's "Hoy" and the family calendar): subscription renewals and trial ends,
-// invoices due or overdue, recurring charges expected in the window, and shared debts older than 30 days.
+// invoices due or overdue, bills to pay that arrived by mail, recurring charges expected in the window, and shared debts older than 30 days.
 import { z } from "zod";
-import { db } from "./db.js";
+import { db, getSetting } from "./db.js";
 import { RO, tool } from "./agent-helpers.js";
 import { today as todayLocal, daysBetween, addMonthsToDate, addDays } from "./dates.js";
 import { formatCents } from "./money.js";
 import { listSubscriptions } from "./subscriptions.js";
 import { recurringCandidates, merchantKey } from "./recurring.js";
 import { merchantMatches } from "./mail-match.js";
+import { filedAsPaper, unpaidBills } from "./bills.js";
 import { oldDebts } from "./splits.js";
 import { appLink } from "./family.js";
 
@@ -62,13 +63,13 @@ export function agendaItems(from, to, _sphere = "", { today = todayLocal(), lang
       if (late > 0 && late <= LATE_GRACE_DAYS && inRange(today, from, to)) {
         // a charge that was due a few days ago and has not shown up: worth a look, today
         items.push({ id: `ledger:late:${s.id}:${s.next_charge_date}`, title: en ? `Charge not seen for ${s.merchant}` : `No ha llegado el cobro de ${s.merchant}`, start: today, all_day: true, kind: "followup",
-          priority: "normal", ...link, detail: `${en ? "Expected on" : "Se esperaba el"} ${s.next_charge_date}${text ? " · " + text : ""}` });
+          priority: "normal", ...link, detail: `${en ? "Expected on" : "Se esperaba el"} ${s.next_charge_date}${text ? ", " + text : ""}` });
       } else {
         const next = nextChargeFrom(s.next_charge_date, s.period, today);
         if (inRange(next.date, from, to)) {
           items.push({ id: `ledger:renewal:${s.id}:${next.date}`, title: en ? `${s.merchant} renews` : `${s.merchant} se renueva`, start: next.date, all_day: true, kind: "renewal",
             priority: renewalPriority(s.period, daysBetween(today, next.date)), ...link,
-            detail: next.estimated ? `${text}${text ? " · " : ""}${en ? "Estimated date" : "fecha estimada"}` : text });
+            detail: next.estimated ? `${text}${text ? ", " : ""}${en ? "Estimated date" : "fecha estimada"}` : text });
         }
       }
     }
@@ -84,7 +85,16 @@ export function agendaItems(from, to, _sphere = "", { today = todayLocal(), lang
     items.push({ id: `ledger:receivable:${invoice.id}`, title: `${label}: ${invoice.client}`, start: overdue ? today : invoice.due_date,
       all_day: true, kind: overdue ? "followup" : "deadline", priority: overdue || invoice.due_date === today ? "urgent" : "normal",
       path: `#/cobros?receivable=${id}`, url: `hoard://ledger/receivable/${id}`,
-      detail: overdue ? `${amount} · ${en ? "Due on" : "Venció el"} ${invoice.due_date}` : amount });
+      detail: overdue ? `${amount}, ${en ? "due on" : "venció el"} ${invoice.due_date}` : amount });
+  }
+  // bills a mail asks to pay; the ones filed as a paper are already on the agenda with it
+  const papers = getSetting("cash.papers", null)?.items;
+  for (const { message_id, facts } of unpaidBills({ today })) {
+    const late = facts.due_date < today;
+    if (!(inRange(facts.due_date, from, to) || (late && inRange(today, from, to))) || filedAsPaper(facts, papers)) continue;
+    items.push({ id: `ledger:bill:${message_id}`, title: `${late ? (en ? "Bill not paid" : "Factura sin pagar") : (en ? "Pay the bill" : "Pagar la factura")}: ${facts.merchant}`, start: late ? today : facts.due_date, all_day: true, kind: "deadline",
+      priority: late || daysBetween(today, facts.due_date) <= 1 ? "urgent" : daysBetween(today, facts.due_date) <= 7 ? "high" : "normal", ...target("#/correo"),
+      detail: facts.amount_cents == null ? facts.order_ref || "" : money(facts.amount_cents, facts.currency || "EUR") });
   }
   // charges that repeat without being a subscription: the next one after the last seen, when it falls in the window
   for (const c of recurringCandidates({ to: today.slice(0, 7), months: 12 }).candidates) {
