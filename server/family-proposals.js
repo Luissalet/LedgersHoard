@@ -22,7 +22,14 @@ const only = (source, names) => Object.fromEntries(names.map((n) => [n, source[n
 const accountName = (id) => (id ? getAccount(id)?.name ?? "" : "");
 const categoryName = (id) => (id ? getCategory(id)?.name ?? "" : "");
 const accountId = (name) => { const { account } = resolveAccountFuzzy(String(name ?? "")); if (!account) throw fail(`No hay una cuenta «${name}».`); return account.id; };
-const categoryId = (name) => { if (!name) return null; const { category } = resolveCategory(String(name)); if (!category) throw fail(`No hay una categoría «${name}».`); return category.id; };
+/** The category by its name. With `kind`, one that was asked for and does not exist yet is made: it came with the movement. */
+const categoryId = (name, kind = "") => {
+  if (!name) return null;
+  const { category, candidates } = resolveCategory(String(name));
+  if (category) return category.id;
+  if (!kind || candidates.length > 1) throw fail(`No hay una categoría «${name}».`);
+  return createCategory({ name: String(name), kind }).id;
+};
 /** A thing kept from a proposal lives under the id the proposal gave it: later changes of the same proposal point at it. */
 const rename = (table, from, to) => { if (from !== to) db().prepare(`UPDATE ${table} SET id = ? WHERE id = ?`).run(to, from); };
 
@@ -48,14 +55,14 @@ const loadTx = (id) => {
   return e && { ...only(e, TX), amount: euros(e.amount_cents), category: categoryName(e.category_id), account: accountName(e.account_id), tags: e.tags, documents: e.docs.map((d) => ({ id: d.ref, title: d.label })) };
 };
 const txPatch = {
-  amount: (v) => ({ amount_cents: cents(v) }), category: (v) => ({ category_id: categoryId(v) }), account: (v) => ({ account_id: accountId(v) }), tags: (v) => ({ tags: v ?? [] }),
+  amount: (v) => ({ amount_cents: cents(v) }), category: (v, signed) => ({ category_id: categoryId(v, signed > 0 ? "income" : "expense") }), account: (v) => ({ account_id: accountId(v) }), tags: (v) => ({ tags: v ?? [] }),
   date: (date) => ({ date }), counterparty: (v) => ({ counterparty: v ?? "" }), note: (v) => ({ note: v ?? "" }),
 };
 function applyTx({ id, parts, op }, value) {
   const [head, ref] = parts;
   if (head === undefined) {
     if (op === "delete" || value === undefined) { deleteEntry(id); return null; }
-    const patch = Object.assign({}, ...Object.entries(value).filter(([k]) => txPatch[k]).map(([k, v]) => txPatch[k](v)));
+    const patch = Object.assign({}, ...Object.entries(value).filter(([k]) => txPatch[k]).map(([k, v]) => txPatch[k](v, cents(value.amount))));
     const made = createEntry({ ...patch, account_id: patch.account_id ?? listAccounts({ includeArchived: false })[0]?.id, source: "agent" });
     rename("entries", made.id, id);
     for (const d of value.documents || []) attachDoc(id, d.id, d.title || "");
@@ -68,7 +75,7 @@ function applyTx({ id, parts, op }, value) {
     return null;
   }
   if (!txPatch[head]) throw fail(`No se puede escribir en ${parts.join("/")}.`);
-  if (!updateEntry(id, txPatch[head](value))) throw fail("El movimiento no existe.", 404);
+  if (!updateEntry(id, txPatch[head](value, getEntry(id)?.amount_cents))) throw fail("El movimiento no existe.", 404);
   return null;
 }
 

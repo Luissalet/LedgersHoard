@@ -57,6 +57,19 @@ test("a new movement, a deletion, a budget, a subscription, an invoice and a sce
   }
 });
 
+test("a movement proposed with a category that is new can be kept, and the errand goes on", async (t) => {
+  const s = await setup(t);
+  const made = await s.run("add_entry", { amount: "-35", date: "2026-12-20", account: "Banco", counterparty: "Clínica Tejo", category: "Veterinario", create_category: true, ...propose });
+  await s.run("update_entry", { id: s.entry.id, category: "Juguetes", create_category: true, ...propose, _proposal: made.proposal.id });
+  await s.run("update_entry", { id: s.entry.id, note: "Papel", ...propose, _proposal: made.proposal.id });
+  assert.equal((await s.run("list_categories")).categories.some((c) => c.name === "Veterinario"), false, "nothing is written yet");
+  const out = await s.decide(made.proposal.id, { keep: "all" });
+  assert.equal(out.kept.length, 3, JSON.stringify(out));
+  const [entry] = (await s.run("list_entries", { text: "Clínica" })).items;
+  assert.deepEqual([entry.category_name, (await s.get(s.entry.id)).category_name], ["Veterinario", "Juguetes"]);
+  assert.equal((await s.run("list_categories")).categories.find((c) => c.name === "Veterinario").kind, "expense");
+});
+
 test("the lines of a scenario are changes of the scenario", async (t) => {
   const s = await setup(t);
   const scenario = await s.run("create_scenario", { name: "Curso" });
