@@ -1,6 +1,6 @@
 # Local API and shared assistant
 
-The [README](../README.md) lists Ledger's 59 tools. The stdio MCP bridge forwards ledger calls to the running app. When skills are installed, the bridge also serves its skill tools locally.
+The [README](../README.md) lists Ledger's tools. The stdio MCP bridge forwards ledger calls to the running app. When skills are installed, the bridge also serves its skill tools locally.
 
 ## HTTP entry points
 
@@ -9,6 +9,10 @@ The [README](../README.md) lists Ledger's 59 tools. The stdio MCP bridge forward
 | App | `GET /api/health` for service status and `GET /api/state` for the interface’s accounts, categories and settings. |
 | Agent | `GET /api/agent/tools` for names and input schemas. `POST /api/agent/call` takes `{ "name": "...", "arguments": {} }` and requires Ledger’s bearer token. |
 | Accounts and entries | `GET /api/accounts/balances?at=YYYY-MM-DD` for recorded balances, `GET /api/entries` to list or filter movements, and `GET /api/tx/find` for matching expenses. |
+| Money of each day | `GET /api/cash?days=30..365&scenario_id=` for the balance day by day, `GET`/`PUT /api/cash/settings` for the cushion, the accounts and the daily spending, and `POST /api/cash/papers/close` to close in Kafka a paper already paid. |
+| Undo | `GET /api/undo` for the last changes and `POST /api/undo` with `{ "step": n }` to take one back. A write that sends `X-Ledger-Step` names its step, and writes with the same `X-Ledger-Group` go back together. |
+| Tags | `GET /api/tags` for the tags in use with their counts. |
+| Proposals | `GET /api/family/proposals` for what waits, `POST /api/family/proposals/:id/decide` with `keep` or `discard`, and `POST /api/family/proposals/:id/undo`. |
 | Documents | `POST /api/entries/:id/docs` to attach a reference or edit its label, `DELETE /api/entries/:id/docs?ref=...` to detach, and `GET /api/doc-link?ref=...` to resolve where it opens. |
 | Imports | `POST /api/imports/preview` and `POST /api/imports/commit` for CSV and OFX/QFX, with `GET /api/imports` for import history. |
 | Reports and forecasts | `GET /api/reports/year`, `GET /api/reports/recurring`, `GET /api/reports/anomalies`, `GET /api/forecast/month`, `GET /api/forecast` and `GET /api/forecast/compare`. |

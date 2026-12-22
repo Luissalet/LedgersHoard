@@ -41,12 +41,12 @@ export default function SplitDialog({ entry, symbol, onClose, onDone, run, busy 
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="split-title">
       <h2 id="split-title" className="font-semibold">Repartir gasto</h2>
-      {entry && <p className="mt-1" style={{ color: "var(--muted)" }}>{entry.counterparty || "Sin concepto"} · {formatCents(entry.amount_cents, symbol)}</p>}
+      {entry && <p className="k-t2"><span translate="no">{entry.counterparty || "Sin concepto"}</span>, {formatCents(entry.amount_cents, symbol)}</p>}
       {existing.length > 0 && (
         <ul className="mt-3 space-y-1">
           {existing.map((x) => (
             <li key={x.person} className="flex items-center justify-between gap-2">
-              <span>{x.person} <span className="h-sub">· {x.share}</span></span>
+              <span>{x.person} <span className="num k-t2">{x.share}</span></span>
               <button type="button" className="k-link" onClick={() => remove(x.person)} disabled={busy}>Quitar</button>
             </li>
           ))}
@@ -60,7 +60,7 @@ export default function SplitDialog({ entry, symbol, onClose, onDone, run, busy 
           </div>
         ))}
         <button type="button" className="k-link" onClick={() => setRows((rs) => [...rs, blank()])}>Añadir otra persona</button>
-        <p className="h-sub">{mixed ? "Indica la parte de todas las personas o de ninguna." : "Sin partes, el gasto se divide a partes iguales entre las personas y tú."}</p>
+        <p className="h-sub">{mixed ? "Indica la parte de todas las personas o de ninguna." : "Sin partes, se reparte por igual, tú incluido."}</p>
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" className="h-btn" onClick={onClose}>Cerrar</button>
           <button type="submit" className="h-btn h-btn-1" disabled={busy || !filled.length || mixed}>Repartir</button>

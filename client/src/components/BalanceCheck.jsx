@@ -59,7 +59,7 @@ export default function BalanceCheck({ accounts, at, from, statementCents, editD
       <fieldset disabled={busy || saving} className="grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
         <Field label={en ? "Account" : "Cuenta"}>
           <select className="h-sel" name="account_id" defaultValue={accounts[0].id}>
-            {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}
+            {accounts.map((account) => <option key={account.id} value={account.id}>{account.name}, {account.currency}</option>)}
           </select>
         </Field>
         <Field label={en ? "Closing balance" : "Saldo de cierre"}>

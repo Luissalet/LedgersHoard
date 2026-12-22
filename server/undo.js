@@ -6,7 +6,7 @@ import { tool, RO } from "./agent-helpers.js";
 
 const KEEP = 60;
 // Reads mail or writes to someone: what leaves the app cannot be called back by restoring rows.
-const NOT_A_STEP = /^\/api\/(undo|mail\/scan|family\/|receivables\/notices\/[^/]+\/send|receivables\/sweep|mcp)/;
+const NOT_A_STEP = /^\/api\/(undo|mail\/scan|cash\/papers|family\/|receivables\/notices\/[^/]+\/send|receivables\/sweep|mcp)/;
 const READ_ONLY_CALL = /^\/api\/agent\/call/;
 
 let steps = [];

@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { useApp } from "../context.js";
 import { Field } from "./ui.jsx";
 import BalanceCheck from "./BalanceCheck.jsx";
-import { dateLabel, formatCents, today } from "../format.js";
+import { formatCents, today } from "../format.js";
 import { useCopilotContext } from "../copilot-hooks.js";
 
 export default function AccountBalanceSnapshot({ onClosingSaved }) {
@@ -40,21 +40,20 @@ export default function AccountBalanceSnapshot({ onClosingSaved }) {
     setAt(event.target.value); setResult(null); setError(null); setLoading(false);
   };
   return (
-    <details className="k-bloque mb-4">
-      <summary className="cursor-pointer font-semibold">Consultar saldo a una fecha</summary>
+    <details className="k-bloque">
+      <summary className="cursor-pointer font-semibold">Saldo en una fecha</summary>
       <div className="mt-3 space-y-3">
-        <p className="h-sub">Saldo inicial guardado más movimientos hasta la fecha de corte, incluida. Se usan las cuentas y su estado actuales; cada moneda se muestra por separado.</p>
         <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); void load(at); }}>
-          <Field label="Fecha de corte"><input className="h-campo" type="date" value={at} onChange={changeDate} required /></Field>
-          <button type="submit" className="h-btn h-btn-1" disabled={loading || !at}>{loading ? "Consultando…" : "Consultar saldos"}</button>
+          <Field label="Al acabar el día"><input className="h-campo" type="date" value={at} onChange={changeDate} required /></Field>
+          <button type="submit" className="h-btn" disabled={loading || !at}>{loading ? "Calculando" : "Ver saldos"}</button>
         </form>
-        {error && <p role="alert" style={{ color: "var(--danger-ink)" }}>{error}</p>}
-        {loading && <p role="status" className="h-sub">Consultando saldos registrados…</p>}
+        {error && <p role="alert" className="h-error">{error}</p>}
+        
         {result && <div className="space-y-2">
-          <h2 className="font-semibold">Saldos registrados al {dateLabel(result.at)}</h2>
-          {!result.accounts.length ? <p className="h-sub">No hay cuentas registradas.</p> : <div className="k-rueda-x" role="region" aria-label="Saldos por cuenta a la fecha aplicada" tabIndex={0}>
-            <table className="h-tabla"><thead><tr><th scope="col">Cuenta</th><th scope="col">Moneda</th><th scope="col">Estado actual</th><th scope="col" className="r">Saldo</th></tr></thead><tbody>
-              {result.accounts.map((account) => <tr key={account.id}><th scope="row">{account.name}</th><td>{account.currency}</td><td>{account.archived ? "Archivada" : "Activa"}</td><td className="r num">{formatCents(account.balance, account.currency === "EUR" ? settings?.currency_symbol || "€" : account.currency)}</td></tr>)}
+          
+          {!result.accounts.length ? <p className="h-sub">Todavía no hay cuentas</p> : <div className="k-rueda-x" role="region" aria-label="Saldos" tabIndex={0}>
+            <table className="h-tabla"><thead><tr><th scope="col">Cuenta</th><th scope="col" className="r">Saldo</th></tr></thead><tbody>
+              {result.accounts.map((account) => <tr key={account.id}><td translate="no">{account.name}</td><td className="r num">{formatCents(account.balance, account.currency === "EUR" ? settings?.currency_symbol || "€" : account.currency)}</td></tr>)}
             </tbody></table>
           </div>}
           {result.accounts.length > 0 && <BalanceCheck key={result.at} accounts={result.accounts} at={result.at} onClosingSaved={onClosingSaved} />}

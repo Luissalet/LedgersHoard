@@ -54,8 +54,8 @@ export default function StatementDocumentReview({ closingId, currency, onChanged
         {" "}<button type="button" className="k-link" onClick={() => setVersion((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button></p>}
       {result?.data && <>
         <p className="h-sub" role="status">
-          {en ? `${result.data.counts.missing} without a document · ${result.data.counts.linked} with a document`
-            : `${result.data.counts.missing} sin justificante · ${result.data.counts.linked} con justificante`}
+          {en ? `${result.data.counts.missing} without a document, ${result.data.counts.linked} with a document`
+            : `${result.data.counts.missing} sin justificante, ${result.data.counts.linked} con justificante`}
         </p>
         {!result.data.items.length && <p className="h-sub">{en ? "No expenses in this selection." : "No hay gastos en esta selección."}</p>}
         {result.data.items.length > 0 && <ul className="k-lista border-y" style={{ borderColor: "var(--line)" }}>

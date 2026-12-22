@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "ledger",
   "name": "Ledger's Hoard",
-  "purpose": "Household money ledger: accounts, categorised entries, monthly budgets, reports, bank CSV imports, and payments and subscriptions read from the mail account connected to Faustus, shared expenses split among people, a month-end balance forecast, charges that break a merchant's usual pattern, income booked from sales, invoices issued to clients chased with a notice ladder and reconciled against the payments found in the ledger, documents of other apps attached to movements, and a place on the family agenda (subscription renewals, trial ends, expected charges, money owed), all stored locally.",
+  "purpose": "Household money ledger: accounts, categorised entries, monthly budgets, reports, bank CSV imports, and payments and subscriptions read from the mail account connected to Faustus, shared expenses split among people, the balance of each day ahead counting the bills that wait in the family, a month-end forecast, charges that break a merchant's usual pattern, income booked from sales, invoices issued to clients chased with a notice ladder and reconciled against the payments found in the ledger, documents of other apps attached to movements, and a place on the family agenda (subscription renewals, trial ends, expected charges, money owed), all stored locally.",
   "capabilities": [
     "accounts",
     "entries",
@@ -27,7 +27,11 @@
     "income-from-sales",
     "year-report",
     "spending-anomalies",
-    "receivables"
+    "receivables",
+    "cash-line",
+    "undo",
+    "proposals",
+    "savings-goals"
   ],
   "placeholders": [
     "LEDGER_DIR",
@@ -348,7 +352,33 @@
         }
       ],
       "delivers": []
-    }
+    },
+    "news": [
+      {
+        "id": "cash-line",
+        "since": "2026-12-22",
+        "says": {
+          "es": "Ledger te dice si llegas a fin de mes, contando los recibos que tienes en Kafka",
+          "en": "Ledger tells you whether you make it to the end of the month, counting the bills you keep in Kafka"
+        },
+        "try": {
+          "open": "/#/prevision"
+        },
+        "words": "llegar fin de mes dinero saldo falta recibos permitirme"
+      },
+      {
+        "id": "undo-anything",
+        "since": "2026-12-22",
+        "says": {
+          "es": "Cualquier cambio en tus cuentas se puede deshacer, también un extracto entero",
+          "en": "Any change to your accounts can be undone, even a whole imported statement"
+        },
+        "try": {
+          "open": "/#/movimientos"
+        },
+        "words": "deshacer volver atrás borrar recuperar movimiento"
+      }
+    ]
   },
   "skills": {
     "slugs": [

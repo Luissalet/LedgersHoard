@@ -1,6 +1,6 @@
 # Ledger's Hoard
 
-A local household ledger: accounts, categorised entries, budgets, reports, bank imports, payments read from your mail, shared expenses and a month-end forecast, stored in a local SQLite database.
+A local household ledger: accounts, categorised entries, budgets, reports, bank imports, payments read from your mail, shared expenses and the money of each day ahead, stored in a local SQLite database.
 
 Spanish version: [`README.es.md`](README.es.md).
 
@@ -8,18 +8,30 @@ Spanish version: [`README.es.md`](README.es.md).
 
 Ledger's Hoard is a small web app (Express + React) that keeps your household ledger in a local SQLite database. Ledger amounts are stored as integer cents. You can work with the same records in the interface or through MCP, including from Faustus.
 
-It is one app of the Hoard family and works on its own. Through family services it reads payment mail, sends collection notices, notifies you and appears on the family agenda. The interface is in Spanish.
+It is one app of the Hoard family and works on its own. Through family services it reads payment mail, sends collection notices, notifies you and appears on the family agenda. The interface is in Spanish and in English: switch at the foot of the window or in **Settings**.
 
 ## What it does
 
+**The window**
+- Five places: Summary, Movements, Accounts, Ahead and Reports. Every list has its detail beside it: pick a row and edit it there. It works the same on a phone.
+- `Ctrl K` finds a movement by merchant or amount and runs anything the app can do, `Space` previews the chosen row, and the right button shows what can be done with it, including taking it to another app of the family. Rows can be dragged.
+- **Undo** (`Ctrl Z`) takes back the last change, be it an edit, a deletion, an imported statement or a change to several movements at once. When someone has touched the same thing since, it says so and does not overwrite it. An assistant can undo its own work too.
+- **Proposals**: an assistant can propose instead of writing. Each change waits over its field, with the value before and after, and is applied or discarded one by one or all together. What it wants to create waits in the top bar.
+
+**The money of each day**
+- **Ahead > Forecast** draws the balance day by day, one to twelve months ahead, from what there is today: subscriptions, charges and income that repeat, invoices to collect and the average daily spending, which can be left out.
+- It also counts the papers in Kafka that carry an amount: the bill that has arrived replaces the estimate for the same merchant. Once a paper has been paid, it can be closed in Kafka from here.
+- It says which day is the lowest, whether it falls under the cushion you choose, how much is missing and **how to get there**: which overdue invoices cover it, or how much to bring from another account. If money will be missing, the family agenda knows.
+- Scenarios are compared on the same line: an expense or an income once, every month or every quarter.
+
 **Entries and accounts**
-- Accounts (cash, bank, card, savings, other) with a currency and opening balance. Archive accounts with entries or forecast assumptions attached. In **Cuentas > Consultar saldo a una fecha**, you can see each account's recorded balance through the selected date, inclusive, in its own currency. Enter a statement's closing balance to see the difference and open the movements in that account and period. The comparison also opens supporting documents in the apps that own them. Save a statement closing to reopen it from **Statement closings** and compare it with the movements currently recorded. Download the period as CSV or send it to analysis directly from the saved closing. The closing also lists expenses with and without supporting documents and lets you link them there.
+- Accounts (cash, bank, card, savings, other) with a currency and opening balance. Archive accounts with entries or forecast assumptions attached. **Balance on a date**, in Accounts, gives each account's recorded balance through the chosen day, inclusive, in its own currency. Enter a statement's closing balance to see the difference and open the movements in that account and period. The comparison also opens supporting documents in the apps that own them. Save a statement closing to reopen it later and compare it with the movements currently recorded. Download the period as CSV or send it to analysis directly from the saved closing. The closing also lists expenses with and without supporting documents and lets you link them there.
 - Expense and income categories with optional parent, colour and an editable monthly budget; a Spanish default set is seeded on first run.
-- **Category rules**: «when the counterparty contains X, use category Y» (also by note and by sign). The family model proposes them from the counterparties without a category and the history proposes the ones it already implies; only the rules you accept are saved. Imports and mail receipts use them on their own, and «Ver qué categorizarían» / «Aplicar» fill the stored movements without a category. Each rule counts its uses and can be paused or deleted (Categorías → Reglas automáticas).
-- Entries table with filters (dates, account, category, free text, partial tag), quick-add row, inline edit, delete with confirmation, tag editor, "create a similar entry" and incremental loading with totals per currency.
+- **Category rules**: «when the counterparty contains X, use category Y» (also by note and by sign). The family model proposes them from the counterparties without a category and the history proposes the ones it already implies; only the rules you accept are saved. Imports and mail receipts use them on their own, and you can see which stored movements without a category they would fill before applying them. Each rule counts its uses and can be paused or deleted (**Categories**).
+- Movements listed by day, with filters (dates, account, category, text, tag, without category), sorting by any column and totals of what is in view. The first line records a new one, and several can be chosen to change their category or delete them.
 - Transfers between accounts (two linked entries): they change balances but are excluded from income, expense and budgets.
-- **Buscar pago** finds expenses of the exact amount up to five days before or after a date. You can filter by currency and use the merchant to rank matches. Select a supporting document from central memory or enter its address. Ledger attaches it to the matching payment or lets you choose a candidate from the results.
-- In **Vincular documento**, search the central memory and link a supporting document in one step, or save a `hoard://app/kind/id` reference on a movement and edit its label. In **Movimientos**, click the document label next to the entry description. The owning app opens if the Hub can resolve its address. Use **Publish link** to make the movement discoverable from the document through shared references and central memory.
+- **Find a payment by amount** finds expenses of the exact amount up to five days before or after a date. You can filter by currency and use the merchant to rank matches. Select a supporting document from central memory or enter its address. Ledger attaches it to the matching payment or lets you choose a candidate from the results.
+- In **Papers**, inside the detail of a movement, search the central memory and link a supporting document in one step, or save a `hoard://app/kind/id` reference on a movement and edit its label. Clicking it opens it in its app if the Hub knows its address. Use **Publish link** to make the movement discoverable from the document through shared references and central memory.
 
 - On an expense's detail, **Purchase reconciliation** shows quantities received, paid and pending lines, and the remaining amount. It accepts partial receipts in the movement's currency and links their supporting documents.
 - The manifest announces that `reconcile_purchase` accepts deliveries and inventory items sent by the household app (`homehoard/delivery`, `homehoard/item`), so the family can route them here.
@@ -32,16 +44,16 @@ It is one app of the Hoard family and works on its own. Through family services 
 - A bank row that matches a movement already recorded from mail or typed by hand joins it instead of creating a second entry.
 
 **Reports and planning**
-- Summary: month picker, income / expense / net / balance tiles, budget bars per category, account balances, what the mail recorded this month and a projected balance at month end with its lines. The forecast includes outstanding invoice balances due from today. Each invoice line opens the bill, and a recurring income estimate for the same payer is skipped in that month. For the current month, expand **If overdue invoices are paid** to see how collecting them would change the balance. The forecast loads on its own and offers a retry if it is unavailable.
+- Summary of the month: spending, income, what is left and how much of the budget is gone, spending by category, balances, what was read from the mail and the balance expected at month end with its lines. The forecast includes outstanding invoice balances due from today. Each invoice line opens the bill, and a recurring income estimate for the same payer is skipped in that month. For the current month, it also says how much there would be if the overdue invoices are paid. The forecast loads on its own and offers a retry if it is unavailable.
 - Month comparison against the previous month and the three-month average, total and per category.
-- Reports: 12-month income vs expense, expense by category, yearly report by month and category, and detection of recurring charges. Recurring and unusual charge reports link to the movements behind each result.
+- Reports: income against spending month by month, spending by category and the whole year by month and category, as a chart or a table, and detection of recurring charges. Recurring and unusual charge reports link to the movements behind each result.
 - "Unusual charges": a repeated charge within days, a spike against the merchant's median, an extra charge from a monthly merchant, a large first charge. Signals to review, not proof of fraud.
-- Forecast: named what-if scenarios with one-time, monthly or quarterly assumptions, compared against recorded balances or against each other. The interface offers 3, 6, 12 or 24 months. The API and MCP accept 1 to 24 months.
+- **Month by month, by account** compares a scenario with what is recorded or with another scenario, over 3, 6, 12 or 24 months. The API and MCP accept 1 to 24.
 - **Savings goals** track contributions and withdrawals against a target in its own currency, with an optional deadline and a suggested monthly contribution. Entries and account balances stay separate from goal contributions.
 - Budget and renewal alerts, charged-after-cancelling alerts, and a daily check of overdue invoices.
 
 **Mail**
-- In **Correo > Origen del correo**, choose automatic (Hub gateway first), Hub only or the Faustus mail helper. The helper uses Faustus's Python and requires a recognised installation and permission for Ledger in Faustus's mail settings. Ledger records detected payments as expenses and refunds as positive entries, with the charge date, merchant, amount, order number when available, and confidence.
+- In **Mail > How mail is read**, choose automatic (Hub gateway first), Hub only or the Faustus mail helper. The helper uses Faustus's Python and requires a recognised installation and permission for Ledger in Faustus's mail settings. Ledger records detected payments as expenses and refunds as positive entries, with the charge date, merchant, amount, order number when available, and confidence.
 - Low-confidence mail and amounts above the review limit go to a review queue. You can accept or ignore an item, and undo a recorded payment. Ledger flags possible duplicates and skips repeat messages and matching orders during import.
 - Paste a receipt that is not in the inbox.
 - Ledger treats mail text as untrusted data and stores a short excerpt of the message body alongside the subject and extracted payment details.
@@ -52,7 +64,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 **Shared expenses**
 - Split an expense you paid among people (by share, amount or equally); per-person balances and paybacks, applied to the oldest open share first.
 
-**Cobros (invoices you issue)**
+**Invoices you issue**
 - Invoices with client, concept, amount, due date, reference and payment instructions.
 - By default, Ledger drafts a plain reminder after 1 day overdue and a firmer one after 7, and raises an internal notification after 14 days. The thresholds are configurable. Edit and send drafts through the Hub's mail service. Automatic sending is off by default, and Ledger keeps the editable draft if the service cannot confirm sending.
 - Open an invoice and choose **Link income** to reconcile payments already in the ledger. The invoice shows the amount collected, the outstanding balance and a link to each movement. Proposals match the outstanding balance in the same currency. The financial agenda also shows the outstanding amount. The invoice list has instant search by client, reference or description. Open a match and return to the same search and status filter. One income movement can be allocated across several invoices. Enter the portion to apply or use the suggested amount. From the income movement, choose **Apply to invoice** to find and pay outstanding invoices by client, reference or description. The movement keeps the list of linked invoices, the amount applied to each and the balance available for the next allocation. Choose **Unlink** next to a payment to free the allocated amount. If the allocation settled the invoice, the invoice returns to the pending list.
@@ -83,7 +95,7 @@ npm start   # http://127.0.0.1:5180
 | `PORT_STRICT=1` | With `npm start`, fail if the preferred port is unavailable. |
 | `LEDGER_DATA_DIR` | Data folder (default `data/` in the app folder, gitignored). |
 | `LEDGER_ALLOWED_HOSTS` | Extra host names accepted behind a tunnel, comma-separated, exact or `*.suffix`. |
-| `LEDGER_FAUSTUS_DIR` / `FAUSTUS_DIR` | Faustus folder for the local mail helper (also settable in **Ajustes**). See the [integration notes](docs/API.md) for other mail settings. |
+| `LEDGER_FAUSTUS_DIR` / `FAUSTUS_DIR` | Faustus folder for the local mail helper (also settable in **Settings**). See the [integration notes](docs/API.md) for other mail settings. |
 | `LEDGER_MAIL_SCHEDULER=0` | Disable scheduled mail scans and the daily overdue-invoice check. |
 | `LEDGER_ALERTS=0` | Turn off the hourly alert check. |
 | `LEDGER_URL`, `LEDGER_TOKEN_FILE` / `LEDGER_TOKEN` | Local HTTP address and bearer token for the MCP bridge. The default token file is `mcp-token` in the data folder. If the app starts on a fallback port, set `LEDGER_URL` to its actual address. |
@@ -106,7 +118,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 }
 ```
 
-`faustus-plugin.json` describes the app for Faustus, including the health check at `GET /api/health`, the launch hint and the MCP command. Ledger registers 81 tools:
+`faustus-plugin.json` describes the app for Faustus, including the health check at `GET /api/health`, the launch hint and the MCP command. Ledger registers 107 tools:
 
 | Area | Tools |
 | --- | --- |
@@ -114,6 +126,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 | Category rules | `category_rules_list`, `category_rule_save`, `category_rule_delete`, `category_rules_apply`, `category_rules_suggest` |
 | Entries | `add_entry`, `list_entries`, `search_entries`, `update_entry`, `delete_entry`, `transfer`, `balance`, `tx_find`, `tx_attach_doc` |
 | Reports | `upcoming_finances`, `summary`, `budget_status`, `months_report`, `report_year`, `month_compare`, `category_trend`, `explain_charge`, `recurring_candidates`, `spending_anomalies`, `mail_spending` |
+| Money of each day | `cash_line`, `cash_settings` |
 | Forecast | `forecast_month`, `list_scenarios`, `get_scenario`, `create_scenario`, `add_scenario_line`, `update_scenario_line`, `delete_scenario_line`, `cash_forecast`, `compare_cash_forecasts` |
 | CSV and OFX/QFX import | `import_csv_preview`, `import_csv_commit`, `import_movements`, `movement_imports` |
 | Mail | `mail_status`, `mail_scan`, `mail_review`, `mail_accept`, `mail_ignore`, `mail_undo`, `mail_paste`, `mail_reset` |
@@ -125,9 +138,11 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 | Statement comparison and closings | `compare_statement_balance`, `save_statement_closing`, `statement_closings`, `statement_document_review` |
 | Supporting documents | `expense_record`, `find_family_documents`, `publish_movement_document`, `link_payment_document` |
 | Purchase reconciliation | `reconcile_purchase`, `purchase_reconciliations`, `purchase_line_payments`, `family_delivery_get` |
+| Undo | `undo_list`, `undo_change` |
+| Proposals | `proposal_open`, `proposal_add`, `proposal_ready`, `proposal_list`, `proposal_get`, `proposal_decide`, `proposal_undo`, `proposal_document` |
 | Analysis datasets | `movement_dataset_projects`, `movement_datasets`, `send_movement_dataset`, `statement_datasets`, `send_statement_dataset`, `retry_movement_dataset` |
 
-Account and category names are matched fuzzily and accent-insensitively. Ambiguous names return candidates so the assistant can ask. `mail_undo`, `mail_reset` and `subscription_delete` require `confirm: true`. `delete_entry` takes an ID and its tool instructions tell the assistant to ask before deleting.
+Account and category names are matched fuzzily and accent-insensitively. Ambiguous names return candidates so the assistant can ask. `mail_undo`, `mail_reset` and `subscription_delete` require `confirm: true`. `delete_entry` takes an ID and its tool instructions tell the assistant to ask before deleting. With `_mode: "propose"`, creating, changing or deleting movements, categories, subscriptions, invoices and scenarios stays as a proposal.
 
 Read the catalogue with `GET /api/agent/tools` and call a tool with `POST /api/agent/call` and Ledger's bearer token. See the [local API](docs/API.md) for native HTTP routes.
 
@@ -159,7 +174,7 @@ All of these are optional: with the hub or Faustus away, every local feature sti
 | --- | --- |
 | `server/` | Express API, SQLite access, mail engine and parser, scheduler, receivables, reports, forecast, MCP bridge, family client |
 | `server/hoard-commons/`, `server/hoard-link.js` | Vendored shared code of the Hoard family (money, dates, guard, MCP bridge); do not edit here |
-| `client/` | React 19 + Vite + Tailwind v4 (Resumen, Movimientos, Cuentas, Categorías, Importar, Informes, Compartidos, Previsión, Correo, Suscripciones, Cobros, Ajustes) |
+| `client/` | React 19 + Vite + Tailwind v4 (summary, movements, shared, import, mail, accounts, categories, forecast, subscriptions, invoices, savings, reports, settings) |
 | `shared/` | Code used by both server and client (`money.js`) |
 | `scripts/` | `launch.mjs`, `dev.mjs` |
 | `tests/` | `node:test` suites |

@@ -7,9 +7,23 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 `dock/changed` refreshes the mounted views without a page reload. Existing pending form fields are retained by the app's refresh handlers. The standalone interface continues to use its normal routes and controls. The Dock tools are exposed through the host's `app_view` and `app_act`.
 
 
+## El dinero de cada día
+
+`cash_line` y `GET /api/cash?days=30|90|180|365` dan el saldo día a día desde hoy en la divisa del libro. Cuentan las cuentas que no son de ahorro (o las elegidas), las suscripciones, los cargos e ingresos que se repiten, las facturas por cobrar, los papeles de Kafka con importe y la media diaria de gasto de los últimos tres meses. Un papel que ha llegado sustituye a la estimación del mismo comercio si cae a veinte días o menos. La respuesta trae `lowest` (el día más bajo), `short_from` (el primer día bajo el colchón), `missing_cents`, `ways` (cobrar lo atrasado o traer de otra cuenta), `events` con su `uri` y `paid_papers`, los papeles que ya tienen su pago en el libro. `scenario_id` añade un escenario sobre la misma línea. Para contestar «¿llego a fin de mes?» o «¿puedo permitirme esto?», esta es la herramienta.
+
+`cash_settings` y `/api/cash/settings` guardan el colchón, las cuentas que se miran y si se cuenta el gasto diario. `POST /api/cash/papers/close` cierra en Kafka un papel ya pagado. Si va a faltar dinero, la agenda de la familia recibe el día y cuánto falta. No hace falta modelo.
+
+## Deshacer
+
+Cada cambio, venga de la página o de un asistente, se puede devolver: `undo_list` enseña los últimos y `undo_change` devuelve uno. Si lo mismo ha cambiado después, contesta con un conflicto y no toca nada. Lo que sale de Ledger (un correo enviado, una lectura del buzón, un papel cerrado en Kafka) no entra. `GET /api/undo` y `POST /api/undo` hacen lo mismo desde la página, en Ctrl Z.
+
+## Propuestas
+
+Con `_mode: "propose"`, las herramientas que crean, cambian o borran movimientos, categorías y presupuestos, suscripciones, cobros y escenarios no escriben: dejan una propuesta que la persona decide campo a campo donde lo lee, o en la barra de arriba si es algo nuevo. `proposal_open`, `proposal_add` y `proposal_ready` sirven para una propuesta con varios cambios y su porqué; `proposal_get` dice en qué quedó.
+
 ## Objetivos de ahorro
 
-`savings_goals` lista los objetivos o devuelve uno con su historial. `savings_goal_create` fija un importe y una moneda, `savings_goal_update` cambia el objetivo o lo archiva, y `savings_goal_contribute` registra aportaciones positivas y retiradas negativas. El progreso y la aportación mensual estimada se devuelven en céntimos. La misma función está en Objetivos de ahorro y en `/api/savings-goals`.
+`savings_goals` lista los objetivos o devuelve uno con su historial. `savings_goal_create` fija un importe y una moneda, `savings_goal_update` cambia el objetivo o lo archiva, y `savings_goal_contribute` registra aportaciones positivas y retiradas negativas. El progreso y la aportación mensual estimada se devuelven en céntimos. La misma función está en Por venir > Ahorro y en `/api/savings-goals`.
 
 ## Próximos vencimientos
 
@@ -41,7 +55,7 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 ## Categorías y recibos
 
-`category_trend` y `GET /api/reports/category` siguen una categoría (con sus subcategorías) mes a mes: gasto neto, mismo mes del año anterior, media de los meses completos, mes más alto y principales comercios, por moneda. Informes lo dibuja en «Una categoría en doce meses» y el copiloto recibe la serie que está en pantalla.
+`category_trend` y `GET /api/reports/category` siguen una categoría (con sus subcategorías) mes a mes: gasto neto, mismo mes del año anterior, media de los meses completos, mes más alto y principales comercios, por moneda. La página lo dibuja en el detalle de la categoría y el copiloto recibe la serie que está en pantalla.
 
 `explain_charge` y `GET /api/charges/explain` comparan un cargo con el último aceptado del mismo comercio. Aceptan `tx_id`, `merchant` o el `message_id` de un recibo en revisión del correo. Si la nota, el correo o los documentos vinculados traen kWh, m³, GB o el periodo facturado, reparten la diferencia entre consumo y precio por unidad. También dan los días entre cargos, el importe de hace un año y lo habitual. Cuando los datos no dicen la causa, la respuesta lo indica. Está en la ficha del movimiento y en la revisión del correo.
 

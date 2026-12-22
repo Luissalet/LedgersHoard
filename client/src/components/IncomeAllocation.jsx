@@ -71,10 +71,10 @@ export default function IncomeAllocation({ entry, onChanged }) {
               busy={busy} onApply={(amount) => apply(invoice, amount)}>
               <div className="min-w-0">
                 <a className="k-link font-semibold text-left" href={invoice.path}>
-                  {invoice.client}{invoice.reference && ` · ${invoice.reference}`}
+                  {[invoice.client, invoice.reference].filter(Boolean).join(", ")}
                 </a>
                 {invoice.concept && <div className="h-sub">{invoice.concept}</div>}
-                <div className="h-sub">{invoice.remaining_amount} {en ? "outstanding" : "por cobrar"} · {dateLabel(invoice.due_date)}</div>
+                <div className="h-sub">{invoice.remaining_amount} {en ? "outstanding" : "por cobrar"}, {dateLabel(invoice.due_date)}</div>
               </div>
             </ApplyPaymentAmount>)}
           </ul>}

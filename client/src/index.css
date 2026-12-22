@@ -345,3 +345,11 @@
 @media (max-width: 760px) { .k-escena { width: 158px; } }
 .k-link.hoard-uri { display: inline; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; text-decoration: underline; text-decoration-color: var(--hoard-tinta-off); }
 @media (max-width: 760px) { .k-lista > .k-fila-c > .h-crece { min-width: 60%; } }
+.k-chips > .h-campo { height: 24px; }
+@media (max-width: 760px) { .k-chips > .h-campo { height: 40px; } }
+.k-espera-b { box-shadow: none; gap: 6px; }
+.k-espera { background: var(--hoard-pasar); border-radius: var(--hoard-r2); padding: 0 12px 10px; }
+.k-espera + .k-espera { margin-top: 8px; }
+.k-espera .k-prop-bar { border: 0; background: none; padding: 9px 0 6px; }
+.k-espera .k-prop { margin: 0 0 6px; }
+.k-espera kbd { display: none; }

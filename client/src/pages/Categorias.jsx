@@ -178,7 +178,7 @@ export default function Categorias() {
       ) : id && <Missing onClose={() => choose("")} />}>
       <Records label="Categorías" rows={rows} id={id} onChoose={choose} kind="category" type="data" titleOf={(c) => c.name} menu={menu} groupOf={(c) => (c.archived ? "Archivadas" : c.kind === "expense" ? "Gastos" : "Ingresos")} dim={(c) => c.archived}
         columns={[
-          { key: "name", name: "Categoría", own: true, cell: (c) => <span className="k-corta k-con-punto" style={c.child ? { paddingLeft: 18 } : undefined}><i className="k-punto" style={{ background: c.color || "var(--hoard-tinta-off)" }} />{c.name}</span> },
+          { key: "name", name: "Categoría", own: true, cell: (c) => <span className="k-corta k-con-punto" style={c.child ? { paddingLeft: 18 } : undefined}><i className="k-punto" style={{ background: c.color || "var(--hoard-tinta-off)" }} /><span translate="no">{c.name}</span></span> },
           { key: "month", name: "Este mes", cls: "h-num num", width: 140, narrow: 96, cell: (c) => (amount(c) ? <span className={spent.get(c.id)?.over ? "k-malo" : ""}>{formatCents(amount(c), symbol)}</span> : "") },
           { key: "budget", name: "Presupuesto", cls: "h-num", width: 150, narrow: 110, cell: (c) => <BudgetCell category={c} onSave={update} symbol={symbol} /> },
           { key: "bar", name: "", cls: "k-dk", width: 180, cell: (c) => { const l = spent.get(c.id); return l?.budget ? <span className={`k-gasto ${l.over ? "k-pasa" : ""}`} style={{ display: "block" }}><span style={{ width: `${Math.min(100, (l.spent / l.budget) * 100)}%` }} /></span> : null; } },

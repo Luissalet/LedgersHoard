@@ -43,7 +43,7 @@ export default function FamilyDocumentSearch({ docs = [], disabled, onLink, onSe
     {searching && <p className="h-sub" role="status">{en ? "Looking in the other apps…" : "Buscando en las otras aplicaciones…"}</p>}
     {error === "search" && <p className="expense" role="alert">{en ? "The central memory could not answer. Search again to retry." : "La memoria central no ha podido contestar. Vuelve a buscar para reintentar."}</p>}
     {error === "link" && <p className="expense" role="alert">{en ? "Could not link the document. Try again." : "No se pudo vincular el justificante. Vuelve a intentarlo."}</p>}
-    {linked && <p className="h-sub break-words" role="status">{en ? "Linked" : "Vinculado"} · {linked}</p>}
+    {linked && <p className="h-sub break-words" role="status">{en ? "Linked" : "Unido"}: {linked}</p>}
     {answer?.cached && <p className="h-sub" role="status">{en ? "Showing results from an earlier search." : "Se muestran los resultados de una búsqueda anterior."}</p>}
     {answer && (answer.items.length ? <ul>
       {answer.items.map((doc) => {

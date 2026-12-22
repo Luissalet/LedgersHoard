@@ -41,7 +41,7 @@ function Tags({ value, onChange }) {
   return (
     <div className="k-chips">
       {value.map((tag) => <span key={tag} className="h-ins" translate="no">{tag}<button type="button" className="k-quita" aria-label={`Quitar etiqueta ${tag}`} onClick={() => onChange(value.filter((t) => t !== tag))}><Icon16 n="x" size={11} /></button></span>)}
-      <input className="h-campo" style={{ width: value.length ? 110 : "100%", height: 24 }} value={text} maxLength={40} placeholder="Añadir" aria-label="Nueva etiqueta" list="ledger-tags"
+      <input className="h-campo" style={{ width: value.length ? 110 : "100%", minHeight: 24 }} value={text} maxLength={40} placeholder="Añadir" aria-label="Nueva etiqueta" list="ledger-tags"
         onChange={(e) => setText(e.target.value)} onBlur={add} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } if (e.key === "Backspace" && !text && value.length) onChange(value.slice(0, -1)); }} />
     </div>
   );

@@ -3,6 +3,7 @@ import { useApp } from "../context.js";
 import { formatCents } from "../format.js";
 import { english } from "../i18n.js";
 import { Icon16 } from "./kit.jsx";
+import { Waiting } from "./ProposalMarks.jsx";
 
 // The five places of the window, each with the pages that belong to it.
 export const SECTIONS = [
@@ -32,6 +33,7 @@ function TopBar({ title, side }) {
         <Icon16 n="buscar" /><span className="h-crece k-corta">Buscar o hacer</span><kbd className="h-tecl">Ctrl K</kbd>
       </button>
       <div className="k-fin">
+        <Waiting />
         <button type="button" className="h-btn h-btn-0 h-btn-i k-solo-m" onClick={openPalette} aria-label="Buscar o hacer"><Icon16 n="buscar" /></button>
         <button type="button" className="h-btn h-btn-0 h-btn-i" disabled={!last} onClick={undoLast} style={{ boxShadow: "none" }}
           aria-label="Deshacer" title={last ? `Deshacer: ${last.label}` : "Deshacer"}><Icon16 n="deshacer" /></button>
