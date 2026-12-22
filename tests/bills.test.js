@@ -66,6 +66,17 @@ test("a bill closes when its payment enters the ledger, and asks again when that
   assert.deepEqual((await s.run("mail_bills")).bills, [], "one that was dropped does not come back with the next reminder");
 });
 
+test("two invoices for the same amount are two, and one payment closes one", async (t) => {
+  const s = await setup(t);
+  const asks = (id, ref, daysAgo) => mail(id, PRINTER, `Factura ${ref}`, `Hola:\n\nTe adjunto la factura ${ref}. Son 60,00 euros, por transferencia, antes del ${long(19)}.\n\nGracias`, daysAgo);
+  await s.scan(asks("one", "F-2026/0101", 5), asks("two", "F-2026/0102", 4), asks("again", "F-2026/0101", 1));
+  assert.deepEqual((await s.run("mail_bills")).bills.map((b) => b.order_ref).sort(), ["F-2026/0101", "F-2026/0102"]);
+  await s.run("add_entry", { amount: "-60", date: day(0), account: "Banco", counterparty: "Imprenta Dosmares" });
+  assert.equal((await s.run("mail_bills")).bills.length, 1);
+  await s.run("add_entry", { amount: "-60", date: day(0), account: "Banco", counterparty: "Imprenta Dosmares" });
+  assert.deepEqual((await s.run("mail_bills")).bills, []);
+});
+
 test("a bill filed in Kafka is told once, by its paper", async (t) => {
   const s = await setup(t);
   await s.scan(bill(), reminder());

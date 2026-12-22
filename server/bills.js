@@ -15,8 +15,9 @@ const save = (r, patch) => {
   db().prepare("UPDATE mail_messages SET state = ?, facts = ?, entry_id = ? WHERE message_id = ?").run(next.state, JSON.stringify(next.facts), next.entry_id ?? null, r.message_id);
   return next;
 };
-const sameBill = (a, b) => (a.order_ref && a.order_ref === b.order_ref)
-  || (a.amount_cents != null && a.amount_cents === b.amount_cents && Math.abs(daysBetween(a.due_date, b.due_date)) <= 10);
+/** By their number when both say it: two invoices of one shop may ask for the same amount on the same day. */
+const sameBill = (a, b) => (a.order_ref && b.order_ref ? a.order_ref === b.order_ref
+  : a.amount_cents != null && a.amount_cents === b.amount_cents && Math.abs(daysBetween(a.due_date, b.due_date)) <= 10);
 
 /** An earlier mail about the same bill: a reminder is not another bill. */
 export function knownBill(facts, message_id) {
@@ -28,18 +29,20 @@ export function completeBill(bill, facts) {
   return save(bill, { facts: { ...bill.facts, amount_cents: facts.amount_cents ?? bill.facts.amount_cents, currency: facts.currency || bill.facts.currency, due_date: facts.due_date || bill.facts.due_date } });
 }
 
-/** The movement that pays it: its amount and its merchant (or its number in the note), from the mail to some weeks after the day. */
+/** The movement that pays it: its amount and its merchant (or its number in the note), from the mail to some weeks after the day.
+ *  One that already paid another bill does not pay this one too. */
 function paymentOf(bill) {
   const { amount_cents, merchant, due_date, order_ref, mail_date } = bill.facts;
   if (amount_cents == null || !merchant) return null;
-  const rows = db().prepare("SELECT id, counterparty, note FROM entries WHERE amount_cents = ? AND date BETWEEN ? AND ? AND transfer_id IS NULL ORDER BY date")
-    .all(-amount_cents, addDays(mail_date || bill.ts.slice(0, 10), -3), addDays(due_date, PAID_AFTER));
+  const rows = db().prepare("SELECT id, counterparty, note FROM entries WHERE amount_cents = ? AND date BETWEEN ? AND ? AND transfer_id IS NULL AND id NOT IN (SELECT entry_id FROM mail_messages "
+    + "WHERE kind = 'bill' AND entry_id IS NOT NULL AND message_id <> ? AND json_extract(facts, '$.same_bill_as') IS NULL) ORDER BY date")
+    .all(-amount_cents, addDays(mail_date || bill.ts.slice(0, 10), -3), addDays(due_date, PAID_AFTER), bill.message_id);
   return rows.find((e) => merchantMatches(merchant, e.counterparty) || (order_ref && `${e.counterparty} ${e.note}`.toUpperCase().includes(order_ref))) || null;
 }
 
 /** Bills whose payment is in the ledger close; one whose payment was deleted asks again. */
 export function settleBills() {
-  for (const bill of all("state = 'duplicate' AND entry_id IS NOT NULL AND entry_id NOT IN (SELECT id FROM entries)")) {
+  for (const bill of all("state = 'duplicate' AND entry_id IS NOT NULL AND entry_id NOT IN (SELECT id FROM entries) AND json_extract(facts, '$.same_bill_as') IS NULL")) {
     const { duplicate_of: _of, duplicate_reason: _why, ...facts } = bill.facts;
     save(bill, { state: UNPAID, entry_id: null, facts });
   }
@@ -53,9 +56,14 @@ export function settleBills() {
   }
 }
 
-/** The same bill already filed in Kafka: the paper tells it better (the day, the document, how to pay). */
-export const filedAsPaper = (facts, papers) => facts.amount_cents != null && (papers || []).some((p) => p.amount_cents === facts.amount_cents && Math.abs(daysBetween(p.date, facts.due_date)) <= 20
-  && [p.issuer, p.title].some((name) => name && (merchantMatches(facts.merchant, name) || merchantMatches(name, facts.merchant))));
+/** The same bill already filed in Kafka: the paper tells it better (the day, the document, how to pay). A paper tells one bill, so
+ *  it leaves the list. */
+export function filedAsPaper(facts, papers) {
+  const at = facts.amount_cents == null ? -1 : papers.findIndex((p) => p.amount_cents === facts.amount_cents && Math.abs(daysBetween(p.date, facts.due_date)) <= 20
+    && [p.issuer, p.title].some((name) => name && (merchantMatches(facts.merchant, name) || merchantMatches(name, facts.merchant))));
+  if (at >= 0) papers.splice(at, 1);
+  return at >= 0;
+}
 
 /** Bills still to be paid, the first day first. */
 export function unpaidBills({ today = todayLocal() } = {}) {

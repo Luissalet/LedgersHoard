@@ -48,14 +48,16 @@ export async function readPapers({ fresh = false } = {}) {
   return { ok: true, ...setSetting(PAPERS, { at: new Date().toISOString(), items }) };
 }
 
-/** The movement that already paid a paper: the one that carries it, or one alone with its amount, near its date and of its issuer. */
-function paidBy(paper) {
+/** The movement that already paid a paper: the one that carries it, or one alone with its amount, near its date and of its issuer.
+ *  `taken`: movements that paid another charge of the same kind and amount; the second instalment is not paid by the first one's. */
+const chargeOf = (id, paper) => `${id} ${paper.kind} ${paper.amount_cents}`;
+function paidBy(paper, taken = new Set()) {
   if (paper.doc_id) {
-    const own = db().prepare("SELECT id FROM entries WHERE docs LIKE ? AND amount_cents < 0 AND date >= ? ORDER BY date DESC LIMIT 1").get(`%hoard://kafka/document/${paper.doc_id}"%`, addDays(paper.date, -PAID_WITHIN));
+    const own = db().prepare("SELECT id FROM entries WHERE docs LIKE ? AND amount_cents < 0 AND date >= ? ORDER BY date DESC").all(`%hoard://kafka/document/${paper.doc_id}"%`, addDays(paper.date, -PAID_WITHIN)).find((e) => !taken.has(chargeOf(e.id, paper)));
     if (own) return own.id;
   }
   const near = db().prepare("SELECT id, counterparty, note FROM entries WHERE amount_cents = ? AND date BETWEEN ? AND ? AND transfer_id IS NULL").all(-paper.amount_cents, addDays(paper.date, -PAID_WITHIN), addDays(paper.date, 15))
-    .filter((e) => [paper.issuer, paper.title].some((name) => name && (merchantMatches(e.counterparty, name) || merchantMatches(name, e.counterparty))));
+    .filter((e) => !taken.has(chargeOf(e.id, paper)) && [paper.issuer, paper.title].some((name) => name && (merchantMatches(e.counterparty, name) || merchantMatches(name, e.counterparty))));
   return near.length === 1 ? near[0].id : null;
 }
 /** One charge told twice by its paper counts once: a renewal beside its payment, and a fine beside its reduced price while that lasts. */
@@ -132,7 +134,7 @@ export async function cashLine(input = {}, { today = todayLocal() } = {}) {
   let events = [...subs, ...again.lines, ...invoices, ...income];
 
   const papers = how === "off" ? { ok: true, off: true, at: null, items: [] } : await readPapers({ fresh: how === "fresh" });
-  const paid = []; const filed = [];
+  const paid = [], filed = [], taken = new Set();
   // what is known for sure takes the place of the estimate of the same merchant around that day
   const takeEstimate = (date, names) => {
     const twin = events.filter((e) => e.amount_cents < 0 && !e.paper && Math.abs(daysBetween(e.date, date)) <= SAME_CHARGE_DAYS && names.some((n) => n && (merchantMatches(e.label, n) || merchantMatches(n, e.label))))
@@ -142,17 +144,19 @@ export async function cashLine(input = {}, { today = todayLocal() } = {}) {
   };
   for (const line of notedLines(accounts.map((a) => a.id), first, to)) filed.push({ ...line, ...(line.amount_cents < 0 ? takeEstimate(line.date, [line.label]) : {}) });
   const alreadyNoted = filed.length;
-  for (const paper of papers.items) {
+  for (const paper of [...papers.items].sort((a, b) => a.date.localeCompare(b.date))) {
     if (paper.currency !== currency || paper.date > to || paper.date < addDays(today, -PAID_WITHIN)) continue;
-    const entry = paidBy(paper);
+    const entry = paidBy(paper, taken);
+    if (entry) taken.add(chargeOf(entry, paper));
     const line = { kind: "paper", label: paper.issuer || paper.title, title: paper.title, date: paper.date < first ? first : paper.date, due: paper.date, amount_cents: -paper.amount_cents, source: paper.id, uri: paperUri(paper), path: paperUri(paper) };
     if (entry) { paid.push({ id: paper.id, title: paper.title, amount_cents: paper.amount_cents, date: paper.date, uri: line.uri, tx_id: entry }); continue; }
     if (toldTwice(paper, papers.items, today)) continue;
     filed.push({ ...line, paper: true, ...takeEstimate(paper.date, [paper.issuer, paper.title]) });
   }
   const papersCounted = filed.length - alreadyNoted;
+  const papersLeft = [...papers.items];                 // each paper tells one bill
   for (const { message_id, facts } of unpaidBills({ today })) {
-    if (facts.amount_cents == null || (facts.currency || "EUR") !== currency || facts.due_date > to || filedAsPaper(facts, papers.items)) continue;
+    if (facts.amount_cents == null || (facts.currency || "EUR") !== currency || facts.due_date > to || filedAsPaper(facts, papersLeft)) continue;
     filed.push({ kind: "bill", label: facts.merchant, date: facts.due_date < first ? first : facts.due_date, due: facts.due_date, amount_cents: -facts.amount_cents, source: `bill:${message_id}`, path: "#/correo", ...takeEstimate(facts.due_date, [facts.merchant]) });
   }
   events.push(...filed);

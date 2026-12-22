@@ -138,3 +138,14 @@ test("looking at the line is not a change to undo", async (t) => {
   await s.run("cash_settings", { cushion: "100" });
   assert.equal((await s.run("undo_list")).steps[0].label, "cash_settings", "what one sets is");
 });
+
+test("a payment settles one instalment, not the next one of the same amount", async (t) => {
+  const course = { kind: "payment", amount: 60, doc_id: "d_curso", document: { issuer: "Escuela Aldaba" } };
+  const s = await setup(t, [{ id: "dl_p2", title: "Segundo plazo", date: "2027-01-30", ...course }, { id: "dl_p1", title: "Primer plazo", date: "2027-01-15", ...course }]);
+  updateCashSettings({ daily: false });
+  const { entry } = await s.run("add_entry", { amount: "-60", date: "2026-12-21", account: "Banco", counterparty: "Escuela Aldaba" });
+  const seen = async () => { const cash = await s.line(); return [cash.paid_papers.map((p) => p.id), cash.events.map((e) => e.source)]; };
+  assert.deepEqual(await seen(), [["dl_p1"], ["dl_p2"]]);
+  await s.run("tx_attach_doc", { tx_id: entry.id, doc_ref: "hoard://kafka/document/d_curso" });
+  assert.deepEqual(await seen(), [["dl_p1"], ["dl_p2"]], "also when the movement carries the document");
+});

@@ -95,7 +95,7 @@ export function agendaItems(from, to, _sphere = "", { today = todayLocal(), lang
       detail: overdue ? `${amount}, ${en ? "due on" : "venció el"} ${invoice.due_date}` : amount });
   }
   // bills a mail asks to pay; the ones filed as a paper are already on the agenda with it
-  const papers = getSetting("cash.papers", null)?.items;
+  const papers = [...(getSetting("cash.papers", null)?.items || [])];
   for (const { message_id, facts } of unpaidBills({ today })) {
     const late = facts.due_date < today;
     if (!(inRange(facts.due_date, from, to) || (late && inRange(today, from, to))) || filedAsPaper(facts, papers)) continue;
