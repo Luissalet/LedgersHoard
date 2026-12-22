@@ -309,7 +309,7 @@
             "en": "Reads the receipt and records the payment"
           },
           "time": "seconds",
-          "quality": "good"
+          "quality": "guess"
         },
         {
           "type": "table/csv",
