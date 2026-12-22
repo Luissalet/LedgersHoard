@@ -35,6 +35,7 @@ test("the statement gives the euros, whichever of the two comes first", async ()
   assert.equal(bread.counterparty, "Panadería Sol");
   assert.equal(engine.reviewQueue().length, 0);
   const kept = engine.getMail("<fx-1@test>");
+  assert.deepEqual(db().prepare("SELECT merchant, amount_cents, currency, period FROM subscriptions").all().map((r) => ({ ...r })), [{ merchant: "Example Cloud", amount_cents: 2000, currency: "USD", period: "monthly" }]);
   assert.deepEqual([kept.state, kept.entry_id, kept.facts.rate, kept.facts.amount_cents], ["recorded", cloud.id, 0.921, 2000]);
 
   await bank("08/11/2026;EXAMPLE CLOUD SAN FRANCISCO;-18,51");
