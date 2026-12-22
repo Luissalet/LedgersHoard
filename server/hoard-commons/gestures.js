@@ -99,6 +99,9 @@ function when(iso) {
   if (days === 1) return (lang() === 'es' ? 'ayer, ' : 'yesterday, ') + hour;
   return d.toLocaleDateString(lang(), { day: 'numeric', month: 'short', ...(Math.abs(days) > 300 ? { year: 'numeric' } : {}) });
 }
+/** What an app says of a thing, as it is read: its parts with commas and its days as days. */
+const inWords = (text) => String(text || '').replace(/\s+/g, ' ').trim().split(' · ').map((x) => (/^\d{4}-\d\d-\d\d$/.test(x)
+  ? new Date(x + 'T12:00').toLocaleDateString(lang(), { day: 'numeric', month: 'short', ...(x.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' }) }) : x)).join(', ');
 const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600); return (h ? h + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };
 
 // ------------------------------------------------------------------------------------------------------------ small tools
@@ -960,6 +963,15 @@ class HoardCompare extends HTMLElement {
   attributeChangedCallback(name, before, after) { if (before === after || !this.isConnected) return; if (name === 'before' || name === 'after') this.#data = null; this.#go(); }
   set data(value) { this.#data = value; if (this.isConnected) this.#go(); }
   get data() { return this.#data; }
+  // every element has methods called `before` and `after`, so a framework that looks for a property of that name gives the two versions here
+  set before(value) { this.#side('before', value); }
+  get before() { return (...nodes) => Element.prototype.before.apply(this, nodes); }
+  set after(value) { this.#side('after', value); }
+  get after() { return (...nodes) => Element.prototype.after.apply(this, nodes); }
+  #side(name, value) {
+    if (value === undefined || typeof value === 'function') return; if (typeof value === 'string' && /^hoard:/i.test(value)) { this.setAttribute(name, value); return; }
+    const other = name === 'before' ? 'after' : 'before'; this.#data = { [other]: this.getAttribute(other), ...this.#data, [name]: value }; if (this.isConnected) this.#go();
+  }
   get result() { return this.#view?.result || null; }
   get merged() { return this.#view ? this.#view.merged : null; }
   next() { return this.#view?.next(); }
@@ -1357,7 +1369,7 @@ export function preview(what, options = {}) {
     const paintCard = () => {
       if (mine !== turn) return;
       if (one && one.title && !thing.title) { thing.title = one.title; name.textContent = one.title; }
-      if (one && one.summary && !sub.textContent) sub.textContent = one.summary;
+      if (one && one.summary && !sub.textContent) sub.textContent = inWords(one.summary);
       const from = one && one.made_from;
       card.replaceChildren(...[
         row(t('what'), both(one?.type_label) || typeName(type)), ...facts.map((f) => row(both(f.label), both(f.value))),
@@ -1497,7 +1509,7 @@ export function palette({ things = null, query = '', form = null, into = null, o
     const text = input.value.trim(); const out = way ? [{ id: 'back', group: t('goto'), title: wayText(), detail: wayFrom(), icon: 'previous', keys: BACK_KEYS(), keywords: 'volver atras regresar anterior back return', weight: on.length ? -1 : 20, run: goBack }] : []; const one = on.length === 1 ? on[0] : null; const movable = on.filter((x) => x.uri || x.path || x.text || x.url);
     if (only) return only;
     const said = new Set(plans.map((p) => p.id + (p.into?.uri || '')));
-    plans.forEach((p, i) => out.push({ ...planRow(p, { things: on.length ? on : null }), always: true, weight: 62 - i * 3 }));
+    plans.forEach((p, i) => out.push({ ...planRow(p, { things: on.length && (!p.with || p.guessed || on.some((x) => x.uri === p.with.uri)) ? on : null }), always: true, weight: 62 - i * 3 }));
     // Used first in each group; what was never tried behind it, in sight. The first few of each, and the rest at a press.
     for (const g of on.length && goals ? goals : []) {
       const used = g.plans.some((p) => p.used); const list = g.plans.filter((p) => !said.has(p.id + (p.into?.uri || ''))); const cut = text || spread.has(g.id) || list.length <= 5 ? list.length : 4;
@@ -1557,7 +1569,7 @@ export function palette({ things = null, query = '', form = null, into = null, o
     input.hidden = true; listing.replaceWith(f); asking = f; f.querySelector('.h-campo,.h-sel')?.focus();
   };
   const nameOf = (f) => { const [a, b] = f.split('/'); return b ? b.toUpperCase() : typeName(a); };
-  const foundRow = (x, detail, updated, more) => ({ id: 'thing:' + x.uri, uri: x.uri, group: t('found'), title: x.title || x.uri, detail: [appName(x.app), String(detail || '').replace(/\s+/g, ' ')].filter(Boolean).join(', '), after: updated ? when(updated) : '', icon: x.type || x.kind, always: true, weight: 0,
+  const foundRow = (x, detail, updated, more) => ({ id: 'thing:' + x.uri, uri: x.uri, group: t('found'), title: x.title || x.uri, detail: [appName(x.app), inWords(detail)].filter(Boolean).join(', '), after: updated ? when(updated) : '', icon: x.type || x.kind, always: true, weight: 0,
     run: () => openThing(x), alt: { title: t('look'), keys: t('space'), run: () => preview(x) }, thing: x, ...more });
   /** The passage that answers, on one line, its found words lit and in sight. */
   const passage = ({ text, marks = [], before, after }) => {
@@ -1598,6 +1610,7 @@ export function palette({ things = null, query = '', form = null, into = null, o
     else if ((key === 'home' || key === 'end') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); moved = stepped = true; if (rows.length) active = key === 'home' ? 0 : rows.length - 1; marker(); }
     else if (key === 'tab') { e.preventDefault(); const starts = rows.map((r, i) => (i === 0 || groupOf(rows[i - 1]) !== groupOf(r) ? i : -1)).filter((i) => i >= 0); if (!starts.length) return; const now = starts.filter((i) => i <= active).length - 1; active = starts[(now + (e.shiftKey ? -1 : 1) + starts.length) % starts.length]; moved = true; marker(); }
     else if (key === 'enter') { e.preventDefault(); pick(active, e.shiftKey); }
+    else if (key === ' ' && !input.value && !stepped && on.length === 1 && !e.altKey) { e.preventDefault(); if (!e.repeat) preview(on[0]); }                    // nothing written yet: Space looks at what is in front
     else if (key === ' ' && (e.altKey || stepped) && rows[active]?.thing) { e.preventDefault(); if (!e.repeat) preview(rows[active].thing); }              // the arrows left the text: Space looks
     else if (key === 'backspace' && !input.value && on.length) drop();
     else if (e.target !== input && key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) input.focus();
