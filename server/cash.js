@@ -57,6 +57,14 @@ function paidBy(paper) {
     .filter((e) => [paper.issuer, paper.title].some((name) => name && (merchantMatches(e.counterparty, name) || merchantMatches(name, e.counterparty))));
   return near.length === 1 ? near[0].id : null;
 }
+/** One charge told twice by its paper counts once: a renewal beside its payment, and a fine beside its reduced price while that lasts. */
+function toldTwice(paper, all, today) {
+  const same = paper.doc_id ? all.filter((p) => p !== paper && p.doc_id === paper.doc_id) : [];
+  const lasts = (p) => p.kind === "fine_discount" && (p.date >= today || !!paidBy(p));
+  if (paper.kind === "renewal") return same.some((p) => p.kind === "payment" && p.amount_cents === paper.amount_cents && Math.abs(daysBetween(p.date, paper.date)) <= SAME_CHARGE_DAYS);
+  if (paper.kind === "fine_discount") return !lasts(paper) && same.some((p) => p.kind === "payment");
+  return paper.kind === "payment" && same.some((p) => lasts(p) && p.amount_cents < paper.amount_cents);
+}
 const paperUri = (paper) => `hoard://kafka/deadline/${encodeURIComponent(paper.id)}`;
 
 // ------------------------------------------------------------------ what repeats
@@ -129,6 +137,7 @@ export async function cashLine(input = {}, { today = todayLocal() } = {}) {
     const entry = paidBy(paper);
     const line = { kind: "paper", label: paper.issuer || paper.title, title: paper.title, date: paper.date < first ? first : paper.date, due: paper.date, amount_cents: -paper.amount_cents, source: paper.id, uri: paperUri(paper), path: paperUri(paper) };
     if (entry) { paid.push({ id: paper.id, title: paper.title, amount_cents: paper.amount_cents, date: paper.date, uri: line.uri, tx_id: entry }); continue; }
+    if (toldTwice(paper, papers.items, today)) continue;
     const twin = events.filter((e) => e.amount_cents < 0 && !e.paper && Math.abs(daysBetween(e.date, paper.date)) <= SAME_CHARGE_DAYS && [paper.issuer, paper.title].some((n) => n && (merchantMatches(e.label, n) || merchantMatches(n, e.label))))
       .sort((a, b) => Math.abs(daysBetween(a.date, paper.date)) - Math.abs(daysBetween(b.date, paper.date)))[0];
     if (twin) events = events.filter((e) => e !== twin);

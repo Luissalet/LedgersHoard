@@ -48,6 +48,20 @@ test("a paper takes the place of the estimate of the same charge, and only that"
   assert.equal(cash.papers.count, 2);
 });
 
+test("a charge its paper tells twice counts once", async (t) => {
+  const seguro = { doc_id: "d_seg", document: { issuer: "Mutua Alborada" }, amount: 312.4 }; const multa = { doc_id: "d_multa", document: { issuer: "Ayuntamiento de Valmora" } };
+  const s = await setup(t, [
+    { id: "dl_ren", kind: "renewal", title: "Renovación de Mutua Alborada", date: "2027-02-20", ...seguro }, { id: "dl_pago", kind: "payment", title: "Pago de Mutua Alborada", date: "2027-02-20", ...seguro },
+    { id: "dl_pronto", kind: "fine_discount", title: "Pronto pago", date: "2027-01-04", amount: 45, ...multa }, { id: "dl_multa", kind: "payment", title: "Pago de la multa", date: "2027-01-28", amount: 90, ...multa },
+    { id: "dl_p1", kind: "payment", title: "Primer plazo", date: "2027-01-15", amount: 60, doc_id: "d_curso", document: { issuer: "Escuela Aldaba" } }, { id: "dl_p2", kind: "payment", title: "Segundo plazo", date: "2027-01-30", amount: 60, doc_id: "d_curso", document: { issuer: "Escuela Aldaba" } },
+  ]);
+  updateCashSettings({ daily: false });
+  assert.deepEqual((await s.line()).events.map((e) => e.source), ["dl_pronto", "dl_p1", "dl_p2", "dl_pago"], "instalments are two charges");
+  await s.run("add_entry", { amount: "-45", date: "2026-12-21", account: "Banco", counterparty: "Ayuntamiento de Valmora" });
+  const cash = await s.line();
+  assert.deepEqual([cash.events.map((e) => e.source), cash.paid_papers.map((p) => p.id)], [["dl_p1", "dl_p2", "dl_pago"], ["dl_pronto"]], "a fine paid with its discount is over");
+});
+
 test("a paper already paid is not charged twice: it waits to be closed in Kafka", async (t) => {
   const s = await setup(t, [{ id: "dl_1", kind: "payment", title: "Pago de Clínica dental Aroa", date: "2026-12-28", amount: 125, doc_id: "d_1", document: { issuer: "Clínica dental Aroa" } }]);
   const { entry } = await s.run("add_entry", { amount: "-125", date: "2026-12-20", account: "Banco", counterparty: "Clínica dental Aroa" });

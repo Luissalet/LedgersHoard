@@ -65,7 +65,7 @@ export default function SavingsGoals() {
   const menu = (g) => g && [{ label: g.archived ? "Recuperar" : "Archivar", icon: "archivo", run: () => patch(g, { archived: !g.archived }, g.archived ? "Objetivo recuperado." : "Objetivo archivado.") }];
   const rows = [...(goals || [])].sort((a, b) => a.archived - b.archived);
   return (
-    <Page title="Ahorro" wide actions={<button className="h-btn h-btn-1" type="button" onClick={() => setAdding(true)}><Icon16 n="mas" /><span className="k-no-m">Nuevo objetivo</span></button>}
+    <Page title="Ahorro" wide actions={<button className="h-btn h-btn-1" type="button" aria-label="Nuevo objetivo" onClick={() => setAdding(true)}><Icon16 n="mas" /><span className="k-no-m">Nuevo objetivo</span></button>}
       inspector={chosen ? (
         <RecordForm key={chosen.id} id={chosen.id} initial={{ name: chosen.name, target: centsToText(chosen.target_cents), due_date: chosen.due_date || "" }} fields={fields(true)} editor={{ kind: "savings-goal-form" }} busy={busy} title={chosen.name} items={() => menu(chosen)} onClose={() => choose("")}
           onSave={async (values) => !!(await patch(chosen, values))}>

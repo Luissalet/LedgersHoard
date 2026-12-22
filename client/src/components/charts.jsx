@@ -63,7 +63,7 @@ export function CategoryShare({ lines, symbol, hrefOf }) {
       </div>
       <ul className="k-dos-col">{all.map((l) => (
         <li key={l.id || "none"} onMouseEnter={() => setHover(l.id || "none")}>
-          <a className="h-fila k-par" href={hrefOf(l)}><i className="k-punto" style={{ background: l.color || "var(--hoard-tinta-off)" }} /><span className="h-crece" translate={l.id ? "no" : undefined}>{l.name}</span>
+          <a className="h-fila k-par" href={hrefOf(l)}><i className="k-punto" data-look="data" style={{ background: l.color || "var(--hoard-tinta-off)" }} /><span className="h-crece" translate={l.id ? "no" : undefined}>{l.name}</span>
             <span className="num k-t3">{Math.round((l.spent / total) * 100)} %</span><span className="num" style={{ minWidth: 86, textAlign: "right" }}>{formatCents(l.spent, symbol)}</span></a>
         </li>))}</ul>
     </div>

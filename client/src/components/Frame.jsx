@@ -110,7 +110,7 @@ export function SideGroup({ title, children, action }) {
 }
 
 export function SideRow({ href, onClick, here, n, icon, dot, children, alert, own, ...rest }) {
-  const inner = <>{icon && <Icon16 n={icon} />}{dot !== undefined && <i className="k-punto" style={{ background: dot || "var(--hoard-tinta-off)" }} />}
+  const inner = <>{icon && <Icon16 n={icon} />}{dot !== undefined && <i className="k-punto" data-look="data" style={{ background: dot || "var(--hoard-tinta-off)" }} />}
     <span className="h-crece" translate={own ? "no" : undefined}>{children}</span>{n !== undefined && n !== null && <small className={alert ? "k-alerta" : ""}>{n}</small>}</>;
   return href ? <a className="h-fila" href={href} aria-current={here || undefined} {...rest}>{inner}</a>
     : <button type="button" className="h-fila" aria-pressed={!!here} onClick={onClick} {...rest}>{inner}</button>;

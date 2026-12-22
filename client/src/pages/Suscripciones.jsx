@@ -93,7 +93,7 @@ export default function Suscripciones() {
   const live = rows.filter((s) => ORDER[s.status] === 0);
   return (
     <Page title="Suscripciones" wide status={data ? <span>{live.length === 1 ? "1 activa" : `${live.length} activas`}{data.unknown_period > 0 ? `, ${data.unknown_period} sin periodo` : ""}</span> : undefined}
-      actions={<><button type="button" className="h-btn k-no-m" onClick={detect} disabled={busy}>Buscar en los movimientos</button><button type="button" className="h-btn h-btn-1" onClick={() => setAdding(true)}><Icon16 n="mas" /><span className="k-no-m">Añadir</span></button></>}
+      actions={<><button type="button" className="h-btn k-no-m" onClick={detect} disabled={busy}>Buscar en los movimientos</button><button type="button" className="h-btn h-btn-1" aria-label="Añadir" onClick={() => setAdding(true)}><Icon16 n="mas" /><span className="k-no-m">Añadir</span></button></>}
       inspector={chosen ? (
         <RecordForm key={chosen.id} id={chosen.id} initial={formOf(chosen)} fields={fields} editor={{ kind: "subscription-form" }} busy={busy} title={chosen.merchant} items={() => menu(chosen)} onClose={() => choose("")} proposals={proposals}
           onSave={(values) => patch(chosen, values)} foot={<><span className="h-crece" /><a className="h-btn" href={charges(chosen)}>Ver sus cargos</a></>}>

@@ -55,7 +55,7 @@ export default function Cuentas() {
   ].filter((x) => x !== false);
 
   return (
-    <Page title="Cuentas" wide actions={<button type="button" className="h-btn h-btn-1" onClick={() => setCreating(true)}><Icon16 n="mas" /><span className="k-no-m">Nueva cuenta</span></button>}
+    <Page title="Cuentas" wide actions={<button type="button" className="h-btn h-btn-1" aria-label="Nueva cuenta" onClick={() => setCreating(true)}><Icon16 n="mas" /><span className="k-no-m">Nueva cuenta</span></button>}
       inspector={chosen ? (
         <RecordForm key={chosen.id} id={chosen.id} initial={formOf(chosen)} fields={FIELDS} editor={{ kind: "account-form" }} busy={busy} title={chosen.name} items={() => menu(chosen)} onClose={() => choose("")}
           onSave={(values) => patch(chosen, values)} foot={<><span className="h-crece" /><a className="h-btn" href={movements(chosen)}>Ver sus movimientos</a></>}>

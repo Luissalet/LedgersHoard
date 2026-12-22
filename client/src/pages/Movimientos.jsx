@@ -332,11 +332,11 @@ export default function Movimientos() {
                 <tr key={e.id} data-key={e.id} aria-selected={on} tabIndex={e.id === tx || (i === 0 && !rows.some((x) => x.id === tx)) ? 0 : -1} data-hoard-thing={uriOf(e.id)} data-hoard-type="tx" data-hoard-title={label || "Movimiento"}
                   onClick={(event) => choose(e, event)} onContextMenu={(event) => contextMenu(event, e)}>
                   <td className="num">{dateShort(e.date)}</td>
-                  <td><span className="k-corta"><span translate={label ? "no" : undefined}>{label || "Sin concepto"}</span>
+                  <td><span className="k-corta"><span data-look="data" translate={label ? "no" : undefined}>{label || "Sin concepto"}</span>
                     {e.docs?.length > 0 && <Icon16 n="documento" size={13} className="k-t3" />}
                     {e.tags?.filter((t) => t !== "traspaso").slice(0, 2).map((t) => <span key={t} className="h-ins k-dk" translate="no">{t}</span>)}</span>
                     <span className="k-t-doble k-solo-m" translate="no">{e.transfer_id ? e.account_name : e.category_name || e.account_name}</span></td>
-                  <td className="k-dk">{e.transfer_id ? "Traspaso" : e.category_name ? <span className="k-corta"><i className="k-punto" style={{ background: categories.find((c) => c.id === e.category_id)?.color || "var(--hoard-tinta-off)" }} /><span translate="no">{e.category_name}</span></span> : <span className="k-t3">Sin categoría</span>}</td>
+                  <td className="k-dk">{e.transfer_id ? "Traspaso" : e.category_name ? <span className="k-corta"><i className="k-punto" data-look="data" style={{ background: categories.find((c) => c.id === e.category_id)?.color || "var(--hoard-tinta-off)" }} /><span translate="no">{e.category_name}</span></span> : <span className="k-t3">Sin categoría</span>}</td>
                   <td className="k-dk" translate="no">{e.account_name}</td>
                   <td className={`h-num num ${e.amount_cents > 0 && !e.transfer_id ? "income" : ""}`} style={e.transfer_id ? undefined : { color: e.amount_cents > 0 ? undefined : "var(--hoard-tinta)" }}>{formatCents(e.amount_cents, unit(e))}</td>
                 </tr>

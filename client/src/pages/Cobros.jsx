@@ -292,7 +292,7 @@ export default function Cobros() {
   return (
     <Page title="Cobros" wide side={side} tools={<input type="search" className="h-campo h-crece" style={{ maxWidth: 240 }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cliente, referencia o concepto" aria-label="Buscar facturas" />}
       actions={<><MenuButton label="Más" items={[{ label: "Preparar los avisos ahora", icon: "correo", run: check }, { label: "Buscar los cobros en los ingresos", icon: "buscar", run: sweep }, { label: "Plazos y tono de los avisos", icon: "ajustes", run: () => setTerms(true) }]} />
-        <button type="button" className="h-btn h-btn-1" onClick={() => setAdding(true)}><Icon16 n="mas" /><span className="k-no-m">Nueva factura</span></button></>}
+        <button type="button" className="h-btn h-btn-1" aria-label="Nueva factura" onClick={() => setAdding(true)}><Icon16 n="mas" /><span className="k-no-m">Nueva factura</span></button></>}
       inspector={chosen ? (
         <RecordForm key={chosen.id} id={chosen.id} initial={formOf(chosen)} fields={FIELDS} editor={{ kind: "receivable-form" }} busy={busy} title={chosen.client} items={() => menu(chosen)} onClose={() => choose("")} proposals={proposals}
           onSave={async (values) => !!(await act(() => api.receivables.update(chosen.id, trimmed(values)), "Factura guardada."))}

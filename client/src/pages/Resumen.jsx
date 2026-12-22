@@ -27,7 +27,7 @@ export function BudgetBars({ lines, symbol, month }) {
         return (
           <li key={l.id || "none"}>
             <a href={listOf(inMonth(month, { category: l.id || "none" }))}>
-              <i className="k-punto" style={{ background: l.color || "var(--hoard-tinta-off)" }} />
+              <i className="k-punto" data-look="data" style={{ background: l.color || "var(--hoard-tinta-off)" }} />
               <span className="k-corta" translate={l.id ? "no" : undefined}>{l.name}</span>
               <span className={`num ${l.over ? "k-malo" : ""}`}>{formatCents(l.spent, symbol)}</span>
               <span className="num k-t3 k-cat-de">{l.budget != null ? (l.over ? `${formatCents(l.spent - l.budget, symbol)} de más` : `quedan ${formatCents(l.remaining, symbol)}`) : ""}</span>
@@ -137,7 +137,7 @@ export default function Resumen() {
 
   return (
     <Page title="Resumen" side={side} wide notice={cash?.missing_cents > 0 && <div className="h-aviso" role="status"><span className="h-crece num">{cash.short_from === cash.today ? "Ya faltan" : `El ${dateShort(cash.short_from)} faltan`} {formatCents(cash.missing_cents, unit(cash.currency))}</span><a className="h-btn h-btn-0 h-btn-s" href="#/prevision">Ver</a></div>} tools={<MonthPicker value={month} onChange={setMonth} />}
-      actions={<button type="button" className="h-btn h-btn-1" onClick={() => write("gasto")} disabled={!active.length}><Icon16 n="mas" /><span className="k-no-m">Apuntar</span></button>}>
+      actions={<button type="button" className="h-btn h-btn-1" aria-label="Apuntar" onClick={() => write("gasto")} disabled={!active.length}><Icon16 n="mas" /><span className="k-no-m">Apuntar</span></button>}>
       {error && <p className="h-error" role="alert">{error} <button type="button" className="k-link" onClick={() => setTick((t) => t + 1)}>Reintentar</button></p>}
       {!active.length && <Empty text="Empieza por una cuenta" action={<a href="#/cuentas" className="h-btn h-btn-1">Crear cuenta</a>} />}
       {summary && (
@@ -163,7 +163,7 @@ export default function Resumen() {
           <Section title="Lo último" aside={<a href={listOf(inMonth(month))} className="h-btn h-btn-0 h-btn-s">Ver todos</a>}>
             {recent.length ? <ul>{recent.map((e) => (
               <li key={e.id} data-hoard-thing={`hoard://ledger/tx/${e.id}`} data-hoard-type="expense" data-hoard-title={e.counterparty || "Movimiento"}>
-                <a className="h-fila k-par" href={`#/movimientos?tx=${encodeURIComponent(e.id)}`}><span className="num k-dia">{dateShort(e.date)}</span><span className="h-crece" translate={e.counterparty ? "no" : undefined}>{e.counterparty || "Sin concepto"}</span>
+                <a className="h-fila k-par" href={`#/movimientos?tx=${encodeURIComponent(e.id)}`}><span className="num k-dia">{dateShort(e.date)}</span><span className="h-crece" data-look="data" translate={e.counterparty ? "no" : undefined}>{e.counterparty || "Sin concepto"}</span>
                   <span className={`num ${e.amount_cents > 0 && !e.transfer_id ? "income" : ""}`}>{formatCents(e.amount_cents, symbol)}</span></a></li>))}</ul>
               : <Empty text="Todavía no hay movimientos este mes" />}
           </Section>

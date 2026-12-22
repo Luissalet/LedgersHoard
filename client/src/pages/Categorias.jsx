@@ -171,14 +171,14 @@ export default function Categorias() {
   });
   const amount = (c) => { const l = spent.get(c.id); return l ? (c.kind === "expense" ? l.spent : l.earned) : 0; };
   return (
-    <Page title="Categorías" wide actions={<button type="button" className="h-btn h-btn-1" onClick={() => setCreating(true)}><Icon16 n="mas" /><span className="k-no-m">Nueva categoría</span></button>}
+    <Page title="Categorías" wide actions={<button type="button" className="h-btn h-btn-1" aria-label="Nueva categoría" onClick={() => setCreating(true)}><Icon16 n="mas" /><span className="k-no-m">Nueva categoría</span></button>}
       inspector={chosen ? (
         <RecordForm key={chosen.id} id={chosen.id} initial={formOf(chosen)} fields={fields(chosen.id)} editor={{ kind: "category-name" }} busy={busy} title={chosen.name} items={() => menu(chosen)} onClose={() => choose("")} proposals={proposals}
           onSave={(values) => update(chosen, values)} foot={<><span className="h-crece" /><a className="h-btn" href={movements(chosen)}>Ver los de este mes</a></>} />
       ) : id && <Missing onClose={() => choose("")} />}>
       <Records label="Categorías" rows={rows} id={id} onChoose={choose} kind="category" type="data" titleOf={(c) => c.name} menu={menu} groupOf={(c) => (c.archived ? "Archivadas" : c.kind === "expense" ? "Gastos" : "Ingresos")} dim={(c) => c.archived}
         columns={[
-          { key: "name", name: "Categoría", own: true, cell: (c) => <span className="k-corta k-con-punto" style={c.child ? { paddingLeft: 18 } : undefined}><i className="k-punto" style={{ background: c.color || "var(--hoard-tinta-off)" }} /><span translate="no">{c.name}</span></span> },
+          { key: "name", name: "Categoría", own: true, cell: (c) => <span className="k-corta k-con-punto" style={c.child ? { paddingLeft: 18 } : undefined}><i className="k-punto" data-look="data" style={{ background: c.color || "var(--hoard-tinta-off)" }} /><span translate="no">{c.name}</span></span> },
           { key: "month", name: "Este mes", cls: "h-num num", width: 140, narrow: 96, cell: (c) => (amount(c) ? <span className={spent.get(c.id)?.over ? "k-malo" : ""}>{formatCents(amount(c), symbol)}</span> : "") },
           { key: "budget", name: "Presupuesto", cls: "h-num", width: 150, narrow: 110, cell: (c) => <BudgetCell category={c} onSave={update} symbol={symbol} /> },
           { key: "bar", name: "", cls: "k-dk", width: 180, cell: (c) => { const l = spent.get(c.id); return l?.budget ? <span className={`k-gasto ${l.over ? "k-pasa" : ""}`} style={{ display: "block" }}><span style={{ width: `${Math.min(100, (l.spent / l.budget) * 100)}%` }} /></span> : null; } },

@@ -9,6 +9,7 @@
 :where(.h) a:where(:not([class], .k-sitio *, .k-abajo *, .h-estado *)):hover, .k-link:hover { text-decoration-color: currentColor; }
 .h :where(h1, h2, h3, h4, p, ul, ol, blockquote, dl, dd) { margin: 0; }
 .h :where(h1, h2) { font-size: var(--hoard-f3); line-height: 22px; font-weight: 600; }
+.h :where(b, strong) { font-weight: 600; }
 .h :where(h3, h4) { font-size: var(--hoard-f1); line-height: 18px; font-weight: 500; }
 .h mark { background: var(--hoard-acento-velo); color: inherit; border-radius: 2px; padding: 0 1px; }
 .h summary { cursor: pointer; }
@@ -245,7 +246,7 @@
   .k-forma > .k-todo { grid-column: 1 / -1; }
   .h-herr { gap: 6px; padding-inline: 8px; }
   .k-mov td { height: 52px; }
-  .h-tabla .k-link { display: inline-block; padding: 10px 0; margin: -10px 0; }
+  .h-tabla .k-link, .k-viene .k-link { display: inline-block; min-width: 44px; padding: 10px 0; margin: -10px 0; }
 }
 
 /* Lines of a list with their figure at the end */
@@ -268,7 +269,7 @@
 .k-quita:hover { opacity: 1; }
 .k-apila .h-dato { margin: 0; }
 @media (max-width: 760px) {
-  .k-cats a { grid-template-columns: 8px minmax(0, 1fr) auto; padding: 7px 0; }
+  .k-cats a { grid-template-columns: 8px minmax(0, 1fr) auto; min-height: 44px; padding: 7px 0; }
   .k-cats a > .num { justify-self: end; }
   .k-cat-de { grid-column: 3; }
   .k-cats .k-gasto { grid-column: 2; grid-row: 2; }
@@ -340,7 +341,7 @@
 .k-viene { table-layout: fixed; }
 .k-viene td:nth-child(2) { white-space: normal; }
 .h-lateral .k-supuesto, .k-supuesto { height: auto; min-height: 42px; }
-@media (max-width: 760px) { .k-viene th:first-child { width: 66px !important; } .k-caja .k-leyenda { flex-wrap: wrap; } }
+@media (max-width: 760px) { .k-viene th:first-child { width: 66px !important; } .k-viene .k-con-punto { display: grid !important; grid-template-columns: 16px minmax(0, 1fr); gap: 0 8px; white-space: normal; padding-block: 4px; } .k-viene .k-con-punto > :nth-child(n+3) { grid-column: 2; font-size: var(--hoard-f1); line-height: 16px; } .k-viene .k-link { justify-self: start; overflow-wrap: anywhere; line-height: 18px; } .k-caja .k-leyenda { flex-wrap: wrap; } }
 .k-escena { width: 190px; }
 @media (max-width: 760px) { .k-escena { width: 158px; } }
 .k-link.hoard-uri { display: inline; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; text-decoration: underline; text-decoration-color: var(--hoard-tinta-off); }
