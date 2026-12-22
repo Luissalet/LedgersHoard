@@ -10,7 +10,7 @@ import { appLink, callApp } from "./family.js";
 import { getScenario } from "./forecast.js";
 import { merchantMatches } from "./mail-match.js";
 import { formatCents } from "./money.js";
-import { averageSpend, incomeLines, mainCurrency, occurrences, subscriptionLines, subscriptionsMonthly } from "./outlook.js";
+import { averageSpend, incomeLines, mainCurrency, notedLines, occurrences, subscriptionLines, subscriptionsMonthly } from "./outlook.js";
 import { filedAsPaper, unpaidBills } from "./bills.js";
 import { outstandingReceivableLines } from "./receivables.js";
 import { merchantKey, recurringCandidates } from "./recurring.js";
@@ -140,6 +140,8 @@ export async function cashLine(input = {}, { today = todayLocal() } = {}) {
     if (twin) events = events.filter((e) => e !== twin);
     return twin ? { instead_of_cents: twin.amount_cents } : {};
   };
+  for (const line of notedLines(accounts.map((a) => a.id), first, to)) filed.push({ ...line, ...(line.amount_cents < 0 ? takeEstimate(line.date, [line.label]) : {}) });
+  const alreadyNoted = filed.length;
   for (const paper of papers.items) {
     if (paper.currency !== currency || paper.date > to || paper.date < addDays(today, -PAID_WITHIN)) continue;
     const entry = paidBy(paper);
@@ -148,7 +150,7 @@ export async function cashLine(input = {}, { today = todayLocal() } = {}) {
     if (toldTwice(paper, papers.items, today)) continue;
     filed.push({ ...line, paper: true, ...takeEstimate(paper.date, [paper.issuer, paper.title]) });
   }
-  const papersCounted = filed.length;
+  const papersCounted = filed.length - alreadyNoted;
   for (const { message_id, facts } of unpaidBills({ today })) {
     if (facts.amount_cents == null || (facts.currency || "EUR") !== currency || facts.due_date > to || filedAsPaper(facts, papers.items)) continue;
     filed.push({ kind: "bill", label: facts.merchant, date: facts.due_date < first ? first : facts.due_date, due: facts.due_date, amount_cents: -facts.amount_cents, source: `bill:${message_id}`, path: "#/correo", ...takeEstimate(facts.due_date, [facts.merchant]) });

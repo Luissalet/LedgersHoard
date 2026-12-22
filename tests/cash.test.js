@@ -114,3 +114,18 @@ test("the family agenda carries the day the money falls short", async (t) => {
   assert.deepEqual([item.start, item.priority, item.title], ["2027-01-02", "high", "Faltan 212,00 € para no tocar el colchón"]);
   assert.deepEqual(await shortfallItems("2026-12-22", "2026-12-28", { today: TODAY }), []);
 });
+
+test("what is already noted for a day to come moves the line that day, once", async (t) => {
+  const s = await setup(t);
+  updateCashSettings({ daily: false });
+  await power(s);
+  assert.equal((await s.line()).events.filter((e) => e.label === "Luz del Llano").length, 2, "January and February, by habit");
+  await s.run("add_entry", { amount: "-83,12", date: "2026-12-28", account: "Banco", counterparty: "Luz del Llano" });
+  await s.run("transfer", { from_account: "Banco", to_account: "Ahorro", amount: "100", date: "2026-12-30" });
+  const cash = await s.line();
+  assert.equal(cash.start_cents, 100000 - 28100, "today it has not been charged yet");
+  assert.deepEqual([s.at(cash, "2026-12-27"), s.at(cash, "2026-12-28"), s.at(cash, "2026-12-30")], [71900, 63588, 53588]);
+  const { forecastMonth } = await import("../server/outlook.js");
+  const month = forecastMonth({ month: "2026-12", today: TODAY });
+  assert.deepEqual(month.lines.filter((l) => l.kind === "noted").map((l) => [l.label, l.date, l.amount_cents]), [["Luz del Llano", "2026-12-28", -8312]], "between one's own accounts nothing is spent");
+});

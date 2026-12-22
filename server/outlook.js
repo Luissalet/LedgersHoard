@@ -55,6 +55,20 @@ export function subscriptionLines(currency, from, to) {
   return lines;
 }
 
+/** What the ledger already has with a day still to come: a direct debit a mail announced, a payment written ahead. */
+export function notedLines(accountIds, from, to) {
+  if (!accountIds.length) return [];
+  const these = accountIds.map(() => "?").join(", ");
+  return db().prepare(`
+    SELECT e.id, e.date, e.amount_cents, e.counterparty FROM entries e WHERE e.account_id IN (${these}) AND e.date BETWEEN ? AND ?
+      AND (e.transfer_id IS NULL OR (SELECT COUNT(*) FROM entries t WHERE t.transfer_id = e.transfer_id AND t.account_id IN (${these})) = 1)
+    ORDER BY e.date`).all(...accountIds, from, to, ...accountIds)
+    .map((e) => ({ kind: "noted", label: e.counterparty || "Movimiento", date: e.date, amount_cents: e.amount_cents, source: `entry:${e.id}`, path: `#/movimientos?tx=${encodeURIComponent(e.id)}` }));
+}
+/** An estimate of a charge that is already noted around that day is the same money. */
+const sameCharge = (noted) => (line) => noted.some((n) => Math.sign(n.amount_cents) === Math.sign(line.amount_cents) && Math.abs(daysBetween(n.date, line.date)) <= 6
+  && (merchantMatches(line.label, n.label) || merchantMatches(n.label, line.label)));
+
 /** What the active subscriptions cost a month, in this currency. */
 export const subscriptionsMonthly = (currency, subscriptions) => subscriptions.filter((s) => s.status === "active").reduce((sum, s) => sum + (monthlyCents({ ...s, amount_cents: chargeIn(s, currency) || 0 }) || 0), 0);
 
@@ -147,10 +161,11 @@ function project(month, today) {
   const subscriptions = listSubscriptions();
   const invoices = outstandingReceivableLines({ currency, from: month === current ? today : from, to });
   const billedPayers = new Set(invoices.map((invoice) => merchantKey(invoice.label)));
+  const noted = notedLines(baseAccounts.map((a) => a.id), from, to), told = sameCharge(noted);
   const lines = [
-    ...subscriptionLines(currency, from, to),
-    ...recurringLines(currency, from, to, subscriptions, today),
-    ...incomeLines(currency, from, to, today).filter((line) => !billedPayers.has(merchantKey(line.label))),
+    ...noted,
+    ...[...subscriptionLines(currency, from, to), ...recurringLines(currency, from, to, subscriptions, today),
+      ...incomeLines(currency, from, to, today).filter((line) => !billedPayers.has(merchantKey(line.label)))].filter((line) => !told(line)),
     ...invoices,
   ].sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
   // the rest of the spending: the three-month average, less what the lines above already stand for, over the days left

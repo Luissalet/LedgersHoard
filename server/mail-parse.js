@@ -81,7 +81,7 @@ const EXCLUDE_LABEL = /(subtotal|sub-total|\biva\b|i\.v\.a|\bvat\b|\btax\b|impue
 const TOTAL1 = /(importe total|total (a pagar|pagado|cobrado|facturado|abonado|del pedido|de (la )?(compra|factura|recibo|operacion|suscripcion)|factura|con iva|iva incl\w*)|amount (paid|charged|due)|total (charged|paid|due|amount)|order total|grand total|importe (cargado|pagado|a cargar|a pagar|de la factura|facturado|del recibo|de la compra|a debitar|a domiciliar)|has pagado|you paid|pago total|monto total|total a cargar|cobrado|charged)/;
 const TOTAL2 = /(^|[^a-z])total\b/;
 const LABEL3 = /(importe|amount|cargo|pago|payment|precio|price|cuota|mensualidad|renovacion|renewal)\b/;
-const VERB_BEFORE = /(has pagado|reembolso (de|por)|refund (of|for)|reembolsado|refunded|hemos cobrado|te hemos cobrado|se ha(n)? (cargado|cobrado)|cargo de|cobro de|pago (de|por)|payment of|you paid|you were charged|we charged|charged you|has enviado un pago de|you sent a payment of|purchase of|compra (de|por)|por importe de|importe de|abonado|pagado)\s*:?\s*$/;
+const VERB_BEFORE = /(has pagado|reembolso (de|por)|refund (of|for)|reembolsado|refunded|hemos cobrado|te hemos cobrado|se ha(n)? (cargado|cobrado)|cargo de|cobro de|pago (de|por)|payment of|you paid|you were charged|we charged|charged you|has enviado un pago de|you sent a payment of|has enviado|has recargado|te devolvemos|tu (donativo|donacion|aportacion) de|purchase of|compra (de|por)|por importe de|importe de|abonado|pagado)\s*:?\s*$/;
 const PROMO = /(%\s*(de\s*)?(dto|descuento|off|dcto)|\d+\s*%\s*(dto|descuento|off|dcto|de descuento)|\boferta|\bofertas\b|rebajas|black friday|cyber monday|newsletter|novedades|promocion|\bpromo\b|cupon|codigo (de )?descuento|\bsale\b|save up to|limited time|ahorra hasta|solo hoy|ultimas unidades|descubre|lo mas vendido|best sellers?|\bregalo\b|\bgift\b|\bsorteo|\bpremio\b|envio gratis|free shipping|acepta(lo)? antes de que caduque)/;
 
 /** Text that labels the value at `before` on line i: when the line has no words of its own, the nearest previous non-blank line. */
@@ -199,6 +199,10 @@ const SELF_COLLECTED = /(domiciliad|domiciliacion|se (te )?(cargara|cobrara|adeu
 const DUE_LABEL = /(\bantes del?( dia)?|a mas tardar( el)?|no mas tarde del|vence( el)?|vencimiento|fecha limite( de pago)?|plazo( de pago)?( hasta| termina)?( el)?|pag\w* hasta( el)?|\bdue( date| on| by)?|(pay|payable|paid|payment) (by|before)|no later than)\s*:?\s*(el |the )?(dia )?(lunes |martes |miercoles |jueves |viernes |sabado |domingo |\w+day,? )?$/;
 /** «Importe final: 48,45 €» in a later mail of an order: what it cost in the end. */
 const FINAL_TOTAL = /(importe|total|precio|cobro|cargo) (final|definitivo)( del pedido| cobrado)?|(final|revised) (total|amount|charge)/;
+/** A basket left halfway and a payslip carry a total, and neither is a payment. */
+const UNFINISHED = /(has olvidado|te has dejado|sigue(n)? en tu (cesta|carrito)|tu (cesta|carrito) te espera|(finaliza|completa|termina) tu (compra|pedido)|left (something )?in your (cart|basket)|complete your (order|purchase)|abandoned cart)/;
+const POINTS = /(has (ganado|conseguido|sumado) [\d.,]+ (puntos|estrellas)|tus puntos|you(.ve| have)? earned [\d.,]+ points)/;
+const PAYSLIP = /(\bnomina\b|recibo de salarios?|liquido (total )?a percibir|\bpayslip\b|net pay\b)/;
 const REPLY_SUBJ = /^\s*(\[[^\]]{1,40}\]\s*)*(re|rv|aw|sv)\s*:/i;
 const OPINION_SUBJ = /(que tal (tu|el|la|los|las|esta)\b|da tu opinion|cumple tus expectativas|valora(r)? (tu|el|la|este|esta|nuestro)\b|valoranos|cuentanos que te ha parecido|opina sobre|deja (tu )?(una )?(opinion|resena)|rate your|how was your|how did we do|leave (us )?a review|tell us what you think|share your (feedback|experience)|encuesta de satisfaccion|customer survey)/;
 const MARKETING_LOCAL = /^(newsletters?|news|marketing|promos?|promociones?|ofertas?|info-?promo|deals|offers|mailing|novedades|campanas?|comunicaciones)([-_.+0-9]|$)/;
@@ -208,10 +212,10 @@ const SUPPORT_LOCAL = /^(support|soporte|help|ayuda|helpdesk|cs|atencion|atencio
 const SUPPORT_HOST = /(zendesk|freshdesk|helpscout|intercom|freshservice)/;
 const CARRIER = /(inpost|\bcorreos\b|\bseur\b|\bmrw\b|\bgls\b|\bups\b|fedex|\bdhl\b|\bctt\b|nacex|zeleris|packlink|mondial relay|redyser)/;
 const REFUND_SUBJ = /(reembolso|refund|devolucion de (tu )?(pago|importe|dinero|pedido)|hemos devuelto|devolucion del)/;
-const REFUND_BODY = /(hemos (procesado|emitido|realizado|iniciado|tramitado) (un|el|tu) reembolso|tu reembolso|your refund|we(.ve| have) (processed|issued|sent|initiated) (a|your) refund|refund (of|has been|was|will be)|se ha reembolsado|reembolso de|devolucion del importe|importe reembolsado|has been refunded|hemos reembolsado|te hemos devuelto|we(.ve| have) refunded)/;
-const PAST_VERB = /(has pagado|pagad[oa] con (la |tu )?tarjeta|paid (with|by) (your )?card|hemos (recibido|cobrado|procesado) (tu|el) pago|te hemos cobrado|hemos cobrado|pago (realizado|recibido|completado|confirmado|procesado|efectuado|correcto|aceptado)|se ha(n)? (cargado|cobrado)|(compra|cargo|pago|operacion|movimiento) (con|en) (tu )?tarjeta|aviso de (compra|cargo|pago|movimiento)|compra realizada|gracias por tu (compra|pedido|pago|suscripcion)|(your |tu )?(payment|pago|order|pedido|purchase|compra) (was |has been |ha sido )?(received|confirmed|successful|processed|complete|recibido|confirmado|realizado)|you(.ve| have) (paid|sent a payment|been charged)|has enviado un pago|you were charged|we (have )?charged|thank you for your (purchase|payment|order|subscription)|cobro realizado|has sido cobrado|payment confirmation|order confirmation|confirmacion de (pedido|pago|compra))/;
-const DOC_WORD = /(\brecibo\b|\bfactura\b|\binvoice\b|\breceipt\b|\btu pedido\b|\byour order\b|total del pedido|\bsu pedido\b|importe a cargar|tu compra\b|your purchase)/;
-const UPCOMING = /((se )?renovara|se cobrara|se cargara|te cobraremos|cobraremos|se te cobrara|se te cargara|proximo (cobro|pago|cargo|recibo)|siguiente (cobro|pago|cargo)|(will|going to) (renew|be charged|be billed|auto-?renew)|(renews|renewing|renewal) (on|in)|will (automatically )?renew|aviso de renovacion|renewal (notice|reminder)|recordatorio de (pago|renovacion|cobro)|upcoming (charge|payment|renewal)|your (subscription|membership|plan) (will|renews)|(tu |su )?(suscripcion|membresia) se (renueva|renovara)|prueba (gratuita|gratis|de \d+ dias)|periodo de prueba|free trial|trial (ends|expires|ending|period)|(termina|finaliza|acaba) tu (prueba|periodo)|subimos el precio|cambio (en|de) (el )?precio|cambios en (el )?precio|(price|pricing) (change|increase|update)|nuevo precio|new price|actualizacion de precio|subida de precio)/;
+const REFUND_BODY = /(hemos (procesado|emitido|realizado|iniciado|tramitado) (un|el|tu) reembolso|tu reembolso|your refund|we(.ve| have) (processed|issued|sent|initiated) (a|your) refund|refund (of|has been|was|will be)|se ha reembolsado|reembolso de|devolucion del importe|importe reembolsado|has been refunded|hemos reembolsado|te hemos devuelto|te devolvemos \d|te devolveremos \d|hemos (tramitado|aceptado) tu devolucion|we(.ve| have) refunded)/;
+const PAST_VERB = /(has pagado|cargad[oa] en (tu|su) (cuenta|tarjeta) el|has recargado|recarga realizada|total pagado|importe pagado|has enviado (un bizum|una transferencia|\d[\d.,]* ?(€|eur))|hemos recibido (tu|su) (donativo|donacion|aportacion)|pagad[oa] con (la |tu )?tarjeta|paid (with|by) (your )?card|hemos (recibido|cobrado|procesado) (tu|el) pago|te hemos cobrado|hemos cobrado|pago (realizado|recibido|completado|confirmado|procesado|efectuado|correcto|aceptado)|se ha(n)? (cargado|cobrado)|(compra|cargo|pago|operacion|movimiento) (con|en) (tu )?tarjeta|aviso de (compra|cargo|pago|movimiento)|compra realizada|gracias por tu (compra|pedido|pago|suscripcion)|(your |tu )?(payment|pago|order|pedido|purchase|compra) (was |has been |ha sido )?(received|confirmed|successful|processed|complete|recibido|confirmado|realizado)|you(.ve| have) (paid|sent a payment|been charged)|has enviado un pago|you were charged|we (have )?charged|thank you for your (purchase|payment|order|subscription)|cobro realizado|has sido cobrado|payment confirmation|order confirmation|confirmacion de (pedido|pago|compra))/;
+const DOC_WORD = /(\btu (ticket|tique)\b|\b(ticket|tique) de compra\b|\brecibo\b|\bfactura\b|\binvoice\b|\breceipt\b|\btu pedido\b|\byour order\b|total del pedido|\bsu pedido\b|importe a cargar|tu compra\b|your purchase)/;
+const UPCOMING = /((se )?renovara|se cobrara|se cargara|te cobraremos|cobraremos|se te cobrara|se te cargara|proximo (cobro|pago|cargo|recibo)|siguiente (cobro|pago|cargo)|(will|going to) (renew|be charged|be billed|auto-?renew)|(renews|renewing|renewal) (on|in)|will (automatically )?renew|aviso de renovacion|renewal (notice|reminder)|recordatorio de (pago|renovacion|cobro)|upcoming (charge|payment|renewal)|your (subscription|membership|plan) (will|renews)|(tu |su )?(suscripcion|membresia) se (renueva|renovara)|prueba (gratuita|gratis|de \d+ dias)|periodo de prueba|free trial|trial (ends|expires|ending|period)|(termina|finaliza|acaba) tu (prueba|periodo)|subimos el precio|cambiamos (el|tu) precio|pasara de \d[\d.,]* ?(€|eur)|cambio (en|de) (el )?precio|cambios en (el )?precio|(price|pricing) (change|increase|update)|nuevo precio|new price|actualizacion de precio|subida de precio)/;
 const UPCOMING_SUBJ = UPCOMING;
 const PRICE_CHANGE = /(?:pasara|subira|sube|aumenta|aumentara|cambiara|incrementara|increase|increasing|will (?:change|increase|go up|be)|going (?:up|from))[^.\n]{0,90}?\bde\b\s*([^.\n]{0,12}\d[\d.,]*\s*(?:€|eur|usd|\$|£)?)\s*(?:a|to)\s*([^.\n]{0,12}\d[\d.,]*\s*(?:€|eur|usd|\$|£)?)|(?:from)\s+([^.\n]{0,4}\d[\d.,]*\s*(?:€|eur|usd|\$|£)?)\s+to\s+([^.\n]{0,4}\d[\d.,]*\s*(?:€|eur|usd|\$|£)?)/;
 const SHIPPING_SUBJ = /(enviado|ha salido|en camino|shipped|has shipped|out for delivery|entregado|delivered|reparto|tracking|seguimiento|dispatched|on its way|ready for pickup|recogida|recoger tu paquete|tu paquete|punto pack|locker)/;
@@ -304,6 +308,9 @@ function trimPayee(raw) {
 }
 
 function extractPayee(subject, body) {
+  // «Has enviado 25,00 € a Elena P. Concepto: cena.»
+  const sent = /has enviado [\d.,]+ ?(?:€|eur\w*) a ([A-ZÁÉÍÓÚÑ][^\n:]{1,40}?)(?=\.?\s+(?:Concepto|El|Con|Desde)\b|\.?\s*(?:\n|$))/i.exec(body);
+  if (sent) return trimPayee(sent[1]) || null;
   const sources = [subject, ...body.split("\n")];
   const patterns = [
     /(?:\bpago\b|\bpayment\b|\bpaid\b)[^\n]{0,80}?\b(?:a|to)\s+([^\n]{2,70})/i,
@@ -349,13 +356,18 @@ export function identifyMerchant({ fromName, fromAddress, subject, body, cardNot
     if (payee) return { name: payee, known: knownMerchant(payee), how: "payee" };
     return { name: null, known: null, how: "none", gateway: known.display };
   }
+  if (bankSender && /has enviado/i.test(`${subject} ${body}`)) {              // a transfer: whoever gets it, not the bank
+    const payee = extractPayee(subject, body);
+    if (payee) return { name: payee, known: null, how: "payee" };
+  }
   if (cardNotice && (bankSender || !known)) {
     const name = extractCardMerchant(body);
     if (name) return { name: knownMerchant(name)?.display || name, known: knownMerchant(name), how: "body" };
     if (bankSender) return { name: null, known: null, how: "none", bank: true };
   }
-  if (known) return { name: known.display, known, how: "known" };
   const name = senderName(fromName, fromAddress);
+  // «Aguas de Valdemar» is a water company of the table with a name of its own
+  if (known) return { name: fold(name).startsWith(`${fold(known.display)} de `) ? name : known.display, known, how: "known" };
   if (name) return { name, known: null, how: "sender" };
   const fromSubject = /(?:recibo|receipt|invoice|factura|pedido|order)\s+(?:de|from|para)\s+([^\n:#]{2,40})/i.exec(subject);
   const guess = fromSubject ? trimPayee(fromSubject[1]) : "";
@@ -442,7 +454,7 @@ export function parseMail(msg, { now = Date.now() } = {}) {
   const pastAny = pastSubject || PAST_VERB.test(fb);
   const docSubject = DOC_WORD.test(fs);
   const docBody = DOC_WORD.test(fb);
-  const shippingSubject = SHIPPING_SUBJ.test(fs) && !CONFIRM_SUBJ.test(fs);
+  const shippingSubject = SHIPPING_SUBJ.test(fs) && !CONFIRM_SUBJ.test(fs) && !/\b(bizum|transferencia|transfer)\b/.test(fs);
   const upcomingSubject = UPCOMING_SUBJ.test(fs);
   const upcomingBody = UPCOMING.test(fb);
   const cardNotice = (CARD_NOTICE_SUBJ.test(fs) || (/(compra|pago|cargo|purchase|payment|transaction)[^\n]{0,120}\b(tarjeta|card)\b|\b(tarjeta|card)\b[^\n]{0,120}(compra|pago|cargo|purchase|payment|transaction)/.test(fb) && isBank(`${msg?.from_name ?? ""} ${String(msg?.from_address ?? "").split("@")[1] ?? ""}`)));
@@ -462,6 +474,9 @@ export function parseMail(msg, { now = Date.now() } = {}) {
   let kind;
   if (failed) kind = "failed";
   else if (facts.final_total) kind = "charge";
+  else if (!pastAny && UNFINISHED.test(full)) { kind = "noise"; reasons.push("una compra sin terminar"); }
+  else if (POINTS.test(fs) && !pastSubject) { kind = "noise"; reasons.push("puntos de una compra"); }
+  else if (PAYSLIP.test(full) && !cardNotice) { kind = "noise"; reasons.push("una nómina, no es un cobro"); }
   else if (!pastAny && ASKS_INVOICE.test(fb)) { kind = "noise"; reasons.push("te piden una factura tuya, no es un cobro"); }
   else if (due) { kind = "bill"; facts.due_date = due; }
   else if (orderCancel) { kind = "cancel"; facts.order_cancel = true; }

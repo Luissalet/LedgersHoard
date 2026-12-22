@@ -14,7 +14,7 @@ import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 
 const HORIZONS = [[30, "30 días"], [90, "3 meses"], [180, "6 meses"], [365, "Un año"]];
 const KEY = "ledger-cash-days";
-const ICONS = { subscription: "girar", recurring: "reloj", receivable: "factura", income: "mas", paper: "documento", bill: "correo", scenario: "camino" };
+const ICONS = { noted: "lista", subscription: "girar", recurring: "reloj", receivable: "factura", income: "mas", paper: "documento", bill: "correo", scenario: "camino" };
 const savedDays = () => { try { return HORIZONS.find(([n]) => n === Number(localStorage.getItem(KEY)))?.[0] || 90; } catch { return 90; } };
 
 function Counted({ cash, act, busy, onClose }) {

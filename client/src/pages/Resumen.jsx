@@ -54,7 +54,7 @@ export function BudgetBars({ lines, symbol, month }) {
   );
 }
 
-const KINDS = { receivable: "Factura pendiente", subscription: "Suscripción", income: "Ingreso habitual", recurring: "Cargo recurrente", variable: "Resto de gastos" };
+const KINDS = { noted: "Ya apuntado", receivable: "Factura pendiente", subscription: "Suscripción", income: "Ingreso habitual", recurring: "Cargo recurrente", variable: "Resto de gastos" };
 
 /** forecast_month: where the balance will stand at the end of the month, and what makes it up. */
 function ForecastLines({ forecast, symbol }) {
