@@ -12,9 +12,6 @@ It is one app of the Hoard family and works on its own. Through family services 
 
 ## What it does
 
-**The window**
-- Five places: Summary, Movements, Accounts, Ahead and Reports. Every list has its detail beside it: pick a row and edit it there. It works the same on a phone.
-- `Ctrl K` finds a movement by merchant or amount and runs anything the app can do, `Space` previews the chosen row, and the right button shows what can be done with it, including taking it to another app of the family. Rows can be dragged.
 - **Undo** (`Ctrl Z`) takes back the last change, be it an edit, a deletion, an imported statement or a change to several movements at once. When someone has touched the same thing since, it says so and does not overwrite it. An assistant can undo its own work too.
 - **Proposals**: an assistant can propose instead of writing. Each change waits over its field, with the value before and after, and is applied or discarded one by one or all together. What it wants to create waits in the top bar.
 - What an assistant writes down can be taken back from **Changes** in the Hub. A movement, a subscription or an invoice it made goes away whole; an expense that joined a movement of the bank only loses its paper.
