@@ -129,3 +129,12 @@ test("what is already noted for a day to come moves the line that day, once", as
   const month = forecastMonth({ month: "2026-12", today: TODAY });
   assert.deepEqual(month.lines.filter((l) => l.kind === "noted").map((l) => [l.label, l.date, l.amount_cents]), [["Luz del Llano", "2026-12-28", -8312]], "between one's own accounts nothing is spent");
 });
+
+test("looking at the line is not a change to undo", async (t) => {
+  const s = await setup(t, [{ id: "dl_luz", kind: "payment", title: "Luz", date: "2027-01-05", amount: 50, document: { issuer: "Luz" } }]);
+  await s.run("add_entry", { amount: "-3", date: "2026-12-20", account: "Banco", counterparty: "Café" });
+  await s.run("cash_line", {});
+  assert.equal((await s.run("undo_list")).steps[0].label, "add_entry");
+  await s.run("cash_settings", { cushion: "100" });
+  assert.equal((await s.run("undo_list")).steps[0].label, "cash_settings", "what one sets is");
+});

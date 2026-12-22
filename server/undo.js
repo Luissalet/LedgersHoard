@@ -9,6 +9,8 @@ const KEEP = 60;
 // Reads mail or writes to someone: what leaves the app cannot be called back by restoring rows.
 const NOT_A_STEP = /^\/api\/(undo|mail\/scan|cash\/papers|family\/|receivables\/notices\/[^/]+\/send|receivables\/sweep|mcp)/;
 const READ_ONLY_CALL = /^\/api\/agent\/call/;
+// What a reading keeps for the next one is not a change of anybody's.
+const REMEMBERED = ["cash.papers"];
 
 let steps = [];
 let next = 1;
@@ -33,7 +35,8 @@ function install() {
     const t = name(table.name);
     const columns = raw.prepare(`PRAGMA main.table_info(${t})`).all().map((c) => name(c.name));
     const values = (row) => columns.map((c) => `quote(${row}.${c})`);
-    const note = (row, sql) => `BEGIN INSERT INTO undo_log (writer, tbl, row, sql) VALUES (undo_writer(), ${text(table.name)}, ${row}.rowid, ${sql}); END`;
+    const when = (row) => (table.name === "settings" ? ` WHEN ${row}.key NOT IN (${REMEMBERED.map(text).join(", ")}) ` : " ");
+    const note = (row, sql) => `${when(row)}BEGIN INSERT INTO undo_log (writer, tbl, row, sql) VALUES (undo_writer(), ${text(table.name)}, ${row}.rowid, ${sql}); END`;
     raw.exec(`CREATE TEMP TRIGGER ${name(`undo_i_${table.name}`)} AFTER INSERT ON main.${t} ${note("new", `${text(`DELETE FROM ${t} WHERE rowid = `)} || new.rowid`)}`);
     raw.exec(`CREATE TEMP TRIGGER ${name(`undo_u_${table.name}`)} AFTER UPDATE ON main.${t} ${note("old",
       `${text(`UPDATE ${t} SET `)} || ${columns.map((c, i) => `${text(`${i ? ", " : ""}${c} = `)} || ${values("old")[i]}`).join(" || ")} || ' WHERE rowid = ' || old.rowid`)}`);
