@@ -17,6 +17,7 @@ import { fold } from "./hoard-commons/text.js";
 import { categoryHints } from "./hoard-commons/merchants.js";
 import { merchantMatches, findMatchingEntry, merchantKey, nameHints, SHOP_CATS } from "./mail-match.js";
 import { UNPAID, completeBill, knownBill, settleBills, unpaidBills } from "./bills.js";
+import { isForeign, joinForeign } from "./foreign.js";
 import { mailSettings } from "./mail-settings.js";
 import { mailSource, claimMail } from "./mail-source.js";
 import { runtime } from "./mail-runtime.js";
@@ -245,7 +246,7 @@ function reviewReasonsFor(facts, settings) {
   if (cancelledOrder(facts)) reasons.push("pedido cancelado");
   const chosen = resolveMailAccount(settings);
   if (!chosen.account) reasons.push(chosen.reason);
-  else if (facts.currency && facts.currency !== chosen.account.currency) reasons.push(`divisa ${facts.currency} distinta de la cuenta (${chosen.account.currency})`);
+  else if (isForeign(facts, chosen.account)) reasons.push(`divisa ${facts.currency}, se apunta al llegar el extracto`);
   if (facts.conflict) reasons.push("hay importes distintos con el mismo peso");
   return { reasons, chosen };
 }
@@ -257,6 +258,17 @@ function recordedPayload(entry, facts, message_id) {
     currency: facts.currency || "EUR", date: entry.date, message_id, kind: facts.kind === "refund" ? "refund" : "payment",
     ...(facts.order_ref ? { order_ref: facts.order_ref } : {}), items: facts.product ? [facts.product] : [],
   };
+}
+
+/** Charges in another currency whose line the bank has brought: one movement, with what a recorded payment does. */
+export async function settleForeign() {
+  const made = joinForeign((facts) => guessCategory(facts.merchant, facts.category_hint).category_id);
+  for (const { mail, entry_id } of made) {
+    const { facts } = mail, entry = getEntry(entry_id);
+    if (mail.kind === "charge") await followSubscription({ facts, merchant: facts.merchant, amount_cents: facts.amount_cents, currency: facts.currency, date: facts.charge_date, account_id: entry.account_id, category_id: entry.category_id });
+    await claimMail(facts.hub_id, txRef(entry_id));
+  }
+  return made.map(({ entry_id }) => getEntry(entry_id));
 }
 
 /** Create the entry for a mail and mark it recorded (insert the row, or update an existing review row). */
@@ -441,6 +453,9 @@ export async function acceptMail(message_id, overrides = {}) {
     if (!chosen.account) fail(`Indica la cuenta (${chosen.reason}).`, 400, { candidates: chosen.candidates || [] });
     account = chosen.account;
   }
+  if (r.kind !== "bill" && isForeign(f, account) && (overrides.amount === undefined || overrides.amount === null)) {
+    fail(`El correo dice ${money(f.amount_cents, f.currency)} y la cuenta va en ${account.currency}. Escribe lo que ha cobrado el banco, o espera al extracto y se apuntará solo.`, 400, { missing: ["amount"], currency: account.currency });
+  }
   let category_id;
   if (overrides.category === null || overrides.category === "") category_id = null;
   else if (overrides.category) {
@@ -457,11 +472,11 @@ export async function acceptMail(message_id, overrides = {}) {
     entry = recordEntry({ message_id, facts: f, subject: r.subject, account_id: account.id, category_id, amount_cents, date, merchant, kind });
     updateMail(message_id, {
       kind, state: "recorded", entry_id: entry.id,
-      facts: { ...f, merchant, amount_cents, charge_date: date, currency: f.currency || account.currency, accepted_by: "user", review_reasons: [] },
+      facts: { ...f, merchant, amount_cents, charge_date: date, currency: account.currency, accepted_by: "user", review_reasons: [], ...(isForeign(f, account) ? { charged_cents: f.amount_cents, charged_currency: f.currency } : {}) },
     });
   });
-  if (kind === "charge") await followSubscription({ facts: f, merchant, amount_cents, currency: f.currency || account.currency, date, account_id: account.id, category_id });
-  const accepted = { ...f, kind, merchant, currency: f.currency || account.currency };
+  if (kind === "charge") await followSubscription({ facts: f, merchant, amount_cents, currency: account.currency, date, account_id: account.id, category_id });
+  const accepted = { ...f, kind, merchant, currency: account.currency };
   await notify({
     kind: "mail.recorded", severity: "low", title: `${kind === "refund" ? "Reembolso" : "Pago"} apuntado: ${merchant} ${money(amount_cents, accepted.currency)}`,
     body: `${dayText(date)}, ${account.name}`, dedupe_key: `recorded:${message_id}`, event: "ledger.mail.recorded", payload: recordedPayload(entry, accepted, message_id),
@@ -552,7 +567,9 @@ export function listMail({ state = null, kind = null, limit = 100 } = {}) {
 export const billsToPay = (options) => unpaidBills(options).map(presentMail);
 
 export function reviewQueue() {
-  return withPossibleDuplicates(listMail({ state: "review", limit: 200 }));
+  const { account } = resolveMailAccount(), open = account ? [account] : accountsApi.listAccounts({ includeArchived: false });
+  const foreign = (m) => open.length > 0 && open.every((a) => isForeign(m, a));
+  return withPossibleDuplicates(listMail({ state: "review", limit: 200 })).map((m) => (foreign(m) ? { ...m, foreign: true, account_currency: open[0].currency } : m));
 }
 
 /**
@@ -681,6 +698,9 @@ export async function scanMail({ since_days = null, query = "", trigger = "manua
         }
       }
       setHistory(false);
+      const joined = (await settleForeign()).length;      // the bank's line may have come first
+      run.review = Math.max(0, run.review - joined);
+      run.recorded += joined;
       await source.commit?.(answer);
       // reminders and budgets; a quiet first read leaves them to the hourly check so the history is not rung at once
       if (last || !settings.quiet_history) run.alerts += await sweepAll(localDate(new Date(nowMs)));

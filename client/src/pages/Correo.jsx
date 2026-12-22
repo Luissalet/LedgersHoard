@@ -49,11 +49,13 @@ function Reading({ status, source, onSettings, accounts }) {
 
 function ReviewItem({ item, accounts, categories, onAccept, onIgnore, onRemove, busy }) {
   const [open, setOpen] = useState(false);
+  const [ask, setAsk] = useState(false);
   const [form, setForm] = useState(() => ({
-    account: "", category: "", amount: item.amount_cents != null ? centsToText(item.amount_cents) : "", date: item.date || "", merchant: item.merchant || "",
+    account: "", category: "", amount: item.amount_cents != null && !item.foreign ? centsToText(item.amount_cents) : "", date: item.date || "", merchant: item.merchant || "",
   }));
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const accept = () => {
+    if (item.foreign && !form.amount.trim()) { setOpen(true); setAsk(true); return; }        // the mail says dollars: only the bank knows the euros
     const overrides = {};
     for (const [k, v] of Object.entries(form)) if (String(v).trim()) overrides[k] = String(v).trim();
     onAccept(item, overrides);
@@ -67,7 +69,7 @@ function ReviewItem({ item, accounts, categories, onAccept, onIgnore, onRemove, 
         <b className="num">{(item.kind === "cancel" ? item.entry?.amount : item.amount) || ""}</b>
       </div>
       <p className="k-t2 k-corta" title={item.subject} translate="no">{item.subject}</p>
-      {item.review_reasons?.length > 0 && <p className="k-t2">{item.review_reasons.join(", ")}</p>}
+      {item.review_reasons?.length > 0 && <p className="k-t2">{item.review_reasons.map((r, i) => <React.Fragment key={r}>{i > 0 && ", "}<span>{r}</span></React.Fragment>)}</p>}
       {item.possible_duplicates?.length > 0 && (
         <p className="k-malo">
           Otro correo trae el mismo importe: {item.possible_duplicates.map((d) => `${d.merchant || "Sin nombre"} (${d.date ? dateShort(d.date) : "sin fecha"})`).join(", ")}.
@@ -96,7 +98,7 @@ function ReviewItem({ item, accounts, categories, onAccept, onIgnore, onRemove, 
       {open && item.kind !== "cancel" && (
         <div className="k-forma mt-2 mb-2">
           <Field label="Comercio"><input className="h-campo" value={form.merchant} onChange={set("merchant")} /></Field>
-          <Field label="Importe"><input className="h-campo num" inputMode="decimal" value={form.amount} onChange={set("amount")} placeholder="12,99" /></Field>
+          <Field label={item.foreign ? `Cobró el banco, en ${item.account_currency}` : "Importe"}><input key={ask ? "ask" : "amount"} className="h-campo num" inputMode="decimal" value={form.amount} onChange={set("amount")} placeholder={item.foreign ? "" : "12,99"} autoFocus={ask} /></Field>
           <Field label="Fecha"><input type="date" className="h-campo" value={form.date} onChange={set("date")} /></Field>
           <Field label="Cuenta">
             <select className="h-sel" value={form.account} onChange={set("account")}>

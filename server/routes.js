@@ -17,6 +17,7 @@ import { getSetting, setSetting, dataDir } from "./db.js";
 import { manifest, serviceWorker } from "./manifest.js";
 import * as family from "./hoard-link.js";
 import { alertSettings, updateAlertSettings, sweepAll } from "./alerts.js";
+import { settleForeign } from "./mail-engine.js";
 
 const notFound = (res) => res.status(404).json({ error: "No existe." });
 const monthQuery = z.string().regex(/^\d{4}-\d{2}$/).optional();
@@ -182,7 +183,10 @@ export function installRoutes(app, { version, dataDirConfigured }) {
     return detail ? res.json(detail) : notFound(res);
   });
   app.post("/api/imports/preview", (req, res) => res.json(previewImport(req.body || {})));
-  app.post("/api/imports/commit", (req, res) => res.status(201).json(commitImport(req.body || {})));
+  app.post("/api/imports/commit", (req, res, next) => {
+    const out = commitImport(req.body || {});
+    settleForeign().then((joined) => res.status(201).json({ ...out, matched_foreign: joined.length }), next);
+  });
 
   // PWA manifest and service worker.
   app.get("/manifest.webmanifest", (req, res) => {

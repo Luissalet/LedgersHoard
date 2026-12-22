@@ -42,6 +42,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 - CSV del banco: se detectan separador, cabecera, formatos de fecha, coma decimal y columnas separadas de cargo/abono; el mapeo se puede corregir, la vista previa muestra duplicados y repetir una importación es seguro. Abre un lote tras importarlo o desde el historial para ver qué movimientos añadió o casó. La ficha de cada movimiento enlaza con su extracto importado. Cuadra y guarda el cierre desde el lote con la cuenta y las fechas ya preparadas. Si un OFX o QFX incluye saldo contable en la divisa de la cuenta, lo rellena aunque todos los movimientos ya estén importados.
 - Extractos OFX/QFX.
 - Una fila del banco que coincide con un movimiento ya registrado desde el correo o a mano se une a él en lugar de crear un segundo movimiento.
+- Un cobro cuyo correo viene en otra divisa espera en **Correo** y se apunta cuando llega el extracto, venga antes uno u otro: los euros son los del banco; la tienda y la categoría, las del correo.
 
 **Informes y previsión**
 - Resumen del mes: gastos, ingresos, lo que queda y cuánto se ha gastado del presupuesto, en qué se va por categoría, saldos, lo leído del correo y **Hasta fin de mes**, con cada partida. La previsión incluye lo que queda por cobrar de las facturas que vencen desde hoy. Cada partida abre la factura y sustituye la estimación de ingreso del mismo pagador en ese mes. En el mes actual, **Con las facturas atrasadas** dice cuánto habría si llegan esos cobros. La previsión se carga por separado y permite reintentar si falla.

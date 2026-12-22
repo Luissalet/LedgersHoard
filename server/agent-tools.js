@@ -21,6 +21,7 @@ import { CATEGORY_RULE_TOOLS, CATEGORY_RULE_INSTRUCTIONS } from "./category-rule
 import { MATERIAL_TOOLS } from "./family-materials.js";
 import { CASH_TOOLS } from "./cash.js";
 import { UNDO_TOOLS } from "./undo.js";
+import { settleForeign } from "./mail-engine.js";
 
 const BASE_INSTRUCTIONS = `Ledger's Hoard is the user's household ledger (accounts, categories, entries, budgets, CSV imports). Amounts are integer cents in tool results; format them for the user as "12,50 €".
 Read before you write: call list_accounts and list_categories once per session before add_entry, transfer or set_budget.
@@ -323,13 +324,14 @@ export const TOOLS = [
     ({ entry_id }) => ({ imports: movementImports(entry_id) })),
 
   tool("import_csv_commit",
-    "Import CSV rows into an account with a mapping; duplicates skipped.\nImport CSV rows into an account (name or id) using the mapping from import_csv_preview. Rows whose hash (date|amount|description|account) already exists are skipped, so re-running is safe. A row that is a payment already recorded from mail or typed by hand keeps that one entry (bank date and amount win): matched_mail and matched_manual count them. Also takes OFX/QFX text. Returns added/skipped counts and the first entries.\nSinónimos: importar, confirmar importación, cargar extracto, meter movimientos del banco",
+    "Import CSV rows into an account with a mapping; duplicates skipped.\nImport CSV rows into an account (name or id) using the mapping from import_csv_preview. Rows whose hash (date|amount|description|account) already exists are skipped, so re-running is safe. A row that is a payment already recorded from mail or typed by hand keeps that one entry (bank date and amount win): matched_mail and matched_manual count them; matched_foreign, the charges a mail stated in another currency that got their amount from these rows. Also takes OFX/QFX text. Returns added/skipped counts and the first entries.\nSinónimos: importar, confirmar importación, cargar extracto, meter movimientos del banco",
     z.object({ csv: z.string().min(1), mapping: mappingSchema.optional(), account: z.string().min(1), filename: z.string().max(200).default(""), category: z.string().optional() }), { idempotentHint: true },
-    ({ csv, mapping, account, filename, category }) => {
+    async ({ csv, mapping, account, filename, category }) => {
       const acc = resolveAccountOrFail(account);
       const cat = category ? resolveCategoryOrFail(category) : null;
       const out = commitImport({ csv, mapping, account_id: acc.id, filename, category_id: cat?.id || null });
-      return { ...out, account: { id: acc.id, name: acc.name }, entries: out.entries.map(present) };
+      const foreign = await settleForeign();
+      return { ...out, matched_foreign: foreign.length, ...(foreign.length ? { foreign_entries: foreign.map(present) } : {}), account: { id: acc.id, name: acc.name }, entries: out.entries.map(present) };
     }),
 
   tool("transfer",

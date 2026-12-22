@@ -42,6 +42,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 - Bank CSV: delimiter, header row, date formats, decimal comma and separate debit/credit columns are detected; the mapping can be corrected, the preview shows duplicates, and repeating an import is safe. Open a batch after importing or from the history to see the movements added or matched. Each movement links back to its imported statement. Compare and save a closing directly from the batch with its account and dates already filled. In the account currency, OFX/QFX can prefill the bank's accounting balance even if every movement was already imported.
 - OFX/QFX statements.
 - A bank row that matches a movement already recorded from mail or typed by hand joins it instead of creating a second entry.
+- A payment whose mail is in another currency waits in **Mail** and is recorded when the statement brings it, whichever comes first: the euros are the bank's, the shop and the category come from the mail.
 
 **Reports and planning**
 - Summary of the month: spending, income, what is left and how much of the budget is gone, spending by category, balances, what was read from the mail and the balance expected at month end with its lines. The forecast includes outstanding invoice balances due from today. Each invoice line opens the bill, and a recurring income estimate for the same payer is skipped in that month. For the current month, it also says how much there would be if the overdue invoices are paid. The forecast loads on its own and offers a retry if it is unavailable.
