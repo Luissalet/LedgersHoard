@@ -1,30 +1,10 @@
 // Thin fetch wrapper. Every error surfaces as an Error with the server message.
-let step = null;       // the last change this window wrote: { id, at }
-let group = "";
-/** The number of the change just made, once: whoever tells the user offers to undo it. */
-export function takeStep() {
-  const mine = step && Date.now() - step.at < 4000 ? step.id : null;
-  step = null;
-  return mine;
-}
-/** Everything `fn` writes is undone in one go. */
-export async function together(fn) {
-  group = crypto.randomUUID?.() || String(Math.random());
-  try { return await fn(); } finally { group = ""; }
-}
-
-export function noteStep(response) {
-  const written = Number(response.headers?.get?.("X-Ledger-Step"));
-  if (written) step = { id: written, at: Date.now() };
-}
-
 async function request(method, url, body, headers = {}) {
   const response = await fetch(url, {
     method,
-    headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(group ? { "X-Ledger-Group": group } : {}), ...headers },
+    headers: body ? { "Content-Type": "application/json", ...headers } : headers,
     body: body ? JSON.stringify(body) : undefined,
   });
-  noteStep(response);
   let data = null;
   try { data = await response.json(); } catch { data = null; }
   if (!response.ok) throw Object.assign(new Error(data?.error || `Error ${response.status}`), { status: response.status });
@@ -38,7 +18,6 @@ const qs = (params) => {
 
 export const api = {
   paymentLookup: (criteria) => request("GET", `/api/tx/find${qs(criteria)}`),
-  undo: (id) => request("POST", "/api/undo", { step: id }),
   state: () => request("GET", "/api/state"),
   settings: (patch) => request("PUT", "/api/settings", patch),
   accounts: {
@@ -62,7 +41,6 @@ export const api = {
   },
   entries: {
     list: (filter) => request("GET", `/api/entries${qs(filter)}`),
-    tags: () => request("GET", "/api/tags"),
     create: (data) => request("POST", "/api/entries", data),
     update: (id, data) => request("PATCH", `/api/entries/${id}`, data),
     remove: (id) => request("DELETE", `/api/entries/${id}`),
@@ -92,13 +70,6 @@ export const api = {
   anomalies: (to, months = 12, recent_days = 45) => request("GET", `/api/reports/anomalies${qs({ to, months, recent_days })}`),
   forecast: (scenario_id, from, months = 6) => request("GET", `/api/forecast${qs({ scenario_id, from, months })}`),
   compareForecasts: (scenario_id, comparison_id, from, months = 6) => request("GET", `/api/forecast/compare${qs({ scenario_id, comparison_id, from, months })}`),
-  money: { say: (data) => request("POST", "/api/money/say", data) },
-  cash: {
-    line: (options) => request("GET", `/api/cash${qs(options)}`),
-    settings: () => request("GET", "/api/cash/settings"),
-    save: (patch) => request("PUT", "/api/cash/settings", patch),
-    closePaper: (data) => request("POST", "/api/cash/papers/close", data),
-  },
   scenarios: {
     list: () => request("GET", "/api/scenarios"),
     get: (id) => request("GET", `/api/scenarios/${encodeURIComponent(id)}`),
@@ -121,7 +92,6 @@ export const api = {
     saveSettings: (patch) => request("PUT", "/api/mail/settings", patch),
     scan: (data) => request("POST", "/api/mail/scan", data || {}),
     review: () => request("GET", "/api/mail/review"),
-    bills: () => request("GET", "/api/mail/bills"),
     recorded: (month) => request("GET", `/api/mail/recorded${qs({ month })}`),
     spending: (month) => request("GET", `/api/mail/spending${qs({ month })}`),
     messages: (filter) => request("GET", `/api/mail/messages${qs(filter)}`),

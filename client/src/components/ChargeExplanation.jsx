@@ -36,15 +36,15 @@ export default function ChargeExplanation({ txId, messageId }) {
     return `${money(reason.low)} to ${money(reason.high)}, normally ${money(reason.before)}.`;
   };
   return <section className="space-y-2 border-t pt-4" style={{ borderColor: "var(--line)" }}>
-    {!answer && <button type="button" className="h-btn" disabled={state === "busy"} onClick={ask}>
+    {!answer && <button type="button" className="btn btn-sm" disabled={state === "busy"} onClick={ask}>
       {state === "busy" ? (en ? "Comparing…" : "Comparando…") : (en ? "Compare with the last bill" : "Comparar con el último recibo")}</button>}
     {state === "error" && <p className="expense" role="alert">{en ? "Could not compare this charge." : "No se pudo comparar este cargo."}</p>}
     {answer && <div role="status" className="space-y-2">
-      <p className="font-semibold">{sentence()}</p>
-      {answer.reasons.length > 0 && <dl className="grid gap-x-3 gap-y-1" style={{ gridTemplateColumns: "max-content minmax(0,1fr)" }}>
-        {answer.reasons.map((reason) => <React.Fragment key={reason.kind}><dt className="h-sub">{LABELS[reason.kind][en ? 1 : 0]}</dt><dd>{detail(reason)}</dd></React.Fragment>)}
+      <p className="text-[13px] font-semibold">{sentence()}</p>
+      {answer.reasons.length > 0 && <dl className="grid gap-x-3 gap-y-1 text-[13px]" style={{ gridTemplateColumns: "max-content minmax(0,1fr)" }}>
+        {answer.reasons.map((reason) => <React.Fragment key={reason.kind}><dt className="help">{LABELS[reason.kind][en ? 1 : 0]}</dt><dd>{detail(reason)}</dd></React.Fragment>)}
       </dl>}
-      {answer.previous && <a className="k-link" href={answer.previous.path.slice(1)}>{en ? "Open the previous charge" : "Abrir el cargo anterior"}</a>}
+      {answer.previous && <a className="btn-link text-[13px]" href={answer.previous.path.slice(1)}>{en ? "Open the previous charge" : "Abrir el cargo anterior"}</a>}
     </div>}
   </section>;
 }

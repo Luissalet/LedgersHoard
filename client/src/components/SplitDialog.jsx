@@ -40,14 +40,14 @@ export default function SplitDialog({ entry, symbol, onClose, onDone, run, busy 
 
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="split-title">
-      <h2 id="split-title" className="font-semibold">Repartir gasto</h2>
-      {entry && <p className="k-t2"><span translate="no">{entry.counterparty || "Sin concepto"}</span>, {formatCents(entry.amount_cents, symbol)}</p>}
+      <h2 id="split-title" className="text-[19px] font-semibold">Repartir gasto</h2>
+      {entry && <p className="mt-1 text-[13px]" style={{ color: "var(--muted)" }}>{entry.counterparty || "Sin concepto"} · {formatCents(entry.amount_cents, symbol)}</p>}
       {existing.length > 0 && (
-        <ul className="mt-3 space-y-1">
+        <ul className="mt-3 space-y-1 text-[13px]">
           {existing.map((x) => (
             <li key={x.person} className="flex items-center justify-between gap-2">
-              <span>{x.person} <span className="num k-t2">{x.share}</span></span>
-              <button type="button" className="k-link" onClick={() => remove(x.person)} disabled={busy}>Quitar</button>
+              <span>{x.person} <span className="help">· {x.share}</span></span>
+              <button type="button" className="btn-link text-[12px]" onClick={() => remove(x.person)} disabled={busy}>Quitar</button>
             </li>
           ))}
         </ul>
@@ -55,15 +55,15 @@ export default function SplitDialog({ entry, symbol, onClose, onDone, run, busy 
       <form onSubmit={submit} className="mt-4 space-y-2">
         {rows.map((r, i) => (
           <div key={i} className="grid grid-cols-[1fr_110px] gap-2">
-            <input className="h-campo" placeholder="Persona" value={r.person} onChange={set(i, "person")} aria-label={`Persona ${i + 1}`} autoFocus={i === 0} />
-            <input className="h-campo num" inputMode="decimal" placeholder="Parte" value={r.amount} onChange={set(i, "amount")} aria-label={`Parte de la persona ${i + 1}`} />
+            <input className="field field-sm" placeholder="Persona" value={r.person} onChange={set(i, "person")} aria-label={`Persona ${i + 1}`} autoFocus={i === 0} />
+            <input className="field field-sm num" inputMode="decimal" placeholder="Parte" value={r.amount} onChange={set(i, "amount")} aria-label={`Parte de la persona ${i + 1}`} />
           </div>
         ))}
-        <button type="button" className="k-link" onClick={() => setRows((rs) => [...rs, blank()])}>Añadir otra persona</button>
-        <p className="h-sub">{mixed ? "Indica la parte de todas las personas o de ninguna." : "Sin partes, se reparte por igual, tú incluido."}</p>
+        <button type="button" className="btn-link text-[13px]" onClick={() => setRows((rs) => [...rs, blank()])}>Añadir otra persona</button>
+        <p className="help text-[12px]">{mixed ? "Indica la parte de todas las personas o de ninguna." : "Sin partes, el gasto se divide a partes iguales entre las personas y tú."}</p>
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" className="h-btn" onClick={onClose}>Cerrar</button>
-          <button type="submit" className="h-btn h-btn-1" disabled={busy || !filled.length || mixed}>Repartir</button>
+          <button type="button" className="btn" onClick={onClose}>Cerrar</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !filled.length || mixed}>Repartir</button>
         </div>
       </form>
     </dialog>

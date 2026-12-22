@@ -35,32 +35,32 @@ export default function ImportBatch({ id }) {
     <FamilyArrival id={id} title={title} uri={batch?.uri} list="#/importar" ready={!!batch || error?.status === 404} />
     {batch && <div {...addressTarget(batch.id)}>
       <Section title={title}>
-        <p className="h-sub mb-3">{batch.rows_total} {en ? "rows" : "filas"}, {batch.rows_added} {en ? "added" : "añadidas"}, {batch.rows_skipped} {en ? "already there" : "ya estaban"}</p>
+        <p className="help mb-3">{batch.rows_total} {en ? "rows" : "filas"} · {batch.rows_added} {en ? "added" : "añadidas"} · {batch.rows_skipped} {en ? "skipped" : "omitidas"}</p>
         {statement && <details className="mb-3">
-          <summary className="k-link mb-2 cursor-pointer">{en ? "Check closing balance" : "Cuadrar saldo del extracto"}</summary>
+          <summary className="btn-link mb-2 cursor-pointer">{en ? "Check closing balance" : "Cuadrar saldo del extracto"}</summary>
           <BalanceCheck accounts={[{ id: statement.account_id, name: statement.account_name, currency: statement.currency }]}
             at={statement.at} from={statement.from} statementCents={statement.statement_cents} editDate />
         </details>}
-        {detail.movements.length ? <ul className="k-lista">
-          {detail.movements.map((item) => <li key={item.position} className="k-fila-c">
-            <div className="h-crece">
-              {item.path ? <a href={item.path} className="k-link font-semibold">
+        {detail.movements.length ? <ul className="divide-y divide-[var(--line)]">
+          {detail.movements.map((item) => <li key={item.position} className="flex flex-wrap justify-between gap-2 py-2 text-[13px]">
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              {item.path ? <a href={item.path} className="btn-link font-semibold">
                 {item.counterparty || (en ? "Open movement" : "Abrir movimiento")}
               </a> : <span>{en ? "Deleted movement" : "Movimiento eliminado"}</span>}
-              <p className="h-sub">{outcomes[item.outcome]}{item.date && `, ${dateLabel(item.date)}`}</p>
+              <p className="help">{outcomes[item.outcome]}{item.date && ` · ${dateLabel(item.date)}`}</p>
             </div>
             {item.path && <span className="num">{formatCents(item.amount_cents, item.currency === "EUR" ? "€" : item.currency)}</span>}
           </li>)}
         </ul> : <Empty text={en ? "This batch has no linked movements." : "Este lote no tiene movimientos asociados."} />}
-        {detail.next_offset !== null && !loading && !error && <button className="h-btn mt-3" type="button" onClick={() => setOffset(detail.next_offset)}>
+        {detail.next_offset !== null && !loading && !error && <button className="btn btn-sm mt-3" type="button" onClick={() => setOffset(detail.next_offset)}>
           {en ? "Load more" : "Cargar más"}
         </button>}
       </Section>
     </div>}
-    {loading && <p className="h-sub mt-3" role="status">{en ? "Loading the batch…" : "Cargando el lote…"}</p>}
-    {error && error.status !== 404 && <p className="h-sub mt-3" role="alert">
+    {loading && <p className="help mt-3" role="status">{en ? "Loading the batch…" : "Cargando el lote…"}</p>}
+    {error && error.status !== 404 && <p className="help mt-3" role="alert">
       {en ? "The batch could not be loaded." : "No se pudo cargar el lote."}{" "}
-      <button type="button" className="k-link" onClick={() => setAttempt((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button>
+      <button type="button" className="btn-link" onClick={() => setAttempt((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button>
     </p>}
   </Page>;
 }

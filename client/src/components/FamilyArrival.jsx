@@ -36,19 +36,19 @@ export default function FamilyArrival({ id, title, ready, list, uri }) {
     return () => { clearTimeout(timer); target.removeAttribute("data-hoard-arrived"); };
   }, [id, exists]);
   if (!id) return null;
-  if (ready && !exists) return <div className="k-bloque mb-4 flex flex-wrap items-center gap-3" role="status">
+  if (ready && !exists) return <div className="panel mb-4 flex flex-wrap items-center gap-3" role="status">
     <span>{en ? "This item is no longer available." : "Este elemento ya no está."}</span>
-    <a className="h-btn" href={list}>{en ? "Back to list" : "Volver al listado"}</a>
+    <a className="btn btn-sm" href={list}>{en ? "Back to list" : "Volver al listado"}</a>
   </div>;
   if (!exists) return null;
   return <div className="mb-3 flex flex-wrap gap-2">
     <p className="sr-only" role="status">{en ? "Opened from the family: " : "Abierto desde la familia: "}{title}</p>
-    {uri && <button className="h-btn" type="button" onClick={async () => {
+    {uri && <button className="btn btn-sm" type="button" onClick={async () => {
       try { await navigator.clipboard.writeText(uri); setCopied(true); setCopyFailed(false); }
       catch { setCopyFailed(true); }
     }}>{en ? "Copy address" : "Copiar dirección"}</button>}
-    {copied && <span className="h-sub" role="status">{en ? "Address copied." : "Dirección copiada."}</span>}
-    {copyFailed && <input className="h-campo min-w-0" aria-label={en ? "Address" : "Dirección"} readOnly value={uri} onFocus={(event) => event.target.select()} />}
-    <a className="h-btn" href={list}>{en ? "Back to list" : "Volver al listado"}</a>
+    {copied && <span className="help" role="status">{en ? "Address copied." : "Dirección copiada."}</span>}
+    {copyFailed && <input className="field field-sm min-w-0" aria-label={en ? "Address" : "Dirección"} readOnly value={uri} onFocus={(event) => event.target.select()} />}
+    <a className="btn btn-sm" href={list}>{en ? "Back to list" : "Volver al listado"}</a>
   </div>;
 }

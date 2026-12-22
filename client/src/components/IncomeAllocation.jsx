@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { useApp } from "../context.js";
+import { useApp } from "../App.jsx";
 import { dateLabel } from "../format.js";
 import ApplyPaymentAmount from "./ApplyPaymentAmount.jsx";
 import { familyLanguage } from "./FamilyArrival.jsx";
@@ -40,41 +40,41 @@ export default function IncomeAllocation({ entry, onChanged }) {
 
   if (!available?.cents) return null;
   return (
-    <section className="border p-3 space-y-3" style={{ borderColor: "var(--line)" }}
+    <section className="rounded-md border p-3 space-y-3" style={{ borderColor: "var(--line)" }}
       aria-label={en ? "Apply income to invoices" : "Aplicar ingreso a facturas"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p><span className="num font-semibold">{available.amount}</span>{" "}
-          <span className="h-sub">{en ? "available to apply" : "disponibles para aplicar"}</span>
+        <p className="text-[13px]"><span className="num font-semibold">{available.amount}</span>{" "}
+          <span className="help">{en ? "available to apply" : "disponibles para aplicar"}</span>
         </p>
-        <button type="button" className="h-btn" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+        <button type="button" className="btn btn-sm" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
           {expanded ? (en ? "Close search" : "Cerrar búsqueda") : (en ? "Apply to invoice" : "Aplicar a factura")}
         </button>
       </div>
       {expanded && <>
         <label className="block">
-          <span className="k-et">{en ? "Find invoices" : "Buscar facturas"}</span>
-          <input type="search" value={query} className="h-campo w-full"
+          <span className="label">{en ? "Find invoices" : "Buscar facturas"}</span>
+          <input type="search" value={query} className="field w-full"
             placeholder={en ? "Client, reference or description" : "Cliente, referencia o concepto"}
             onChange={(event) => setQuery(event.target.value)} />
         </label>
-        {!result ? <p role="status" className="h-sub">{en ? "Loading invoices…" : "Cargando facturas…"}</p>
-          : result.error ? <p role="alert" className="h-sub">
+        {!result ? <p role="status" className="help">{en ? "Loading invoices…" : "Cargando facturas…"}</p>
+          : result.error ? <p role="alert" className="help">
             {en ? "Invoices could not be loaded." : "No se pudieron cargar las facturas."}{" "}
-            <button type="button" className="k-link" onClick={() => setAttempt((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button>
+            <button type="button" className="btn-link" onClick={() => setAttempt((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button>
           </p>
-          : !result.items.length ? <p role="status" className="h-sub">
+          : !result.items.length ? <p role="status" className="help">
             {en ? "No outstanding invoices match." : "No hay facturas pendientes que coincidan."}
           </p>
-          : <ul className="max-h-72 overflow-auto k-lista divide-[var(--line)]">
+          : <ul className="max-h-72 overflow-auto divide-y divide-[var(--line)]">
             {result.items.map((invoice) => <ApplyPaymentAmount key={invoice.id} cents={invoice.amount_cents}
               amount={invoice.amount} action={en ? "Apply" : "Aplicar"} submitLabel={en ? "Apply amount" : "Aplicar importe"}
               busy={busy} onApply={(amount) => apply(invoice, amount)}>
               <div className="min-w-0">
-                <a className="k-link font-semibold text-left" href={invoice.path}>
-                  {[invoice.client, invoice.reference].filter(Boolean).join(", ")}
+                <a className="btn-link font-semibold text-left" href={invoice.path}>
+                  {invoice.client}{invoice.reference && ` · ${invoice.reference}`}
                 </a>
-                {invoice.concept && <div className="h-sub">{invoice.concept}</div>}
-                <div className="h-sub">{invoice.remaining_amount} {en ? "outstanding" : "por cobrar"}, {dateLabel(invoice.due_date)}</div>
+                {invoice.concept && <div className="help">{invoice.concept}</div>}
+                <div className="help">{invoice.remaining_amount} {en ? "outstanding" : "por cobrar"} · {dateLabel(invoice.due_date)}</div>
               </div>
             </ApplyPaymentAmount>)}
           </ul>}

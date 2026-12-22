@@ -1,26 +1,26 @@
-import { useAddressParam } from "../components/FamilyArrival.jsx";
+import { familyLanguage, useAddressParam } from "../components/FamilyArrival.jsx";
 import ImportBatch from "../components/ImportBatch.jsx";
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { useApp } from "../context.js";
+import { useApp } from "../App.jsx";
 import { Page, Section, Field, Empty, useAction } from "../components/ui.jsx";
-import { Icon16 } from "../components/kit.jsx";
-import { formatCents, dateLabel, dateShort } from "../format.js";
+import { formatCents, dateLabel } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 
 const FIELDS = [
   ["date", "Fecha"],
-  ["amount", "Importe"],
-  ["debit", "Cargo"],
-  ["credit", "Abono"],
+  ["amount", "Importe (con signo)"],
+  ["debit", "Cargo / Debe"],
+  ["credit", "Abono / Haber"],
   ["description", "Concepto"],
-  ["counterparty", "Con quién"],
+  ["counterparty", "Contraparte"],
 ];
 
 export default function Importar() {
   const { accounts, categories, settings, refresh, notify } = useApp();
   const symbol = settings?.currency_symbol || "€";
   const active = accounts.filter((a) => !a.archived);
+  const en = familyLanguage() === "en";
   const [csv, setCsv] = useState("");
   const [filename, setFilename] = useState("");
   const [accountId, setAccountId] = useState(active[0]?.id || "");
@@ -48,9 +48,10 @@ export default function Importar() {
     return () => { current = false; };
   }, [addressed, result, tick]);
 
-  const doPreview = async (overrides = {}, into = accountId, text = csv) => {
+  const doPreview = async (overrides = {}) => {
+    if (!csv.trim()) return notify({ kind: "error", text: "Pega el CSV o elige un archivo." });
     const next = { ...mapping, ...overrides };
-    const out = await run(() => api.imports.preview({ csv: text, mapping: next, account_id: into }));
+    const out = await run(() => api.imports.preview({ csv, mapping: next, account_id: accountId }));
     if (out) { setPreview(out); setMapping(out.mapping); setResult(null); }
   };
 
@@ -63,18 +64,18 @@ export default function Importar() {
     await doPreview(next);
   };
 
-  const [over, setOver] = useState(false);
-  const take = async (file) => {
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    setFilename(file.name); setCsv(text); setMapping({}); setResult(null);
-    if (text.trim()) await doPreview({ date: "", amount: "", debit: "", credit: "", description: "", counterparty: "" }, accountId, text);
+    setFilename(file.name);
+    setCsv(await file.text());
+    setPreview(null);
   };
 
   const commit = async () => {
     if (!accountId) return notify({ kind: "error", text: "Elige la cuenta de destino." });
-    const out = await run(() => api.imports.commit({ csv, mapping, account_id: accountId, filename, category_id: categoryId || null }), "Extracto importado.");
-    if (out) { setResult(out); setPreview(null); setCsv(""); setFilename(""); refresh(); }
+    const out = await run(() => api.imports.commit({ csv, mapping, account_id: accountId, filename, category_id: categoryId || null }), "Importación completada.");
+    if (out) { setResult(out); setPreview(null); refresh(); }
   };
 
   if (addressed) return <ImportBatch key={addressed} id={addressed} />;
@@ -82,51 +83,116 @@ export default function Importar() {
   const hasClosingBalance = preview?.ofx_statement?.statement_cents != null
     && preview.ofx_currency === accounts.find((account) => account.id === accountId)?.currency;
 
-  const account = accounts.find((a) => a.id === accountId);
-  const matched = preview ? (preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0) : 0;
-  const unit = account?.currency && account.currency !== "EUR" ? account.currency : symbol;
-  const target = <>
-    <Field label="A la cuenta"><select className="h-sel" value={accountId} onChange={(e) => { setAccountId(e.target.value); if (preview) doPreview({}, e.target.value); }}>{active.map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}</select></Field>
-    <Field label="Si no se sabe la categoría"><select className="h-sel" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}><option value="">Sin categoría</option>{categories.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id} translate="no">{c.name}</option>)}</select></Field>
-  </>;
   return (
-    <Page title="Importar" actions={preview && <><button type="button" className="h-btn" onClick={() => { setPreview(null); setCsv(""); setFilename(""); }}>Otro extracto</button>
-      <button type="button" className="h-btn h-btn-1" onClick={commit} disabled={busy || (!newRows && !hasClosingBalance)}>{!newRows && hasClosingBalance ? "Guardar para cuadrar" : preview.rows_new > 0 ? `Importar ${preview.rows_new}` : "Casar con lo apuntado"}</button></>}>
-      {historyError && <p role="alert" className="h-error">No se pudo leer el historial. <button className="k-link" type="button" onClick={() => setTick((value) => value + 1)}>Reintentar</button></p>}
-      {!active.length ? <Empty text="Hace falta una cuenta" action={<a href="#/cuentas" className="h-btn h-btn-1">Crear cuenta</a>} /> : <>
-        {result && <div className="h-aviso k-aviso-0" role="status"><span className="h-crece">{[`${result.rows_added} añadidos`, result.rows_skipped > 0 && `${result.rows_skipped} ya estaban`, result.matched_mail > 0 && `${result.matched_mail} casados con el correo`, result.matched_manual > 0 && `${result.matched_manual} casados con lo apuntado`, result.matched_foreign > 0 && `${result.matched_foreign} en otra divisa, con su correo`, result.rows_invalid > 0 && `${result.rows_invalid} sin reconocer`].filter(Boolean).join(", ")}</span><a href={result.path} className="h-btn h-btn-s">Verlos</a></div>}
-        {!preview && <Section>
-          <label className={`k-soltar-f ${over ? "k-encima" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]); }}>
-            <Icon16 n="subir" size={20} /><b>{filename || "Suelta aquí el extracto del banco"}</b><span className="k-t2">CSV u OFX</span>
-            <input type="file" accept=".csv,.txt,.ofx,.qfx,text/csv,application/x-ofx" onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }} aria-label="Elegir el extracto" />
-          </label>
-          <div className="k-forma mt-3">{target}</div>
-          <Field label="O pégalo" className="mt-3"><textarea className="h-campo k-mono" rows={5} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={"Fecha;Concepto;Importe\n03/09/2026;Mercado Central;-42,10"} /></Field>
-          <div className="k-fila-c k-fin-c mt-2"><button type="button" className="h-btn" onClick={() => doPreview()} disabled={busy || !csv.trim()}>Leer</button></div>
-        </Section>}
-        {preview && <>
-          <Section title={filename || "Extracto pegado"} aside={<span className="k-t2">{[`${preview.rows_total} filas`, `${preview.rows_new} nuevas`, preview.rows_duplicate > 0 && `${preview.rows_duplicate} ya estaban`, preview.rows_matched_mail > 0 && `${preview.rows_matched_mail} del correo`, preview.rows_matched_manual > 0 && `${preview.rows_matched_manual} apuntadas a mano`, preview.rows_invalid > 0 && `${preview.rows_invalid} sin reconocer`].filter(Boolean).join(", ")}</span>}>
-            {preview.format === "ofx" && preview.ofx_currency && account?.currency !== preview.ofx_currency && <p className="k-malo">El extracto está en {preview.ofx_currency} y la cuenta en {account?.currency}. Los importes no se convierten.</p>}
-            <div className="k-forma">{target}</div>
-            {preview.format !== "ofx" && <details className="mt-3" open={!mapping.date || (!mapping.amount && !mapping.debit && !mapping.credit)}><summary>Qué hay en cada columna</summary>
-              <div className="k-forma mt-2">{FIELDS.map(([key, label]) => (
-                <Field key={key} label={label}><select className="h-sel" value={mapping[key] || ""} onChange={setMap(key)}><option value="">Ninguna</option>{preview.columns.map((c) => <option key={c} value={c} translate="no">{c}</option>)}</select></Field>))}
-                <Field label="Decimales"><select className="h-sel" value={mapping.decimal || ","} onChange={setMap("decimal")}><option value=",">Con coma, 12,50</option><option value=".">Con punto, 12.50</option></select></Field></div>
-              <label className="k-opcion"><input type="checkbox" role="switch" className="h-int" checked={!!mapping.invert} onChange={(e) => { const next = { ...mapping, invert: e.target.checked }; setMapping(next); doPreview(next); }} />El banco escribe los gastos en positivo</label></details>}
+    <Page title="Importar extracto" description="Pega el CSV del banco o elige el archivo CSV u OFX/QFX. Se detectan separador, cabecera, fechas y decimales; ajusta el mapeo si hace falta. Las filas ya importadas se omiten y los pagos que ya tenías apuntados (del correo o a mano) se casan con su fila del banco en vez de duplicarse.">
+      {historyError && <p role="alert" className="help">No se pudo cargar el historial. <button className="btn-link" type="button" onClick={() => setTick((value) => value + 1)}>Reintentar</button></p>}
+      {!active.length ? (
+        <Empty text="Necesitas una cuenta a la que importar." action={<a href="#/cuentas" className="btn btn-primary">Crear cuenta</a>} />
+      ) : (
+        <div className="grid gap-4">
+          <Section title="1. Archivo">
+            <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr]">
+              <Field label="Archivo CSV u OFX"><input type="file" accept=".csv,.txt,.ofx,.qfx,text/csv,application/x-ofx" className="field" onChange={onFile} /></Field>
+              <Field label="Cuenta de destino">
+                <select className="field" value={accountId} onChange={(e) => { setAccountId(e.target.value); setPreview(null); }}>
+                  {active.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              </Field>
+              <Field label="Categoría por defecto" help="Opcional; puedes recategorizar después.">
+                <select className="field" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                  <option value="">Sin categoría</option>
+                  {categories.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </Field>
+            </div>
+            <Field label="O pega el texto" className="mt-3">
+              <textarea className="field font-mono text-[12px]" rows={6} value={csv} onChange={(e) => { setCsv(e.target.value); setPreview(null); }} placeholder={"Fecha;Concepto;Importe\n03/09/2026;SUPERMERCADO EJEMPLO;-42,10"} />
+            </Field>
+            <div className="mt-3"><button type="button" className="btn btn-primary" onClick={() => doPreview()} disabled={busy || !csv.trim()}>Analizar</button></div>
           </Section>
-          <div className="k-rueda-x"><table className="h-tabla"><thead><tr><th>Fecha</th><th>Concepto</th><th>Estado</th><th className="r">Importe</th></tr></thead>
-            <tbody>{preview.sample.map((r) => (
-              <tr key={r.row} style={r.duplicate ? { opacity: 0.6 } : undefined}><td className="num">{r.date ? dateLabel(r.date) : "?"}</td>
-                <td title={r.description} translate="no">{r.counterparty || r.description}{r.counterparty && r.counterparty !== r.description && <span className="k-t3"> {r.description}</span>}</td>
-                <td>{r.error ? <span className="k-malo">{r.error}</span> : r.duplicate ? "Ya estaba" : r.matched_mail ? "Del correo" : r.matched_manual ? "Apuntada a mano" : "Nueva"}</td>
-                <td className={`r num ${r.amount_cents > 0 ? "income" : ""}`}>{r.amount_cents != null ? formatCents(r.amount_cents, unit) : "?"}</td></tr>))}</tbody></table></div>
-          {preview.rows_total > preview.sample.length && <p className="k-t2">Y {preview.rows_total - preview.sample.length} filas más.</p>}
-          {matched > 0 && <p className="k-t2">Las que ya estaban apuntadas se quedan con la fecha y el importe del banco.</p>}
-        </>}
-        {!preview && history?.length > 0 && <Section title="Lo importado">
-          <ul className="k-lista">{history.map((h) => <li key={h.id}><a className="h-fila k-par" href={h.path}><span className="num k-dia">{dateShort(h.created_at.slice(0, 10))}</span><span className="h-crece" translate={h.filename ? "no" : undefined}>{h.filename || "Extracto pegado"}</span><span className="num k-t2">{h.rows_added} de {h.rows_total}</span></a></li>)}</ul>
-        </Section>}
-      </>}
+
+          {preview && (
+            <Section title="2. Mapeo y vista previa" aside={<span className="help">{preview.format === "ofx" ? `extracto OFX${preview.ofx_currency ? ` en ${preview.ofx_currency}` : ""}` : <>separador «{preview.delimiter === "\t" ? "tab" : preview.delimiter}» · {preview.hasHeader ? "con cabecera" : "sin cabecera"}</>}</span>}>
+              {preview.format === "ofx" && preview.ofx_currency && accounts.find((a) => a.id === accountId)?.currency !== preview.ofx_currency && (
+                <p className="mb-3 text-[13px]" style={{ color: "var(--warn-ink)" }}>El extracto está en {preview.ofx_currency} y la cuenta elegida en {accounts.find((a) => a.id === accountId)?.currency}. Los importes no se convierten.</p>
+              )}
+              {preview.format !== "ofx" && <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
+                {FIELDS.map(([key, label]) => (
+                  <Field key={key} label={label}>
+                    <select className="field field-sm" value={mapping[key] || ""} onChange={setMap(key)}>
+                      <option value="">—</option>
+                      {preview.columns.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </Field>
+                ))}
+                <Field label="Decimal">
+                  <select className="field field-sm" value={mapping.decimal || ","} onChange={setMap("decimal")}>
+                    <option value=",">coma (12,50)</option>
+                    <option value=".">punto (12.50)</option>
+                  </select>
+                </Field>
+              </div>}
+              <label className="mt-2 inline-flex items-center gap-2 text-[13px]">
+                <input type="checkbox" checked={!!mapping.invert} onChange={(e) => { const next = { ...mapping, invert: e.target.checked }; setMapping(next); doPreview(next); }} />
+                Invertir signo (el banco muestra los gastos en positivo)
+              </label>
+              <div className="mt-4 flex flex-wrap gap-2 text-[13px]">
+                <span className="chip">{preview.rows_total} filas</span>
+                <span className="chip chip-income">{preview.rows_new} nuevas</span>
+                <span className="chip chip-warn">{preview.rows_duplicate} duplicadas</span>
+                {preview.rows_matched_mail > 0 && <span className="chip" title="Pagos ya apuntados desde el correo: se quedan en un solo movimiento con la fecha y el importe del banco">{preview.rows_matched_mail} ya apuntadas desde el correo</span>}
+                {preview.rows_matched_manual > 0 && <span className="chip" title="Movimientos que apuntaste a mano en esta cuenta con el mismo importe y fecha cercana: se casan con la fila del banco">{preview.rows_matched_manual} ya apuntadas a mano</span>}
+                {preview.rows_invalid > 0 && <span className="chip chip-danger">{preview.rows_invalid} no reconocidas</span>}
+              </div>
+              <div className="-mx-2 mt-3 overflow-x-auto">
+                <table className="table min-w-[600px]">
+                  <thead><tr><th>#</th><th>Fecha</th><th className="r">Importe</th><th>Concepto</th><th>Contraparte</th><th>Estado</th></tr></thead>
+                  <tbody>
+                    {preview.sample.map((r) => (
+                      <tr key={r.row} style={r.error ? { color: "var(--danger-ink)" } : r.duplicate ? { opacity: 0.55 } : undefined}>
+                        <td className="num">{r.row}</td>
+                        <td className="num">{r.date ? dateLabel(r.date) : "?"}</td>
+                        <td className={`r num ${r.amount_cents < 0 ? "expense" : "income"}`}>{r.amount_cents != null ? formatCents(r.amount_cents, symbol) : "?"}</td>
+                        <td className="max-w-[260px] truncate" title={r.description}>{r.description}</td>
+                        <td className="max-w-[180px] truncate">{r.counterparty !== r.description ? r.counterparty : ""}</td>
+                        <td>{r.error ? <span className="chip chip-danger">{r.error}</span> : r.duplicate ? <span className="chip chip-warn">Duplicada</span> : r.matched_mail ? <span className="chip">Del correo</span> : r.matched_manual ? <span className="chip">Apuntada a mano</span> : <span className="chip chip-income">Nueva</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {preview.rows_total > 20 && <p className="help mt-2">Se muestran las 20 primeras filas.</p>}
+              </div>
+              <div className="mt-4 flex items-center gap-3">
+                <button type="button" className="btn btn-primary" onClick={commit} disabled={busy || (!newRows && !hasClosingBalance)}>
+                  {!newRows && hasClosingBalance ? (en ? "Save statement for reconciliation" : "Guardar extracto para cuadrar")
+                    : preview.rows_new > 0 ? `Importar ${preview.rows_new} movimientos` : "Casar con lo apuntado"}{(preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0) > 0 && preview.rows_new > 0 ? ` y casar ${(preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0)}` : ""}
+                </button>
+                {!newRows && !hasClosingBalance && <span className="help">Nada nuevo que importar.</span>}
+              </div>
+            </Section>
+          )}
+
+          {result && (
+            <Section title="3. Resultado">
+              <p className="text-[13px]">Añadidos <strong>{result.rows_added}</strong> · omitidos por duplicado <strong>{result.rows_skipped}</strong>{result.matched_mail > 0 && <> · casados con el correo <strong>{result.matched_mail}</strong></>}{result.matched_manual > 0 && <> · casados con lo apuntado a mano <strong>{result.matched_manual}</strong></>}{result.rows_invalid > 0 && <> · no reconocidos <strong>{result.rows_invalid}</strong></>}.</p>
+              <a href={result.path} className="btn mt-3">Ver movimientos del lote</a>
+            </Section>
+          )}
+
+          {history?.length > 0 && (
+            <Section title="Importaciones anteriores">
+              <div className="overflow-x-auto"><table className="table">
+                <thead><tr><th>Fecha</th><th>Archivo</th><th className="r">Filas</th><th className="r">Añadidas</th><th className="r">Omitidas</th></tr></thead>
+                <tbody>
+                  {history.map((h) => (
+                    <tr key={h.id}><td className="num">{h.created_at.slice(0, 16).replace("T", " ")}</td><td><a href={h.path} className="btn-link">{h.filename || "Extracto pegado"}</a></td><td className="r num">{h.rows_total}</td><td className="r num">{h.rows_added}</td><td className="r num">{h.rows_skipped}</td></tr>
+                  ))}
+                </tbody>
+              </table></div>
+            </Section>
+          )}
+        </div>
+      )}
     </Page>
   );
 }
