@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { useApp } from "../App.jsx";
+import { useApp } from "../context.js";
 import { Page, Section, MonthPicker } from "../components/ui.jsx";
 import { MonthsChart, CategoryDonut } from "../components/charts.jsx";
 import { formatCents, monthLabel, monthShort, thisMonth, addMonths } from "../format.js";
@@ -34,22 +34,22 @@ export default function Informes() {
   const withData = months.filter((m) => m.income || m.expense).length || 1;
 
   return (
-    <Page title="Informes" description="Informe anual por moneda, tendencias de los últimos doce meses y detalle por categoría." actions={<MonthPicker value={month} onChange={setMonth} />}>
+    <Page title="Informes" actions={<MonthPicker value={month} onChange={setMonth} />}>
       <AnnualReport tick={tick} symbol={symbol} />
-      <Section title={`Últimos 12 meses hasta ${monthLabel(month)}`} aside={<button type="button" className="btn-link text-[13px]" onClick={() => setShowTable((v) => !v)}>{showTable ? "Ver gráfico" : "Ver tabla"}</button>}>
+      <Section title={`Últimos 12 meses hasta ${monthLabel(month)}`} aside={<button type="button" className="k-link" onClick={() => setShowTable((v) => !v)}>{showTable ? "Ver gráfico" : "Ver tabla"}</button>}>
         {showTable ? (
-          <div className="overflow-x-auto"><table className="table">
+          <div className="k-rueda-x"><table className="h-tabla">
             <thead><tr><th>Mes</th><th className="r">Ingresos</th><th className="r">Gastos</th><th className="r">Neto</th></tr></thead>
             <tbody>
               {months.map((m) => (
-                <tr key={m.month}><td>{monthShort(m.month)}</td><td className="r num income">{formatCents(m.income, symbol)}</td><td className="r num expense">{formatCents(m.expense, symbol)}</td><td className={`r num ${m.net < 0 ? "expense" : ""}`}>{formatCents(m.net, symbol)}</td></tr>
+                <tr key={m.month}><td>{monthShort(m.month)}</td><td className="r num income">{formatCents(m.income, symbol)}</td><td className="r num expense">{formatCents(m.expense, symbol)}</td><td className={`r num${m.net < 0 ? "expense" : ""}`}>{formatCents(m.net, symbol)}</td></tr>
               ))}
             </tbody>
           </table></div>
         ) : (
           <MonthsChart months={months} symbol={symbol} />
         )}
-        <p className="help num mt-3">Media mensual: ingresos {formatCents(Math.round(totalIncome / withData), symbol)} · gastos {formatCents(Math.round(totalExpense / withData), symbol)} · ahorro {formatCents(totalIncome - totalExpense, symbol)} en el periodo.</p>
+        <p className="h-sub num mt-3">Media mensual: ingresos {formatCents(Math.round(totalIncome / withData), symbol)} · gastos {formatCents(Math.round(totalExpense / withData), symbol)} · ahorro {formatCents(totalIncome - totalExpense, symbol)} en el periodo.</p>
       </Section>
       <Section title={`Gasto por categoría · ${monthLabel(month)}`} className="mt-4">
         {summary && <CategoryDonut lines={summary.categories.filter((l) => l.kind === "expense" || !l.id)} symbol={symbol} />}

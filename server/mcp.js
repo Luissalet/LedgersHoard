@@ -7,7 +7,9 @@ import { createRequire } from "node:module";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { TOOLS, AGENT_INSTRUCTIONS } from "./agent-tools.js";
+import { z } from "zod";
 import { createBridge } from "./hoard-commons/express.js";
+import { proposalTools } from "./hoard-commons/fam-proposals.js";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const { version } = createRequire(import.meta.url)("../package.json");
@@ -16,7 +18,7 @@ const tokenFile = process.env.LEDGER_TOKEN_FILE
   || path.join(process.env.LEDGER_DATA_DIR || path.join(root, "data"), "mcp-token");
 
 const bridge = createBridge({
-  app: "ledger", service: "ledgers-hoard", version, McpServer, StdioServerTransport, tools: TOOLS, instructions: AGENT_INSTRUCTIONS,
+  app: "ledger", service: "ledgers-hoard", version, McpServer, StdioServerTransport, tools: [...TOOLS, ...proposalTools(z)], instructions: AGENT_INSTRUCTIONS,
   baseUrl: base, tokenFile, token: () => process.env.LEDGER_TOKEN || "",
   messages: {
     title: "Ledger's Hoard",

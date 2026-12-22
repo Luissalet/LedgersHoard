@@ -1,93 +1,36 @@
 import { filterReceivables } from "../../../server/receivable-search.js";
-import FamilyArrival, { addressTarget, familyLanguage, useAddressParam } from "../components/FamilyArrival.jsx";
-import FamilyLinks from "../components/FamilyLinks.jsx";
-import ApplyPaymentAmount from "../components/ApplyPaymentAmount.jsx";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
-import { useApp } from "../App.jsx";
-import { Page, Section, Empty, Field, ConfirmDialog, useAction } from "../components/ui.jsx";
-import { centsToText, dateLabel, today } from "../format.js";
+import { useApp } from "../context.js";
+import ApplyPaymentAmount from "../components/ApplyPaymentAmount.jsx";
+import { familyLanguage, useAddressParam } from "../components/FamilyArrival.jsx";
+import FamilyLinks, { hasFamilyUri } from "../components/FamilyLinks.jsx";
+import { SideGroup, SideRow } from "../components/Frame.jsx";
+import { Icon16, MenuButton } from "../components/kit.jsx";
+import { useProposals } from "../components/ProposalMarks.jsx";
+import { Missing, RecordForm, Records, copyAddress, useSelected } from "../components/Records.jsx";
+import { Page, Section, Empty, Field, Modal, useAction } from "../components/ui.jsx";
+import { centsToText, dateLabel, dateShort, today } from "../format.js";
 import { useCopilotRefresh } from "../copilot-hooks.js";
 
 const STATUS = { pending: "Pendiente", overdue: "Vencida", paid: "Cobrada", paused: "En pausa" };
-const STATUS_CHIP = { pending: "chip", overdue: "chip chip-warn", paid: "chip chip-income", paused: "chip" };
+const MANY = { pending: "Pendientes", overdue: "Vencidas", paid: "Cobradas", paused: "En pausa" };
 const NOTICE_STATE = { draft: "Borrador", sent: "Enviado", discarded: "Descartado" };
 const TONE = { sobrio: "Sobrio", cercano: "Cercano", formal: "Formal" };
-
-const emptyForm = () => ({
-  client: "", email: "", concept: "", amount: "", issued_date: today(), due_date: "", reference: "", payment_link: "", payment_terms: "", notes: "",
-});
-
-function NewForm({ onCreate, onCancel, busy }) {
-  const [form, setForm] = useState(emptyForm);
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  return (
-    <form className="panel grid gap-3 sm:grid-cols-4" aria-label="Nueva factura por cobrar" onSubmit={async (e) => {
-      e.preventDefault();
-      const ok = await onCreate({
-        client: form.client.trim(), email: form.email.trim(), concept: form.concept.trim(), amount: form.amount,
-        issued_date: form.issued_date || undefined, due_date: form.due_date, reference: form.reference.trim(),
-        payment_link: form.payment_link.trim(), payment_terms: form.payment_terms.trim(), notes: form.notes.trim(),
-      });
-      if (ok) setForm(emptyForm());
-    }}>
-      <Field label="Cliente" className="sm:col-span-2"><input className="field field-sm" value={form.client} onChange={set("client")} maxLength={120} required /></Field>
-      <Field label="Importe"><input className="field field-sm num" inputMode="decimal" value={form.amount} onChange={set("amount")} required placeholder="1.250,00" /></Field>
-      <Field label="Vencimiento"><input type="date" className="field field-sm" value={form.due_date} onChange={set("due_date")} required /></Field>
-      <Field label="Correo del cliente" className="sm:col-span-2"><input type="email" className="field field-sm" value={form.email} onChange={set("email")} maxLength={200} placeholder="cliente@ejemplo.com" /></Field>
-      <Field label="Referencia"><input className="field field-sm" value={form.reference} onChange={set("reference")} maxLength={80} placeholder="2026-014" /></Field>
-      <Field label="Emisión"><input type="date" className="field field-sm" value={form.issued_date} onChange={set("issued_date")} /></Field>
-      <Field label="Concepto" className="sm:col-span-2"><input className="field field-sm" value={form.concept} onChange={set("concept")} maxLength={300} /></Field>
-      <Field label="Enlace de pago" className="sm:col-span-2"><input className="field field-sm" value={form.payment_link} onChange={set("payment_link")} maxLength={500} placeholder="https://…" /></Field>
-      <Field label="Cómo pagar" className="sm:col-span-4" help="Transferencia, cuenta, Bizum… Aparece en el segundo aviso.">
-        <input className="field field-sm" value={form.payment_terms} onChange={set("payment_terms")} maxLength={2000} />
-      </Field>
-      <div className="flex gap-2 sm:col-span-4">
-        <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Añadir</button>
-        <button type="button" className="btn btn-sm" onClick={onCancel}>Cancelar</button>
-      </div>
-    </form>
-  );
-}
-
-function EditForm({ item, onSave, onCancel, onDelete, busy }) {
-  const fromItem = (r) => ({
-    client: r.client, email: r.email || "", concept: r.concept || "", amount: centsToText(r.amount_cents), issued_date: r.issued_date,
-    due_date: r.due_date, reference: r.reference || "", payment_link: r.payment_link || "", payment_terms: r.payment_terms || "", notes: r.notes || "",
-  });
-  const [form, setForm] = useState(() => fromItem(item));
-  const [confirming, setConfirming] = useState(false);
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  return (
-    <form className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-4" style={{ borderColor: "var(--line)" }} onSubmit={(e) => {
-      e.preventDefault();
-      onSave({
-        client: form.client.trim(), email: form.email.trim(), concept: form.concept.trim(), amount: form.amount,
-        issued_date: form.issued_date, due_date: form.due_date, reference: form.reference.trim(),
-        payment_link: form.payment_link.trim(), payment_terms: form.payment_terms.trim(), notes: form.notes.trim(),
-      });
-    }}>
-      <Field label="Cliente" className="sm:col-span-2"><input className="field field-sm" value={form.client} onChange={set("client")} maxLength={120} required /></Field>
-      <Field label="Importe"><input className="field field-sm num" inputMode="decimal" value={form.amount} onChange={set("amount")} required /></Field>
-      <Field label="Vencimiento"><input type="date" className="field field-sm" value={form.due_date} onChange={set("due_date")} required /></Field>
-      <Field label="Correo del cliente" className="sm:col-span-2"><input type="email" className="field field-sm" value={form.email} onChange={set("email")} maxLength={200} /></Field>
-      <Field label="Referencia"><input className="field field-sm" value={form.reference} onChange={set("reference")} maxLength={80} /></Field>
-      <Field label="Emisión"><input type="date" className="field field-sm" value={form.issued_date} onChange={set("issued_date")} /></Field>
-      <Field label="Concepto" className="sm:col-span-2"><input className="field field-sm" value={form.concept} onChange={set("concept")} maxLength={300} /></Field>
-      <Field label="Enlace de pago" className="sm:col-span-2"><input className="field field-sm" value={form.payment_link} onChange={set("payment_link")} maxLength={500} /></Field>
-      <Field label="Cómo pagar" className="sm:col-span-4"><input className="field field-sm" value={form.payment_terms} onChange={set("payment_terms")} maxLength={2000} /></Field>
-      <Field label="Notas" className="sm:col-span-4"><input className="field field-sm" value={form.notes} onChange={set("notes")} maxLength={2000} /></Field>
-      <div className="flex flex-wrap gap-2 sm:col-span-4">
-        <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Guardar</button>
-        <button type="button" className="btn btn-sm" onClick={onCancel}>Cancelar</button>
-        <button type="button" className="btn btn-danger btn-sm ml-auto" onClick={() => setConfirming(true)} disabled={busy}>Borrar</button>
-      </div>
-      <ConfirmDialog open={confirming} title="Borrar factura"
-        text={`Se quita la factura de ${item.client} con sus avisos. Los movimientos apuntados no se tocan.`}
-        onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onDelete(item); }} />
-    </form>
-  );
-}
+const FIELDS = [
+  { key: "client", label: "Cliente", required: true, maxLength: 120, first: true },
+  { key: "concept", label: "Concepto", maxLength: 300 },
+  { key: "amount", label: "Importe", type: "amount", required: true },
+  { key: "due_date", label: "Vence", type: "date", required: true },
+  { key: "issued_date", label: "Emitida", type: "date" },
+  { key: "reference", label: "Referencia", maxLength: 80 },
+  { key: "email", label: "Correo", type: "email", maxLength: 200 },
+  { key: "payment_link", label: "Enlace de pago", maxLength: 500 },
+  { key: "payment_terms", label: "Cómo pagar", maxLength: 2000 },
+  { key: "notes", label: "Nota", type: "textarea", maxLength: 2000 },
+];
+const formOf = (r) => ({ client: r.client, email: r.email || "", concept: r.concept || "", amount: centsToText(r.amount_cents), issued_date: r.issued_date, due_date: r.due_date, reference: r.reference || "", payment_link: r.payment_link || "", payment_terms: r.payment_terms || "", notes: r.notes || "" });
+const trimmed = (values) => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]));
 
 function NoticeCard({ notice, onSave, onSend, onDiscard, busy }) {
   const [subject, setSubject] = useState(notice.subject);
@@ -102,27 +45,27 @@ function NoticeCard({ notice, onSave, onSend, onDiscard, busy }) {
     } catch { setCopied(false); }
   };
   return (
-    <li className="py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="text-[13px] font-semibold">{notice.step_label} <span className="help font-normal">· {dateLabel(String(notice.ts).slice(0, 10))}</span></div>
-        <span className="chip">{NOTICE_STATE[notice.state] || notice.state}</span>
+    <li>
+      <div className="k-fila-c">
+        <b className="h-crece">{notice.step_label} <span className="k-t3 num">{dateShort(String(notice.ts).slice(0, 10))}</span></b>
+        <span className="h-ins">{NOTICE_STATE[notice.state] || notice.state}</span>
       </div>
       {notice.state === "draft" ? (
         <div className="mt-2 grid gap-2">
-          <Field label="Asunto"><input className="field field-sm" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={300} /></Field>
-          <Field label="Texto"><textarea className="field field-sm min-h-[140px]" value={body} onChange={(e) => setBody(e.target.value)} /></Field>
-          {notice.error && <p className="text-[12px]" style={{ color: "var(--danger-ink)" }}>No salió: {notice.error}</p>}
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => onSend(notice, { subject, body })} disabled={busy}>Enviar</button>
-            <button type="button" className="btn btn-sm" onClick={() => onSave(notice, { subject, body })} disabled={busy || !dirty}>Guardar texto</button>
-            <button type="button" className="btn btn-sm" onClick={copy}>{copied ? "Copiado" : "Copiar"}</button>
-            <button type="button" className="btn btn-sm ml-auto" onClick={() => onDiscard(notice)} disabled={busy}>Descartar</button>
+          <Field label="Asunto"><input className="h-campo" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={300} /></Field>
+          <Field label="Texto"><textarea className="h-campo" rows={8} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
+          {notice.error && <p className="h-error">No salió: {notice.error}</p>}
+          <div className="k-fila-c">
+            <button type="button" className="h-btn" onClick={() => onSend(notice, { subject, body })} disabled={busy}>Enviar</button>
+            <button type="button" className="h-btn" onClick={() => onSave(notice, { subject, body })} disabled={busy || !dirty}>Guardar texto</button>
+            <button type="button" className="h-btn" onClick={copy}>{copied ? "Copiado" : "Copiar"}</button>
+            <button type="button" className="h-btn h-btn-0" onClick={() => onDiscard(notice)} disabled={busy}>Descartar</button>
           </div>
         </div>
       ) : (
         <div className="mt-1">
-          <div className="text-[13px]">{notice.subject}</div>
-          <pre className="help mt-1 whitespace-pre-wrap text-[12px]">{notice.body}</pre>
+          <div>{notice.subject}</div>
+          <pre className="h-sub mt-1 whitespace-pre-wrap">{notice.body}</pre>
         </div>
       )}
     </li>
@@ -152,47 +95,45 @@ function Payments({ invoice, payments, busy, onRecord, onUnlink }) {
   }, [choosing, invoice.id, invoice.remaining_cents, query, retry]);
 
   return (
-    <section className="rounded-md border p-3 space-y-3" style={{ borderColor: "var(--line)" }} aria-label={en ? "Payments" : "Abonos"}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[13px] font-semibold">{en ? "Payments" : "Abonos"}</h3>
-        {invoice.remaining_cents > 0 && <button type="button" className="btn btn-primary btn-sm" aria-expanded={choosing}
+    <section className="k-parte" aria-label={en ? "Payments" : "Abonos"}>
+      <header>
+        <h3>{en ? "Payments" : "Abonos"}</h3>
+        {invoice.remaining_cents > 0 && <button type="button" className="h-btn h-btn-s" aria-expanded={choosing}
           onClick={() => setChoosing((open) => !open)}>{choosing ? (en ? "Close search" : "Cerrar búsqueda") : (en ? "Link income" : "Vincular ingreso")}</button>}
-      </div>
-      <dl className="grid grid-cols-2 gap-3 text-[13px]">
-        <div><dt className="help">{en ? "Collected" : "Cobrado"}</dt><dd className="num font-semibold">{invoice.paid_amount}</dd></div>
-        <div><dt className="help">{en ? "Outstanding" : "Por cobrar"}</dt><dd className="num font-semibold">{invoice.remaining_amount}</dd></div>
-      </dl>
-      {payments.length > 0 && <ul className="divide-y divide-[var(--line)]">
+      </header>
+      <div className="h-dato k-par"><span>{en ? "Collected" : "Cobrado"}</span><span className="num">{invoice.paid_amount}</span></div>
+      <div className="h-dato k-par"><span>{en ? "Outstanding" : "Por cobrar"}</span><b className="num">{invoice.remaining_amount}</b></div>
+      {payments.length > 0 && <ul className="k-lista">
         {payments.map((payment) => (
-          <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13px]">
+          <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span className="min-w-0">
-              {payment.path ? <a className="btn-link font-semibold" href={payment.path}>
+              {payment.path ? <a className="k-link font-semibold" href={payment.path}>
                 {payment.counterparty || (en ? "Open income" : "Abrir ingreso")}
               </a> : <span>{en ? "Deleted movement" : "Movimiento eliminado"}</span>}
-              <span className="help block">{dateLabel(payment.date)}{payment.account && ` · ${payment.account}`}</span>
+              <span className="h-sub block">{[dateShort(payment.date), payment.account].filter(Boolean).join(", ")}</span>
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <span className="income num">{payment.amount}</span>
-              <button type="button" className="btn btn-sm" disabled={busy}
+              <button type="button" className="h-btn h-btn-0 h-btn-s" disabled={busy}
                 aria-label={`${en ? "Unlink payment" : "Desvincular abono"} ${payment.amount}`}
                 onClick={() => onUnlink(payment.id, language)}>{en ? "Unlink" : "Desvincular"}</button>
             </div>
           </li>
         ))}
       </ul>}
-      {choosing && invoice.remaining_cents > 0 && <div className="space-y-2 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+      {choosing && invoice.remaining_cents > 0 && <div className="space-y-2 mt-2">
         <label className="block">
-          <span className="label">{en ? "Search income" : "Buscar ingresos"}</span>
-          <input type="search" className="field w-full" value={query} onChange={(e) => setQuery(e.target.value)}
+          <span className="k-et">{en ? "Search income" : "Buscar ingresos"}</span>
+          <input type="search" className="h-campo w-full" value={query} onChange={(e) => setQuery(e.target.value)}
             placeholder={en ? "Name, account or date" : "Nombre, cuenta o fecha"} />
         </label>
-        {!search ? <p className="help" role="status">{en ? "Loading income…" : "Cargando ingresos…"}</p>
-          : search.error ? <p className="help" role="alert">
+        {!search ? <p className="h-sub" role="status">{en ? "Loading income…" : "Cargando ingresos…"}</p>
+          : search.error ? <p className="h-sub" role="alert">
             {en ? "Income could not be loaded." : "No se pudieron cargar los ingresos."}{" "}
-            <button type="button" className="btn-link" onClick={() => setRetry((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button>
+            <button type="button" className="k-link" onClick={() => setRetry((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button>
           </p>
-          : !search.items.length ? <p className="help" role="status">{en ? "No matching income available." : "No hay ingresos disponibles que encajen."}</p>
-          : <ul className="max-h-64 overflow-auto divide-y divide-[var(--line)]">
+          : !search.items.length ? <p className="h-sub" role="status">{en ? "No matching income available." : "No hay ingresos disponibles que encajen."}</p>
+          : <ul className="max-h-64 overflow-auto k-lista">
             {search.items.map((payment) => <ApplyPaymentAmount key={payment.entry_id} cents={payment.amount_cents}
               amount={payment.amount} action={en ? "Link" : "Vincular"} submitLabel={en ? "Link income" : "Vincular ingreso"}
               busy={busy} onApply={async (amount) => {
@@ -202,8 +143,8 @@ function Payments({ invoice, payments, busy, onRecord, onUnlink }) {
               }}>
               <span className="min-w-0">
                 <span className="font-semibold">{payment.counterparty || payment.note || (en ? "Income" : "Ingreso")}</span>
-                <span className="help block">{dateLabel(payment.date)} · {payment.account}</span>
-                <span className="help block">{en ? "Available" : "Disponible"} {payment.available_amount}</span>
+                <span className="h-sub block">{dateShort(payment.date)}, {payment.account}</span>
+                <span className="h-sub block">{en ? "Available" : "Disponible"} {payment.available_amount}</span>
               </span>
             </ApplyPaymentAmount>)}
           </ul>}
@@ -212,399 +153,185 @@ function Payments({ invoice, payments, busy, onRecord, onUnlink }) {
   );
 }
 
-function Detail({ id, updatedAt, onChanged, busy, run }) {
+/** Income that may pay an invoice: the person says whether it does. */
+function MaybePaid({ list, act, busy, withClient }) {
+  if (!list.length) return null;
+  return (
+    <ul className="k-lista">{list.map((p) => (
+      <li key={p.id}>
+        <div>{withClient && <><b translate="no">{p.client}</b>, </>}<span translate="no">{p.counterparty || "Sin concepto"}</span>, <span className="num">{p.amount}</span>, {dateShort(p.entry_date || p.date)}</div>
+        <div className="k-fila-c"><span className="h-sub h-crece" translate="no">{p.incompatibility_reason || p.reason}</span>
+          {!p.incompatibility && <button type="button" className="h-btn h-btn-s" disabled={busy} onClick={() => act(() => api.receivables.acceptProposal(p.id), "Cobrada. Hay un agradecimiento en borradores.")}>Es este</button>}
+          <button type="button" className="h-btn h-btn-0 h-btn-s" disabled={busy} onClick={() => act(() => api.receivables.dismissProposal(p.id), "Descartado.")}>No</button></div>
+      </li>))}</ul>
+  );
+}
+
+/** What hangs from an invoice: its payments, the income that may be it and the notices to the client. */
+function Life({ invoice, act, busy, version }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const load = useCallback(async () => {
-    try {
-      setData(await api.receivables.get(id));
-      setError(null);
-    } catch (e) { setError(e.message); }
-  }, [id]);
-  useEffect(() => { load(); }, [load, updatedAt]);
-
-  const act = async (fn, okText) => {
-    const out = await run(fn, okText);
-    if (out) { await load(); await onChanged(); }
-    return out;
-  };
-
-  if (error) return <p className="text-[13px]" style={{ color: "var(--danger-ink)" }}>{error}</p>;
-  if (!data) return <p className="help text-[13px]">Cargando…</p>;
+  useEffect(() => {
+    let alive = true;
+    api.receivables.get(invoice.id).then((d) => { if (alive) { setData(d); setError(null); } }).catch((e) => alive && setError(e.message));
+    return () => { alive = false; };
+  }, [invoice.id, version]);
+  if (error) return <p className="h-error" role="alert">{error}</p>;
+  if (!data) return <span className="h-carga" role="status">Cargando</span>;
   const r = data.receivable;
+  const maybe = data.proposals.filter((p) => p.state === "pending");
+  return <>
+    <Payments invoice={r} payments={data.payments} busy={busy}
+      onRecord={(entryId, amount, language) => act(() => api.receivables.recordPayment(r.id, entryId, amount, language), "Ingreso vinculado.")}
+      onUnlink={(paymentId, language) => act(() => api.receivables.unlinkPayment(r.id, paymentId, language), "Abono desvinculado.")} />
+    {maybe.length > 0 && <section className="k-parte"><header><h3>Puede haberse cobrado</h3></header><MaybePaid list={maybe} act={act} busy={busy} /></section>}
+    {(data.notices.length > 0 || r.status === "overdue") && <section className="k-parte"><header><h3>Avisos al cliente</h3></header>
+      {!r.email && <p className="k-t2">Sin su correo no se pueden enviar.</p>}
+      <ul className="k-lista">{data.notices.map((n) => (
+        <NoticeCard key={n.id} notice={n} busy={busy}
+          onSave={(notice, patch) => act(() => api.receivables.editNotice(notice.id, patch), "Texto guardado.")}
+          onSend={(notice, patch) => act(async () => {
+            if (patch.subject !== notice.subject || patch.body !== notice.body) await api.receivables.editNotice(notice.id, patch);
+            const out = await api.receivables.sendNotice(notice.id);
+            if (!out.sent) throw new Error(`No se pudo enviar: ${out.error}. El texto queda listo para copiar.`);
+            return out;
+          }, "Aviso enviado.")}
+          onDiscard={(notice) => act(() => api.receivables.discardNotice(notice.id), "Aviso descartado.")} />))}</ul></section>}
+  </>;
+}
+
+function Terms({ settings, save, busy }) {
+  const days = (key) => ({ className: "h-campo num", inputMode: "numeric", defaultValue: settings[key], onBlur: (e) => { const n = Number(e.target.value); if (e.target.value.trim() && Number.isInteger(n) && n !== settings[key]) save({ [key]: n }); } });
   return (
-    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <div className="text-[15px] font-semibold">{r.client}</div>
-          <div className="help text-[12px]">{r.concept || "Sin concepto"}{r.reference ? ` · ${r.reference}` : ""}</div>
-        </div>
-        <div className="text-right">
-          <div className="num text-[18px] font-semibold">{r.amount}</div>
-          <div className="help text-[12px]">vence {dateLabel(r.due_date)}{r.days_overdue > 0 && r.status !== "paid" ? ` · ${r.days_overdue} días de retraso` : ""}</div>
-        </div>
+    <div>
+      <div className="k-forma">
+        <Field label="Primer aviso, días"><input {...days("step1_days")} /></Field>
+        <Field label="Segundo aviso, días"><input {...days("step2_days")} /></Field>
+        <Field label="Avisarme a mí, días"><input {...days("escalate_days")} /></Field>
+        <Field label="Tono"><select className="h-sel" value={settings.tone} onChange={(e) => save({ tone: e.target.value })}>{Object.entries(TONE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label="Firma" className="k-todo"><input className="h-campo" defaultValue={settings.signature} maxLength={120} onBlur={(e) => { const v = e.target.value.trim(); if (v !== settings.signature) save({ signature: v }); }} /></Field>
       </div>
-      <dl className="grid grid-cols-[minmax(75px,32%)_minmax(0,1fr)] gap-y-1 text-[13px]">
-        <dt className="help">Estado</dt><dd><span className={STATUS_CHIP[r.status] || "chip"}>{STATUS[r.status] || r.status}</span></dd>
-        <dt className="help">Emisión</dt><dd className="num">{dateLabel(r.issued_date)}</dd>
-        <dt className="help">Correo</dt><dd>{r.email || <span className="help">sin correo: no se pueden enviar avisos</span>}</dd>
-        {r.payment_link && <><dt className="help">Enlace de pago</dt><dd className="break-all">{r.payment_link}</dd></>}
-        {r.payment_terms && <><dt className="help">Cómo pagar</dt><FamilyLinks as="dd" key={r.payment_terms}>{r.payment_terms}</FamilyLinks></>}
-        {r.paid_date && <><dt className="help">Cobrada</dt><dd className="num">{dateLabel(r.paid_date)}</dd></>}
-        {r.notes && <><dt className="help">Notas</dt><FamilyLinks as="dd" key={r.notes}>{r.notes}</FamilyLinks></>}
-      </dl>
-
-      <Payments invoice={r} payments={data.payments} busy={busy}
-        onRecord={(entryId, amount, language) =>
-          act(() => api.receivables.recordPayment(r.id, entryId, amount, language), language === "en" ? "Income linked." : "Ingreso vinculado.")}
-        onUnlink={(paymentId, language) =>
-          act(() => api.receivables.unlinkPayment(r.id, paymentId, language), language === "en" ? "Payment unlinked." : "Abono desvinculado.")} />
-
-      {data.proposals.filter((p) => p.state === "pending").length > 0 && (
-        <div className="rounded-md border p-3" style={{ background: "var(--warn-bg)", borderColor: "var(--line)" }}>
-          <div className="text-[13px] font-semibold">Pagos que pueden ser esta factura</div>
-          <ul className="mt-1 space-y-2 text-[13px]">
-            {data.proposals.filter((p) => p.state === "pending").map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
-                <span>{dateLabel(p.date)} · {p.amount} · {p.counterparty || "sin contraparte"} <span className="help">({p.incompatibility_reason || p.reason})</span></span>
-                <span className="flex gap-2">
-                  {!p.incompatibility && <button type="button" className="btn btn-primary btn-sm" disabled={busy}
-                    onClick={() => act(() => api.receivables.acceptProposal(p.id), "Cobrada. Hay un agradecimiento en borradores.")}>Es esta</button>}
-                  <button type="button" className="btn btn-sm" disabled={busy}
-                    onClick={() => act(() => api.receivables.dismissProposal(p.id), "Propuesta descartada.")}>No</button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div>
-        <h3 className="text-[14px] font-semibold">Avisos</h3>
-        {data.notices.length ? (
-          <ul className="divide-y" style={{ borderColor: "var(--line)" }}>
-            {data.notices.map((n) => (
-              <NoticeCard key={n.id} notice={n} busy={busy}
-                onSave={(notice, patch) => act(() => api.receivables.editNotice(notice.id, patch), "Texto guardado.")}
-                onSend={(notice, patch) => act(async () => {
-                  if (patch.subject !== notice.subject || patch.body !== notice.body) await api.receivables.editNotice(notice.id, patch);
-                  const out = await api.receivables.sendNotice(notice.id);
-                  if (!out.sent) throw new Error(`No se pudo enviar: ${out.error}. El texto queda listo para copiar.`);
-                  return out;
-                }, "Aviso enviado.")}
-                onDiscard={(notice) => act(() => api.receivables.discardNotice(notice.id), "Aviso descartado.")} />
-            ))}
-          </ul>
-        ) : <p className="help text-[13px]">Todavía no hay avisos. Se preparan solos al vencer la factura.</p>}
-      </div>
+      <label className="k-opcion"><input type="checkbox" role="switch" className="h-int" checked={settings.auto_draft} onChange={(e) => save({ auto_draft: e.target.checked })} />Preparar los avisos cada mañana</label>
+      <label className="k-opcion"><input type="checkbox" role="switch" className="h-int" checked={Boolean(settings.auto_send)} disabled={busy} onChange={(e) => save({ auto_send: e.target.checked })} />Enviarlos sin preguntar, desde mi correo</label>
     </div>
   );
 }
 
 export default function Cobros() {
-  const en = familyLanguage() === "en";
   const { notify } = useApp();
   const [data, setData] = useState(null);
   const [drafts, setDrafts] = useState([]);
-  const [proposals, setProposals] = useState([]);
+  const [maybe, setMaybe] = useState([]);
+  const [failed, setFailed] = useState(null);
+  const [version, setVersion] = useState(0);
   const [run, busy] = useAction(notify);
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const addressed = useAddressParam("receivable");
-  const [open, setOpen] = useState(null);
-  const [loadError, setLoadError] = useState(null);
-  const target = data?.receivables.find((item) => item.id === addressed);
+  const [terms, setTerms] = useState(false);
+  const [id, choose] = useSelected("receivable");
   const [sort, setSort] = useState({ key: "due_date", order: "asc" });
   const addressedQuery = useAddressParam("q");
   const addressedStatus = useAddressParam("status");
   const statusFromAddress = Object.hasOwn(STATUS, addressedStatus) ? addressedStatus : "";
   const [filter, setFilter] = useState(statusFromAddress);
   const [query, setQuery] = useState(addressedQuery);
-  useEffect(() => {
-    setQuery(addressedQuery);
-    setFilter(statusFromAddress);
-  }, [addressedQuery, statusFromAddress]);
-
+  useEffect(() => { setQuery(addressedQuery); setFilter(statusFromAddress); }, [addressedQuery, statusFromAddress]);
   const load = useCallback(async () => {
     try {
       const [list, d, p] = await Promise.all([api.receivables.list(), api.receivables.drafts(), api.receivables.proposals()]);
-      setData(list);
-      setLoadError(null);
-      setDrafts(d.drafts);
-      setProposals(p.proposals);
-    } catch (e) {
-      setLoadError(e.message);
-    }
+      setData(list); setDrafts(d.drafts); setMaybe(p.proposals); setFailed(null); setVersion((n) => n + 1);
+    } catch (e) { setFailed(e.message); }
   }, []);
   useEffect(() => { load(); }, [load]);
   useCopilotRefresh(() => { load(); });
+  const act = async (fn, text) => { const out = await run(fn, text); if (out) await load(); return out; };
 
-  const create = async (payload) => {
-    const out = await run(() => api.receivables.create(payload), `${payload.client}: factura añadida.`);
-    if (out) { setAdding(false); await load(); }
+  const create = async (values) => {
+    const { issued_date, ...rest } = trimmed(values);
+    const out = await act(() => api.receivables.create({ ...rest, issued_date: issued_date || undefined }), "Factura añadida.");
+    if (out) { setAdding(false); choose(out.id || out.receivable?.id || ""); }
     return !!out;
   };
-  const save = async (item, patch) => {
-    const out = await run(() => api.receivables.update(item.id, patch), "Factura guardada.");
-    if (out) { setEditing(null); await load(); }
-    return !!out;
-  };
-  const remove = async (item) => {
-    const out = await run(() => api.receivables.remove(item.id), "Factura borrada.");
-    if (out) { setEditing(null); if (open === item.id) setOpen(null); await load(); }
-  };
-  const markPaid = async (item) => {
-    const out = await run(() => api.receivables.paid(item.id), `${item.client}: marcada como cobrada.`);
-    if (out) await load();
-  };
-  const pause = async (item, paused) => {
-    const out = await run(() => api.receivables.pause(item.id, paused), paused ? "Cobro en pausa." : "Cobro reanudado.");
-    if (out) await load();
-  };
+  const remove = async (r) => { if (await act(() => api.receivables.remove(r.id), "Factura borrada.")) choose(""); };
   const check = async () => {
     const out = await run(() => api.receivables.check(), null);
-    if (out) {
-      const sent = out.drafts.filter((d) => d.delivery?.sent).length;
-      const n = out.drafts.length - sent;
-      const e = out.escalated.length;
-      notify({ kind: "ok", text: n || e || sent ? `${n} ${n === 1 ? "borrador" : "borradores"}, ${sent} ${sent === 1 ? "correo enviado" : "correos enviados"} y ${e} ${e === 1 ? "aviso al usuario" : "avisos al usuario"}.` : "No hay nada nuevo que reclamar." });
-      await load();
-    }
+    if (!out) return;
+    const sent = out.drafts.filter((d) => d.delivery?.sent).length, left = out.drafts.length - sent, mine = out.escalated.length;
+    notify({ kind: "ok", text: [left && (left === 1 ? "1 aviso preparado" : `${left} avisos preparados`), sent && (sent === 1 ? "1 enviado" : `${sent} enviados`), mine && (mine === 1 ? "1 para ti" : `${mine} para ti`)].filter(Boolean).join(", ") || "No hay nada nuevo que reclamar." });
+    await load();
   };
   const sweep = async () => {
     const out = await run(() => api.receivables.sweep(), null);
-    if (out) {
-      notify({ kind: "ok", text: out.proposals.length ? `${out.proposals.length} pagos que pueden ser facturas.` : "Ningún ingreso casa con una factura pendiente." });
-      await load();
-    }
+    if (out) { notify({ kind: "ok", text: out.proposals.length ? `${out.proposals.length} ingresos pueden ser facturas.` : "Ningún ingreso casa con una factura." }); await load(); }
   };
 
-  const search = query.trim();
-  const context = new URLSearchParams();
-  if (search) context.set("q", search);
-  if (filter) context.set("status", filter);
-  const backToList = context.size ? `#/cobros?${context}` : "#/cobros";
-  const items = filterReceivables(data?.receivables || [], { status: filter, q: search });
-  const sorted = [...items].sort((a, b) => {
+  const all = data?.receivables || [];
+  const rows = useMemo(() => {
     const key = { due_date: "due_date", client: "client", amount: "amount_cents", days: "days_overdue", status: "status" }[sort.key] || "due_date";
-    const x = a[key], y = b[key];
-    const cmp = typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""), "es");
-    return (sort.order === "desc" ? -1 : 1) * cmp;
-  });
-  const head = (key, label, align = "text-left") => (
-    <th className={`${align} px-2 py-2`} scope="col">
-      <button type="button" className="btn-link text-[12px] font-semibold" onClick={() => setSort((s) => ({ key, order: s.key === key && s.order === "asc" ? "desc" : "asc" }))}>
-        {label}{sort.key === key ? (sort.order === "asc" ? " ↑" : " ↓") : ""}
-      </button>
-    </th>
-  );
-
-  const invoiceDetail = (r) => <>
-    <Detail key={r.id} id={r.id} updatedAt={r.updated_at} busy={busy} run={run} onChanged={load} />
-    <div className="mt-3 flex flex-wrap gap-2 border-t pt-3" style={{ borderColor: "var(--line)" }}>
-      {r.status !== "paid" && <button type="button" className="btn btn-primary btn-sm" onClick={() => markPaid(r)} disabled={busy}>Marcar cobrada</button>}
-      {r.status === "pending" || r.status === "overdue"
-        ? <button type="button" className="btn btn-sm" onClick={() => pause(r, true)} disabled={busy}>Pausar</button>
-        : r.status === "paused" ? <button type="button" className="btn btn-sm" onClick={() => pause(r, false)} disabled={busy}>Reanudar</button> : null}
-      <button type="button" className="btn btn-sm" onClick={() => setEditing(editing === r.id ? null : r.id)}>{editing === r.id ? "Cerrar" : "Editar"}</button>
-    </div>
-    {editing === r.id && (
-      <EditForm item={r} busy={busy} onCancel={() => setEditing(null)}
-        onSave={(patch) => save(r, patch)} onDelete={remove} />
-    )}
-  </>;
-
+    return filterReceivables(all, { status: filter, q: query.trim() }).sort((a, b) => {
+      const x = a[key], y = b[key];
+      return (sort.order === "desc" ? -1 : 1) * (typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""), "es"));
+    });
+  }, [all, filter, query, sort]);
+  const chosen = all.find((r) => r.id === id);
+  const proposals = useProposals(chosen ? `hoard://ledger/receivable/${chosen.id}` : "");
+  const paid = (r) => act(() => api.receivables.paid(r.id), "Factura cobrada.");
+  const menu = (r) => r && [
+    r.status !== "paid" && { label: "Marcar cobrada", icon: "ok", run: () => paid(r) },
+    (r.status === "pending" || r.status === "overdue") && { label: "Dejar de reclamar", icon: "reloj", run: () => act(() => api.receivables.pause(r.id, true), "Cobro en pausa.") },
+    r.status === "paused" && { label: "Volver a reclamar", icon: "girar", run: () => act(() => api.receivables.pause(r.id, false), "Cobro reanudado.") },
+    { label: "Copiar dirección", icon: "copiar", run: () => copyAddress(`hoard://ledger/receivable/${r.id}`, notify) },
+    null,
+    { label: "Borrar", icon: "papelera", danger: true, keys: "Supr", run: () => remove(r) },
+  ].filter((x) => x !== false);
+  const count = (status) => all.filter((r) => r.status === status).length;
+  const side = <SideGroup title="Facturas">
+    <SideRow here={!filter} n={all.length} onClick={() => setFilter("")}>Todas</SideRow>
+    {Object.entries(MANY).map(([key, label]) => <SideRow key={key} here={filter === key} n={count(key)} alert={key === "overdue" && count(key) > 0} onClick={() => setFilter(filter === key ? "" : key)}>{label}</SideRow>)}
+  </SideGroup>;
+  const s = data?.summary;
   return (
-    <Page
-      title="Cobros"
-      description="Facturas emitidas a clientes, con su vencimiento y los avisos que se preparan solos."
-      actions={<div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>Nueva factura</button>
-        <button type="button" className="btn" onClick={check} disabled={busy}>Comprobar ahora</button>
-        <button type="button" className="btn" onClick={sweep} disabled={busy}>Buscar pagos</button>
+    <Page title="Cobros" wide side={side} tools={<input type="search" className="h-campo h-crece" style={{ maxWidth: 240 }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cliente, referencia o concepto" aria-label="Buscar facturas" />}
+      actions={<><MenuButton label="Más" items={[{ label: "Preparar los avisos ahora", icon: "correo", run: check }, { label: "Buscar los cobros en los ingresos", icon: "buscar", run: sweep }, { label: "Plazos y tono de los avisos", icon: "ajustes", run: () => setTerms(true) }]} />
+        <button type="button" className="h-btn h-btn-1" onClick={() => setAdding(true)}><Icon16 n="mas" /><span className="k-no-m">Nueva factura</span></button></>}
+      inspector={chosen ? (
+        <RecordForm key={chosen.id} id={chosen.id} initial={formOf(chosen)} fields={FIELDS} editor={{ kind: "receivable-form" }} busy={busy} title={chosen.client} items={() => menu(chosen)} onClose={() => choose("")} proposals={proposals}
+          onSave={async (values) => !!(await act(() => api.receivables.update(chosen.id, trimmed(values)), "Factura guardada."))}
+          foot={chosen.status !== "paid" ? <><span className="h-crece k-t2">{chosen.days_overdue > 0 ? `${chosen.days_overdue} días de retraso` : ""}</span><button type="button" className="h-btn h-btn-1" onClick={() => paid(chosen)} disabled={busy}>Marcar cobrada</button></> : <span className="k-t2">Cobrada el {dateLabel(chosen.paid_date)}</span>}>
+          {hasFamilyUri(`${chosen.notes} ${chosen.payment_terms}`) && <FamilyLinks as="p" key={chosen.notes} translate="no">{chosen.notes} {chosen.payment_terms}</FamilyLinks>}
+          <Life invoice={chosen} act={act} busy={busy} version={version} />
+        </RecordForm>
+      ) : id && data && <Missing onClose={() => choose("")} />}>
+      {failed && <p role="alert" className="h-error">No se pudieron leer: {failed} <button type="button" className="k-link" onClick={load}>Reintentar</button></p>}
+      {s && all.length > 0 && <div className="k-cifras">
+        <div><span>Por cobrar</span><b>{s.pending}</b></div>
+        {s.counts.overdue > 0 && <div><span>Vencido</span><b className="k-malo">{s.overdue}</b></div>}
+        <div><span>Cobrado este mes</span><b className="income">{s.paid}</b></div>
       </div>}
-    >
-      <FamilyArrival id={addressed} title={target?.client} ready={!!data && !loadError} list={backToList}
-        uri={"hoard://ledger/receivable/" + encodeURIComponent(addressed)} />
-      {loadError && <p role="alert" className="help">No se pudieron cargar las facturas. <button type="button" className="btn-link" onClick={load}>Reintentar</button></p>}
-      {target && <div {...addressTarget(target.id)} className="panel mb-4">{invoiceDetail(target)}</div>}
-      {!addressed && (!data ? !loadError && <p className="help">Cargando…</p> : (
-        <div className="space-y-4">
-          {adding && <NewForm busy={busy} onCreate={create} onCancel={() => setAdding(false)} />}
-
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div className="panel"><div className="label">Pendiente</div><div className="num text-[22px] font-semibold">{data.summary.pending}</div><div className="help text-[11px]">{data.summary.counts.pending} {data.summary.counts.pending === 1 ? "factura" : "facturas"}</div></div>
-            <div className="panel"><div className="label">Vencido</div><div className="num text-[22px] font-semibold expense">{data.summary.overdue}</div><div className="help text-[11px]">{data.summary.counts.overdue} {data.summary.counts.overdue === 1 ? "factura" : "facturas"}</div></div>
-            <div className="panel"><div className="label">Cobrado este mes</div><div className="num text-[22px] font-semibold income">{data.summary.paid}</div><div className="help text-[11px]">{data.summary.counts.paid} {data.summary.counts.paid === 1 ? "factura liquidada" : "facturas liquidadas"}</div></div>
-            <div className="panel"><div className="label">Borradores</div><div className="num text-[22px] font-semibold">{data.summary.drafts}</div><div className="help text-[11px]">{data.summary.proposals} pagos por confirmar</div></div>
-          </div>
-
-          <Section title={en ? "Invoices" : "Facturas"}>
-            <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px]">
-              <label className="block min-w-0">
-                <span className="label">{en ? "Find invoices" : "Buscar facturas"}</span>
-                <input type="search" className="field field-sm w-full" value={query} onChange={(e) => setQuery(e.target.value)}
-                  placeholder={en ? "Client, reference or description" : "Cliente, referencia o concepto"} />
-              </label>
-              <label className="block">
-                <span className="label">{en ? "Status" : "Estado"}</span>
-                <select className="field field-sm w-full" value={filter} onChange={(e) => setFilter(e.target.value)}
-                  aria-label={en ? "Filter by status" : "Filtrar por estado"}>
-                  <option value="">{en ? "All" : "Todas"}</option>
-                  {Object.entries(STATUS).map(([key, label]) => <option key={key} value={key}>
-                    {en ? { pending: "Pending", overdue: "Overdue", paid: "Paid", paused: "Paused" }[key] : label}
-                  </option>)}
-                </select>
-              </label>
-            </div>
-            {sorted.length ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-[13px]">
-                  <thead>
-                    <tr className="border-b" style={{ borderColor: "var(--line)" }}>
-                      {head("client", "Cliente")}
-                      {head("due_date", "Vence")}
-                      {head("amount", "Importe", "text-right")}
-                      {head("days", "Retraso", "text-right")}
-                      {head("status", "Estado")}
-                      <th scope="col" className="px-2 py-2 text-right text-[12px] font-semibold">Avisos</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sorted.map((r) => (
-                      <React.Fragment key={r.id}>
-                        <tr className="border-b align-top" style={{ borderColor: "var(--line)" }}>
-                          <td className="px-2 py-2">
-                            {search ? <a className="btn-link text-left font-semibold" href={`${r.path}&${context}`}>{r.client}</a>
-                              : <button type="button" className="btn-link text-left font-semibold"
-                                onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>{r.client}</button>}
-                            <div className="help text-[11px]">{r.concept || "—"}{r.reference ? ` · ${r.reference}` : ""}</div>
-                          </td>
-                          <td className="num px-2 py-2">{dateLabel(r.due_date)}</td>
-                          <td className="num px-2 py-2 text-right">
-                            {r.amount}
-                            {r.paid_cents > 0 && r.remaining_cents > 0 && <div className="help text-[11px]">
-                              {r.remaining_amount} {familyLanguage() === "en" ? "outstanding" : "por cobrar"}
-                            </div>}
-                          </td>
-                          <td className="num px-2 py-2 text-right">{r.status === "paid" ? "—" : r.days_overdue > 0 ? `${r.days_overdue} d` : <span className="help">—</span>}</td>
-                          <td className="px-2 py-2"><span className={STATUS_CHIP[r.status] || "chip"}>{STATUS[r.status] || r.status}</span></td>
-                          <td className="px-2 py-2 text-right">
-                            {r.notices_count ? <span className="help text-[12px]">{r.notices_count}{r.drafts_count ? ` · ${r.drafts_count} en borrador` : ""}</span> : <span className="help text-[12px]">—</span>}
-                          </td>
-                        </tr>
-                        {!search && open === r.id && (
-                          <tr>
-                            <td colSpan={6} className="px-2 pb-4">
-                              <div className="panel-white">
-                                {invoiceDetail(r)}
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </React.Fragment>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : <Empty text={search
-              ? (en ? "No invoices match this search." : "No hay facturas que coincidan con la búsqueda.")
-              : filter ? (en ? "No invoices with this status." : "Ninguna factura con ese estado.")
-                : (en ? "No invoices yet." : "Todavía no hay facturas. Añade una con «Nueva factura» y los avisos se preparan solos al vencer.")} />}
-          </Section>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Section title="Borradores de aviso">
-              {drafts.length ? (
-                <ul className="divide-y text-[13px]" style={{ borderColor: "var(--line)" }}>
-                  {drafts.map((d) => (
-                    <li key={d.id} className="py-2">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <span className="font-semibold">{d.client} · {d.amount}</span>
-                        <span className="help text-[12px]">{d.step_label}</span>
-                      </div>
-                      <div className="help text-[12px]">{d.subject}</div>
-                      <div className="mt-1 flex flex-wrap gap-2">
-                        <button type="button" className="btn btn-sm" onClick={() => { setOpen(d.receivable_id); setFilter(""); }}>Ver factura</button>
-                        <button type="button" className="btn btn-sm" disabled={busy}
-                          onClick={async () => {
-                            const out = await run(() => api.receivables.sendNotice(d.id), null);
-                            if (out) {
-                              notify({ kind: out.sent ? "ok" : "error", text: out.sent ? "Aviso enviado." : `No se pudo enviar: ${out.error}. El texto queda en la factura para copiar.` });
-                              await load();
-                            }
-                          }}>Enviar</button>
-                        <button type="button" className="btn btn-sm" disabled={busy}
-                          onClick={async () => { const out = await run(() => api.receivables.discardNotice(d.id), "Aviso descartado."); if (out) await load(); }}>Descartar</button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="help">No hay borradores esperando.</p>}
-            </Section>
-
-            <Section title="Pagos por confirmar">
-              {proposals.length ? (
-                <ul className="divide-y text-[13px]" style={{ borderColor: "var(--line)" }}>
-                  {proposals.map((p) => (
-                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                      <span>
-                        <span className="font-semibold">{p.client}</span> · {p.amount}
-                        <div className="help text-[12px]">{dateLabel(p.entry_date)} · {p.counterparty || "sin contraparte"} · {p.incompatibility_reason || p.reason}</div>
-                      </span>
-                      <span className="flex gap-2">
-                        {!p.incompatibility && <button type="button" className="btn btn-primary btn-sm" disabled={busy}
-                          onClick={async () => { const out = await run(() => api.receivables.acceptProposal(p.id), "Cobrada. Hay un agradecimiento en borradores."); if (out) await load(); }}>Es esta</button>}
-                        <button type="button" className="btn btn-sm" disabled={busy}
-                          onClick={async () => { const out = await run(() => api.receivables.dismissProposal(p.id), "Propuesta descartada."); if (out) await load(); }}>No</button>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="help">Ningún ingreso casa con una factura pendiente.</p>}
-            </Section>
-          </div>
-
-          <Section title="Plazos y tono">
-            <div className="grid gap-3 sm:grid-cols-4">
-              <Field label="Primer aviso (días)" help="Tras el vencimiento.">
-                <input className="field field-sm num" inputMode="numeric" defaultValue={data.settings.step1_days}
-                  onBlur={async (e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n !== data.settings.step1_days) { const out = await run(() => api.receivables.saveSettings({ step1_days: n }), "Plazos guardados."); if (out) await load(); } }} />
-              </Field>
-              <Field label="Segundo aviso (días)" help="Más firme, con importe y forma de pago.">
-                <input className="field field-sm num" inputMode="numeric" defaultValue={data.settings.step2_days}
-                  onBlur={async (e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n !== data.settings.step2_days) { const out = await run(() => api.receivables.saveSettings({ step2_days: n }), "Plazos guardados."); if (out) await load(); } }} />
-              </Field>
-              <Field label="Aviso al usuario (días)" help="Deja de escribir al cliente.">
-                <input className="field field-sm num" inputMode="numeric" defaultValue={data.settings.escalate_days}
-                  onBlur={async (e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n !== data.settings.escalate_days) { const out = await run(() => api.receivables.saveSettings({ escalate_days: n }), "Plazos guardados."); if (out) await load(); } }} />
-              </Field>
-              <Field label="Tono">
-                <select className="field field-sm" value={data.settings.tone}
-                  onChange={async (e) => { const out = await run(() => api.receivables.saveSettings({ tone: e.target.value }), "Tono guardado."); if (out) await load(); }}>
-                  {Object.entries(TONE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-              </Field>
-              <Field label="Firma" className="sm:col-span-2" help="Se añade al final de cada aviso.">
-                <input className="field field-sm" defaultValue={data.settings.signature} maxLength={120}
-                  onBlur={async (e) => { const v = e.target.value.trim(); if (v !== data.settings.signature) { const out = await run(() => api.receivables.saveSettings({ signature: v }), "Firma guardada."); if (out) await load(); } }} />
-              </Field>
-              <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
-                <input type="checkbox" checked={data.settings.auto_draft}
-                  onChange={async (e) => { const out = await run(() => api.receivables.saveSettings({ auto_draft: e.target.checked }), "Guardado."); if (out) await load(); }} />
-                Preparar los borradores sola cada mañana
-              </label>
-              <label className="flex items-start gap-2 text-[13px] sm:col-span-2">
-                <input type="checkbox" checked={Boolean(data.settings.auto_send)} disabled={busy}
-                  onChange={async (e) => { const out = await run(() => api.receivables.saveSettings({ auto_send: e.target.checked }), "Guardado."); if (out) await load(); }} />
-                <span>Enviar automáticamente los nuevos avisos preparados
-                  <span className="block text-muted">Salen desde tu cuenta conectada. Si el envío falla, el aviso queda como borrador para revisarlo.</span>
-                </span>
-              </label>
-            </div>
-          </Section>
-        </div>
-      ))}
+      {rows.length > 0 && <Records label="Facturas" rows={rows} id={id} onChoose={choose} kind="receivable" type="expense" titleOf={(r) => r.client} menu={menu} onDelete={remove} sort={sort}
+        onSort={(key) => setSort((now) => ({ key, order: now.key === key && now.order === "asc" ? "desc" : "asc" }))}
+        columns={[
+          { key: "client", name: "Cliente", cell: (r) => <span className="k-corta" translate="no">{r.client}<span className="k-t3 k-tras">{[r.concept, r.reference].filter(Boolean).join(", ")}</span></span> },
+          { key: "due_date", name: "Vence", cls: "num", width: 110, narrow: 70, cell: (r) => dateShort(r.due_date) },
+          { key: "days", name: "Retraso", cls: "k-dk", width: 110, cell: (r) => (r.status !== "paid" && r.days_overdue > 0 ? <span className="k-malo">{r.days_overdue === 1 ? "1 día" : `${r.days_overdue} días`}</span> : "") },
+          { key: "status", name: "Estado", cls: "k-dk", width: 150, cell: (r) => <>{STATUS[r.status] || r.status}{r.drafts_count > 0 && <span className="k-t3">, aviso listo</span>}</> },
+          { key: "amount", name: "Importe", cls: "h-num num", width: 150, narrow: 110, cell: (r) => <><b className="k-t1">{r.amount}</b>{r.paid_cents > 0 && r.remaining_cents > 0 && <span className="k-t-doble">quedan {r.remaining_amount}</span>}</> },
+        ]} />}
+      {data && !rows.length && <Empty text={query.trim() || filter ? "Ninguna factura con esos filtros" : "Todavía no hay facturas"} action={query.trim() || filter ? <button type="button" className="h-btn" onClick={() => { setQuery(""); setFilter(""); }}>Verlas todas</button> : <button type="button" className="h-btn" onClick={() => setAdding(true)}>Nueva factura</button>} />}
+      {(drafts.length > 0 || maybe.length > 0) && <div className="k-hoja-n k-dos">
+        <div>{drafts.length > 0 && <Section title="Avisos por enviar"><ul className="k-lista">{drafts.map((d) => (
+          <li key={d.id}><div><button type="button" className="k-link" onClick={() => { setFilter(""); choose(d.receivable_id); }} translate="no">{d.client}</button>, <span className="num">{d.amount}</span></div>
+            <div className="k-fila-c"><span className="h-sub h-crece">{d.step_label}</span>
+              <button type="button" className="h-btn h-btn-s" disabled={busy} onClick={async () => { const out = await run(() => api.receivables.sendNotice(d.id), null); if (out) { notify({ kind: out.sent ? "ok" : "error", text: out.sent ? "Aviso enviado." : `No se pudo enviar: ${out.error}` }); await load(); } }}>Enviar</button>
+              <button type="button" className="h-btn h-btn-0 h-btn-s" disabled={busy} onClick={() => act(() => api.receivables.discardNotice(d.id), "Aviso descartado.")}>Descartar</button></div></li>))}</ul></Section>}</div>
+        <div>{maybe.length > 0 && <Section title="Pueden haberse cobrado"><MaybePaid list={maybe} act={act} busy={busy} withClient /></Section>}</div>
+      </div>}
+      <Modal open={adding} title="Nueva factura" onClose={() => setAdding(false)}>
+        <RecordForm initial={{ client: "", concept: "", amount: "", due_date: "", issued_date: today(), reference: "", email: "", payment_link: "", payment_terms: "", notes: "" }} fields={FIELDS} editor={{ kind: "receivable-new" }} busy={busy} submit="Añadir" onCancel={() => setAdding(false)} onSave={create} />
+      </Modal>
+      <Modal open={terms && !!data} title="Plazos y tono de los avisos" onClose={() => setTerms(false)} wide>
+        {data && <Terms settings={data.settings} busy={busy} save={(patch) => act(() => api.receivables.saveSettings(patch), "Guardado.")} />}
+        <div className="h-pie"><button type="button" className="h-btn" onClick={() => setTerms(false)}>Cerrar</button></div>
+      </Modal>
     </Page>
   );
 }

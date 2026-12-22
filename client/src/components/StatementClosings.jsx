@@ -48,29 +48,29 @@ export default function StatementClosings({ version }) {
   return <>
     <FamilyArrival id={id ? "statement-" + id : ""} title={closing ? `${closing.account_name} · ${formatDate(closing.at)}` : null}
       ready={selected?.state === "missing" || selected?.state === "ready"} list="#/cuentas?closings=1" uri={closing?.uri} />
-    {id && (!selected || selected.state === "loading") && <p className="help mb-3" role="status">{en ? "Loading statement…" : "Cargando cierre…"}</p>}
-    {selected?.state === "error" && <p className="expense mb-3" role="alert">{en ? "Could not load the closing." : "No se pudo cargar el cierre."} <button type="button" className="btn-link" onClick={reload}>{retry}</button></p>}
-    {closing && <article {...addressTarget("statement-" + closing.id)} className="panel mb-4 space-y-3">
-      <h2 className="text-[17px] font-semibold">{closing.account_name} · {formatDate(closing.at)}</h2>
-      <p className="help text-[13px]">{en ? "Saved difference" : "Diferencia al guardar"} · {money(closing.saved_difference_cents, closing.currency)}</p>
+    {id && (!selected || selected.state === "loading") && <p className="h-sub mb-3" role="status">{en ? "Loading statement…" : "Cargando cierre…"}</p>}
+    {selected?.state === "error" && <p className="expense mb-3" role="alert">{en ? "Could not load the closing." : "No se pudo cargar el cierre."} <button type="button" className="k-link" onClick={reload}>{retry}</button></p>}
+    {closing && <article {...addressTarget("statement-" + closing.id)} className="k-bloque mb-4 space-y-3">
+      <h2 className="font-semibold">{closing.account_name} · {formatDate(closing.at)}</h2>
+      <p className="h-sub">{en ? "Saved difference" : "Diferencia al guardar"} · {money(closing.saved_difference_cents, closing.currency)}</p>
       {closing.comparison ? <StatementResult result={closing.comparison}>
-        <a className="btn" href={closing.csv_path} download>{en ? "Download period CSV" : "Descargar CSV del periodo"}</a>
+        <a className="h-btn" href={closing.csv_path} download>{en ? "Download period CSV" : "Descargar CSV del periodo"}</a>
       </StatementResult> : <div className="space-y-2">
-        <p className="help">{en ? "The account currency has changed since this closing." : "La moneda de la cuenta ha cambiado desde este cierre."}</p>
-        <a className="btn" href={closing.csv_path} download>{en ? "Download period CSV" : "Descargar CSV del periodo"}</a>
+        <p className="h-sub">{en ? "The account currency has changed since this closing." : "La moneda de la cuenta ha cambiado desde este cierre."}</p>
+        <a className="h-btn" href={closing.csv_path} download>{en ? "Download period CSV" : "Descargar CSV del periodo"}</a>
       </div>}
       <StatementDocumentReview key={`review-${closing.id}`} closingId={closing.id} currency={closing.current_currency} onChanged={reload} />
       <MovementDataset key={closing.id} statementId={closing.id} />
     </article>}
-    <details className="panel mb-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details className="k-bloque mb-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer font-semibold">{name}</summary>
       <div className="mt-3 space-y-2">
-        {error && <p className="expense" role="alert">{en ? "Could not load closings." : "No se pudo cargar el historial."} <button type="button" className="btn-link" onClick={reload}>{retry}</button></p>}
-        {open && !items && !error && <p className="help" role="status">{en ? "Loading closings…" : "Cargando cierres…"}</p>}
-        {items?.length === 0 && <p className="help">{en ? "Save a closing after comparing a statement." : "Guarda un cierre después de cuadrar un extracto."}</p>}
-        {items && <ul className="divide-y" style={{ borderColor: "var(--line)" }}>
-          {items.map((item) => <li className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-[13px]" key={item.id}>
-            <a className="btn-link min-w-0 break-words" href={item.closing_path}>{item.account_name} · {formatDate(item.at)}</a>
+        {error && <p className="expense" role="alert">{en ? "Could not load closings." : "No se pudo cargar el historial."} <button type="button" className="k-link" onClick={reload}>{retry}</button></p>}
+        {open && !items && !error && <p className="h-sub" role="status">{en ? "Loading closings…" : "Cargando cierres…"}</p>}
+        {items?.length === 0 && <p className="h-sub">{en ? "Save a closing after comparing a statement." : "Guarda un cierre después de cuadrar un extracto."}</p>}
+        {items && <ul className="k-lista" style={{ borderColor: "var(--line)" }}>
+          {items.map((item) => <li className="flex flex-wrap items-baseline justify-between gap-2 py-2" key={item.id}>
+            <a className="k-link min-w-0 break-words" href={item.closing_path}>{item.account_name} · {formatDate(item.at)}</a>
             <span className="num">{en ? "Saved difference" : "Diferencia al guardar"} · {money(item.saved_difference_cents, item.currency)}</span>
           </li>)}
         </ul>}

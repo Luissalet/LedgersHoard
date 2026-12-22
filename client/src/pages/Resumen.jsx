@@ -1,48 +1,42 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { useApp } from "../App.jsx";
+import { useApp } from "../context.js";
 import { Page, Section, MonthPicker, Empty } from "../components/ui.jsx";
+import { SideGroup, SideRow } from "../components/Frame.jsx";
+import { write } from "../components/Gestures.jsx";
+import { Icon16 } from "../components/kit.jsx";
 import UpcomingFinances from "../components/UpcomingFinances.jsx";
-import { familyLanguage } from "../components/FamilyArrival.jsx";
-import { formatCents, dateLabel, monthLabel, monthEnd, thisMonth, ACCOUNT_TYPES } from "../format.js";
+import { addMonths, dateShort, formatCents, monthEnd, monthLabel, thisMonth } from "../format.js";
+import { say } from "../i18n.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 
-function Tile({ label, value, tone }) {
-  return (
-    <div className="panel">
-      <div className="label" style={{ color: "var(--supporting-ink)" }}>{label}</div>
-      <div className={`num text-[22px] font-semibold ${tone || ""}`}>{value}</div>
-    </div>
-  );
-}
+const listOf = (filter) => `#/movimientos?${new URLSearchParams(filter)}`;
+const inMonth = (month, extra = {}) => ({ from: `${month}-01`, to: monthEnd(month), ...extra });
 
-export function BudgetBars({ lines, symbol }) {
-  const expense = lines.filter((l) => l.kind === "expense" && (l.spent > 0 || l.budget));
-  if (!expense.length) return <p className="help">Sin gastos este mes.</p>;
+/** What was spent in each category, over its budget; a mark says where the month stands today. */
+export function BudgetBars({ lines, symbol, month }) {
+  const expense = lines.filter((l) => l.kind === "expense" && (l.spent > 0 || l.budget)).sort((a, b) => b.spent - a.spent);
+  if (!expense.length) return <p className="k-t2">Sin gastos este mes.</p>;
+  const most = Math.max(...expense.map((l) => l.spent));
+  const now = new Date();
+  const passed = month === thisMonth() ? now.getDate() / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() : null;
   return (
-    <ul className="space-y-3">
+    <ul className="k-cats">
       {expense.map((l) => {
-        const pct = l.budget ? Math.min(100, Math.round((l.spent / l.budget) * 100)) : 0;
+        const share = l.budget ? Math.min(1, l.spent / l.budget) : l.spent / most;
         return (
           <li key={l.id || "none"}>
-            <div className="flex items-baseline justify-between gap-2 text-[13px]">
-              <span className="flex items-center gap-2">
-                <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: l.color || "var(--bar-bg)" }} aria-hidden="true" />
-                {l.name}
-                {l.over && <span className="chip chip-danger">Superado</span>}
-              </span>
-              <span className={`num ${l.over ? "expense" : ""}`}>
-                {formatCents(l.spent, symbol)}
-                {l.budget != null && <span className="help"> / {formatCents(l.budget, symbol)}</span>}
-              </span>
-            </div>
-            {l.budget != null ? (
-              <div className={`bar mt-1 ${l.over ? "over" : ""}`} role="meter" aria-valuemin="0" aria-valuemax={l.budget} aria-valuenow={l.spent} aria-label={`${l.name}: ${l.pct}% del presupuesto`}>
-                <span style={{ width: `${pct}%` }} />
-              </div>
-            ) : (
-              <div className="help mt-0.5 text-[11px]">Sin presupuesto</div>
-            )}
+            <a href={listOf(inMonth(month, { category: l.id || "none" }))}>
+              <i className="k-punto" style={{ background: l.color || "var(--hoard-tinta-off)" }} />
+              <span className="k-corta" translate={l.id ? "no" : undefined}>{l.name}</span>
+              <span className={`num ${l.over ? "k-malo" : ""}`}>{formatCents(l.spent, symbol)}</span>
+              <span className="num k-t3 k-cat-de">{l.budget != null ? (l.over ? `${formatCents(l.spent - l.budget, symbol)} de más` : `quedan ${formatCents(l.remaining, symbol)}`) : ""}</span>
+              {l.budget != null ? (
+                <span className={`k-gasto ${l.over ? "k-pasa" : ""}`} role="meter" aria-valuemin="0" aria-valuemax={l.budget} aria-valuenow={l.spent} aria-label={`${l.name}: ${l.pct} % del presupuesto`}>
+                  <span style={{ width: `${share * 100}%` }} />{passed !== null && <i style={{ left: `${passed * 100}%` }} />}
+                </span>
+              ) : <span />}
+            </a>
           </li>
         );
       })}
@@ -50,260 +44,129 @@ export function BudgetBars({ lines, symbol }) {
   );
 }
 
-/** forecast_month: where the balance will stand at the end of the month. */
-function ForecastCard({ forecast, symbol }) {
-  const [open, setOpen] = useState(false);
-  if (!forecast?.ok) return null;
+const KINDS = { receivable: "Factura pendiente", subscription: "Suscripción", income: "Ingreso habitual", recurring: "Cargo recurrente", variable: "Resto de gastos" };
+
+/** forecast_month: where the balance will stand at the end of the month, and what makes it up. */
+function ForecastLines({ forecast, symbol }) {
   const sym = forecast.currency === "EUR" ? symbol : forecast.currency;
-  const en = familyLanguage() === "en";
-  const kinds = en
-    ? { receivable: "Invoice due", subscription: "Subscription", income: "Regular income", recurring: "Recurring payment", variable: "Other spending" }
-    : { receivable: "Factura pendiente", subscription: "Suscripción", income: "Ingreso habitual", recurring: "Cargo recurrente", variable: "Resto de gastos" };
   return (
-    <section className="panel mb-5" aria-label={en ? "Monthly forecast" : "Previsión del mes"}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="label" style={{ color: "var(--supporting-ink)" }}>{forecast.past
-          ? (en ? "Closing balance" : "Saldo al cierre del mes")
-          : (en ? "Projected month-end balance" : "Saldo previsto a fin de mes")}</span>
-        <span className={`num text-[22px] font-semibold ${forecast.projected_end_cents < 0 ? "expense" : ""}`}>{formatCents(forecast.projected_end_cents, sym)}</span>
-      </div>
-      {!forecast.past && <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
-        <div><dt className="help">{en ? "Starting balance" : "Saldo de partida"}</dt><dd className="num">{formatCents(forecast.today_balance_cents, sym)}</dd></div>
-        <div><dt className="help">{en ? "Expected receipts" : "Entradas previstas"}</dt><dd className="num">{formatCents(forecast.expected_in_cents, sym)}</dd></div>
-        <div><dt className="help">{en ? "Expected payments" : "Salidas previstas"}</dt><dd className="num">{formatCents(forecast.expected_out_cents, sym)}</dd></div>
-      </dl>}
-      {forecast.lines.length > 0 && (
-        <>
-          <button type="button" className="btn-link mt-2 text-[13px]" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-            {open ? (en ? "Hide details" : "Ocultar detalle") : (en ? "Show forecast details" : "Ver partidas de la previsión")}
-          </button>
-          {open && (
-            <div className="mt-2 overflow-x-auto"><table className="table">
-              <thead><tr><th>{en ? "Date" : "Fecha"}</th><th>{en ? "Description" : "Concepto"}</th><th className="r">{en ? "Amount" : "Importe"}</th></tr></thead>
-              <tbody>
-                {forecast.lines.map((l, i) => (
-                  <tr key={`${l.source}-${l.date}-${i}`}>
-                    <td className="num whitespace-nowrap">{dateLabel(l.date)}</td>
-                    <td>
-                      {l.path ? <a href={l.path} className="btn-link font-semibold">
-                        {l.label}{l.reference && ` · ${l.reference}`}
-                      </a> : l.label}
-                      <span className="chip ml-1">{kinds[l.kind]}</span>
-                    </td>
-                    <td className={`r num whitespace-nowrap ${l.amount_cents < 0 ? "expense" : "income"}`}>{formatCents(l.amount_cents, sym)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></div>
-          )}
-        </>
-      )}
+    <Section title={forecast.past ? "Saldo al cierre" : "Hasta fin de mes"} aside={<b className={`num ${forecast.projected_end_cents < 0 ? "k-malo" : ""}`}>{formatCents(forecast.projected_end_cents, sym)}</b>}>
+      {!forecast.past && <ul>
+        <li className="h-dato k-par"><span>Hay ahora</span><span className="num">{formatCents(forecast.today_balance_cents, sym)}</span></li>
+        {forecast.lines.map((l, i) => (
+          <li key={`${l.source}-${l.date}-${i}`} className="h-dato k-par">
+            <span><span className="num k-dia">{l.kind === "variable" ? "" : dateShort(l.date)}</span>{l.path ? <a className="k-link" href={l.path} translate="no">{l.label}</a> : l.kind === "variable" ? KINDS.variable : <span translate="no">{l.label}</span>}
+              {l.kind === "income" || l.kind === "receivable" ? <span className="k-t3"> {KINDS[l.kind].toLowerCase()}</span> : null}</span>
+            <span className={`num ${l.amount_cents > 0 ? "income" : ""}`}>{formatCents(l.amount_cents, sym)}</span>
+          </li>
+        ))}
+      </ul>}
       {forecast.overdue && (
-        <details className="mt-3 border-t pt-3" style={{ borderColor: "var(--line)" }}>
-          <summary className="cursor-pointer text-[13px] [overflow-wrap:anywhere]">
-            {en ? "If overdue invoices are paid" : "Si cobras las facturas atrasadas"}{" "}
-            <strong className="num">{formatCents(forecast.overdue.projected_end_cents, sym)}</strong>
-          </summary>
-          <p className="help mt-2 text-[12px]">
-            {formatCents(forecast.overdue.amount_cents, sym)} {en ? "in overdue invoices" : "en facturas vencidas"}
-          </p>
-          <ul className="mt-1 divide-y divide-[var(--line)]">
-            {forecast.overdue.lines.map((line) => (
-              <li key={line.source} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-[13px]">
-                <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <a className="btn-link font-semibold" href={line.path}>
-                    {line.label}{line.reference && ` · ${line.reference}`}
-                  </a>
-                  <div className="help">{dateLabel(line.date)}</div>
-                </div>
-                <span className="num">{formatCents(line.amount_cents, sym)}</span>
-              </li>
-            ))}
-          </ul>
+        <details className="mt-2">
+          <summary>Con las facturas atrasadas, <span className="num">{formatCents(forecast.overdue.projected_end_cents, sym)}</span></summary>
+          <ul>{forecast.overdue.lines.map((line) => (
+            <li key={line.source} className="h-dato k-par"><span><span className="num k-dia">{dateShort(line.date)}</span><a className="k-link" href={line.path} translate="no">{[line.label, line.reference].filter(Boolean).join(", ")}</a></span>
+              <span className="num income">{formatCents(line.amount_cents, sym)}</span></li>))}</ul>
         </details>
       )}
-      {forecast.note_currencies && <p className="help mt-2 text-[11px]">{en
-        ? `Accounts in ${forecast.other_currencies.join(", ")} are shown separately in Ledger.`
-        : forecast.note_currencies}</p>}
-      <p className="help mt-2 text-[11px]">{en
-        ? (forecast.past ? "Recorded balance at the end of the month."
-          : "Includes invoices due from today, recurring income and payments, and a three-month average for other spending.")
-        : forecast.note}</p>
-    </section>
+      {forecast.other_currencies?.length > 0 && <p className="h-sub mt-2">{say(forecast.note_currencies, `Accounts in ${forecast.other_currencies.join(", ")} are not counted here.`)}</p>}
+    </Section>
   );
 }
 
-const signed = (cents, symbol) => `${cents > 0 ? "+" : cents < 0 ? "−" : ""}${formatCents(Math.abs(cents), symbol)}`;
+const signed = (cents, symbol) => `${cents > 0 ? "+" : ""}${formatCents(cents, symbol)}`;
 
 /** The month against the previous one (cut at the same day while the month is in progress) and the 3-month average. */
 export function CompareCard({ data, symbol }) {
   const [all, setAll] = useState(false);
   if (!data) return null;
-  const ref = data.in_progress ? data.previous_same_day : data.previous;
-  const diff = data.expense_delta_previous;
-  const rows = data.categories.filter((c) => c.spent || c.previous || c.average);
+  const before = (c) => (data.in_progress ? c.previous_same_day : c.previous);
+  const rows = data.categories.filter((c) => c.spent || c.previous || c.average).sort((a, b) => Math.abs(b.delta_previous) - Math.abs(a.delta_previous));
   const shown = all ? rows : rows.slice(0, 6);
+  const ref = data.in_progress ? data.previous_same_day : data.previous;
   return (
-    <Section title="Frente a meses anteriores">
-      <div className="grid grid-cols-3 gap-2 text-[13px]">
-        <div><div className="help text-[11px]">{data.in_progress ? `Hasta el día ${Number(data.cut.slice(8))}` : monthLabel(data.month)}</div><div className="num font-semibold">{formatCents(data.totals.expense, symbol)}</div></div>
-        <div><div className="help text-[11px]">{monthLabel(data.previous_month)}{data.in_progress ? " (mismo día)" : ""}</div><div className="num">{formatCents(ref.expense, symbol)}</div></div>
-        <div><div className="help text-[11px]">Media 3 meses</div><div className="num">{formatCents(data.average.expense, symbol)}</div></div>
-      </div>
-      <p className={`mt-2 text-[13px] ${diff > 0 ? "expense" : diff < 0 ? "income" : ""}`}>
-        {diff === 0 ? "Igual que el mes anterior." : `${signed(diff, symbol)}${data.expense_pct_previous != null ? ` (${diff > 0 ? "+" : ""}${data.expense_pct_previous} %)` : ""} frente a ${monthLabel(data.previous_month)}${data.in_progress ? " a estas alturas" : ""}.`}
-      </p>
-      {rows.length > 0 && (
-        <div className="mt-3 overflow-x-auto">
-          <table className="table">
-            <thead><tr><th>Categoría</th><th className="r">Ahora</th><th className="r">Antes</th><th className="r">Diferencia</th></tr></thead>
-            <tbody>
-              {shown.map((c) => {
-                const before = data.in_progress ? c.previous_same_day : c.previous;
-                return (
-                  <tr key={c.id || "none"}>
-                    <td><span className="mr-2 inline-block h-2.5 w-2.5 rounded-sm" style={{ background: c.color || "var(--bar-bg)" }} aria-hidden="true" />{c.name}</td>
-                    <td className="r num whitespace-nowrap">{formatCents(c.spent, symbol)}</td>
-                    <td className="r num whitespace-nowrap help">{formatCents(before, symbol)}</td>
-                    <td className={`r num whitespace-nowrap ${c.delta_previous > 0 ? "expense" : c.delta_previous < 0 ? "income" : ""}`}>{signed(c.delta_previous, symbol)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {rows.length > 6 && <button type="button" className="btn-link mt-2 text-[13px]" onClick={() => setAll((v) => !v)}>{all ? "Ver menos" : `Ver las ${rows.length} categorías`}</button>}
-        </div>
-      )}
+    <Section title={data.in_progress ? `Frente a ${monthLabel(data.previous_month)}, al mismo día` : `Frente a ${monthLabel(data.previous_month)}`}>
+      <div className="k-rueda-x"><table className="h-tabla">
+        <thead><tr><th>Categoría</th><th className="r">Ahora</th><th className="r">Antes</th><th className="r">Cambio</th></tr></thead>
+        <tbody>{shown.map((c) => (
+          <tr key={c.id || "none"}><td translate={c.id ? "no" : undefined}>{c.name}</td><td className="r num">{formatCents(c.spent, symbol)}</td><td className="r num k-t2">{formatCents(before(c), symbol)}</td><td className="r num">{c.delta_previous ? signed(c.delta_previous, symbol) : "igual"}</td></tr>))}</tbody>
+        <tfoot><tr><td>Todo</td><td className="r num">{formatCents(data.totals.expense, symbol)}</td><td className="r num">{formatCents(ref.expense, symbol)}</td><td className="r num">{signed(data.expense_delta_previous, symbol)}</td></tr></tfoot>
+      </table></div>
+      <div className="k-fila-c mt-2">{rows.length > 6 && <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => setAll((v) => !v)}>{all ? "Ver menos" : `Ver las ${rows.length} categorías`}</button>}
+        <span className="h-crece" /><span className="k-t2 num">Media de tres meses {formatCents(data.average.expense, symbol)}</span></div>
     </Section>
   );
 }
 
+const readMonth = () => { const m = new URLSearchParams(window.location.hash.split("?")[1] || "").get("month"); return /^\d{4}-\d{2}$/.test(m || "") ? m : thisMonth(); };
+
 export default function Resumen() {
-  const { settings } = useApp();
-  const en = familyLanguage() === "en";
+  const { settings, accounts } = useApp();
   const symbol = settings?.currency_symbol || "€";
-  const [month, setMonth] = useState(thisMonth());
-  const [summary, setSummary] = useState(null);
-  const [recent, setRecent] = useState([]);
-  const [mail, setMail] = useState(null);
-  const [forecastRequest, setForecastRequest] = useState(null);
-  const [forecastAttempt, setForecastAttempt] = useState(0);
-  const [compare, setCompare] = useState(null);
+  const [month, setMonthState] = useState(readMonth);
+  const [data, setData] = useState({});
   const [error, setError] = useState(null);
+  const setMonth = useCallback((next) => { setMonthState(next); window.history.replaceState(window.history.state, "", next === thisMonth() ? "#/resumen" : `#/resumen?month=${next}`); }, []);
+  useEffect(() => {
+    const onHash = () => { if (/^#?\/?(resumen|$)/.test(window.location.hash)) setMonthState(readMonth()); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [tick, setTick] = useState(0);   // bumped when the assistant finishes a turn
-  const forecastKey = `${month}:${tick}:${forecastAttempt}`;
-  const forecast = forecastRequest?.key === forecastKey ? forecastRequest : null;
   useCopilotRefresh(() => setTick((t) => t + 1));
   useCopilotContext(() => ({ view: { month } }));
-
   useEffect(() => {
     let alive = true;
-    Promise.all([api.summary(month), api.entries.list({ from: `${month}-01`, to: monthEnd(month), limit: 8 })])
-      .then(([s, r]) => { if (alive) { setSummary(s); setRecent(r.items); setError(null); } })
-      .catch((e) => alive && setError(e.message));
+    const put = (key) => (value) => { if (alive) setData((d) => ({ ...(d.month === month ? d : {}), month, [key]: value })); };
+    setError(null);
+    Promise.all([api.summary(month), api.entries.list({ ...inMonth(month), limit: 8 })])
+      .then(([s, r]) => { put("summary")(s); put("recent")(r.items); }).catch((e) => alive && setError(e.message));
+    api.mail.spending(month).then(put("mail")).catch(() => {});
+    api.forecastMonth(month).then(put("forecast")).catch(() => put("forecast")({ failed: true }));
+    api.compare(month).then(put("compare")).catch(() => {});
     return () => { alive = false; };
   }, [month, tick]);
 
-  useEffect(() => {
-    let alive = true;
-    api.mail.spending(month).then((m) => alive && setMail(m)).catch(() => alive && setMail(null));
-    return () => { alive = false; };
-  }, [month, tick]);
-
-  useEffect(() => {
-    let alive = true;
-    api.forecastMonth(month)
-      .then((value) => { if (alive) setForecastRequest({ key: forecastKey, value }); })
-      .catch(() => { if (alive) setForecastRequest({ key: forecastKey, error: true }); });
-    return () => { alive = false; };
-  }, [month, forecastKey]);
-
-  useEffect(() => {
-    let alive = true;
-    api.compare(month).then((c) => alive && setCompare(c)).catch(() => alive && setCompare(null));
-    return () => { alive = false; };
-  }, [month, tick]);
-
-  const active = (summary?.accounts || []).filter((a) => !a.archived);
-  const total = active.reduce((s, a) => s + a.balance, 0);
+  const { summary, recent = [], mail, forecast, compare } = data;
+  const active = accounts.filter((a) => !a.archived);
+  const unit = (currency) => (currency === "EUR" ? symbol : currency);
+  const side = <SideGroup title="Cuentas" action={<a className="h-btn h-btn-0 h-btn-i h-btn-s" href="#/cuentas" aria-label="Ver las cuentas" title="Ver las cuentas"><Icon16 n="sigue" size={13} /></a>}>
+    {active.map((a) => <SideRow key={a.id} own href={listOf({ from: "", account: a.id })} n={formatCents(a.balance, unit(a.currency))} alert={a.balance < 0 && a.type !== "card"}>{a.name}</SideRow>)}</SideGroup>;
 
   return (
-    <Page title="Resumen" description={`Ingresos, gastos y presupuestos de ${monthLabel(month)}.`} actions={<MonthPicker value={month} onChange={setMonth} />}>
-      {error && <p className="expense mb-4" role="alert">{error}</p>}
+    <Page title="Resumen" side={side} wide tools={<MonthPicker value={month} onChange={setMonth} />}
+      actions={<button type="button" className="h-btn h-btn-1" onClick={() => write("gasto")} disabled={!active.length}><Icon16 n="mas" /><span className="k-no-m">Apuntar</span></button>}>
+      {error && <p className="h-error" role="alert">{error} <button type="button" className="k-link" onClick={() => setTick((t) => t + 1)}>Reintentar</button></p>}
+      {!active.length && <Empty text="Empieza por una cuenta" action={<a href="#/cuentas" className="h-btn h-btn-1">Crear cuenta</a>} />}
       {summary && (
-        <>
-          <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Tile label="Ingresos" value={formatCents(summary.income, symbol)} tone="income" />
-            <Tile label="Gastos" value={formatCents(summary.expense, symbol)} tone="expense" />
-            <Tile label="Neto del mes" value={formatCents(summary.net, symbol)} tone={summary.net < 0 ? "expense" : "income"} />
-            <Tile label="Saldo total" value={formatCents(total, symbol)} />
-          </div>
-        </>
+        <div className="k-cifras">
+          <a href={listOf(inMonth(month))}><span>Gastos</span><b>{formatCents(summary.expense, symbol)}</b></a>
+          <div><span>Ingresos</span><b className="income">{formatCents(summary.income, symbol)}</b></div>
+          <div><span>{summary.net < 0 ? "Falta" : "Queda"}</span><b className={summary.net < 0 ? "k-malo" : ""}>{formatCents(Math.abs(summary.net), symbol)}</b></div>
+          {summary.budget.total > 0 && <div><span>Del presupuesto</span><b>{Math.round((summary.budget.spent / summary.budget.total) * 100)} %</b></div>}
+          {mail?.count > 0 && <a href="#/correo"><span>Leído del correo</span><b>{formatCents(mail.spent_cents, symbol)}</b></a>}
+        </div>
       )}
-      <UpcomingFinances refreshToken={tick} />
-      {forecast?.value ? <ForecastCard forecast={forecast.value} symbol={symbol} />
-        : <div className="panel mb-5">
-          {forecast?.error ? <p className="help" role="alert">
-            {en ? "The monthly forecast could not be loaded." : "No se pudo cargar la previsión del mes."}{" "}
-            <button type="button" className="btn-link" onClick={() => setForecastAttempt((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button>
-          </p> : <p className="help" role="status">{en ? "Loading the monthly forecast…" : "Cargando la previsión del mes…"}</p>}
-        </div>}
-      {summary && (
-        <>
-          {mail && mail.count > 0 && (
-            <a href="#/correo" className="panel mb-5 flex flex-wrap items-baseline justify-between gap-2 no-underline" style={{ color: "inherit" }}>
-              <span>
-                <span className="label" style={{ color: "var(--supporting-ink)" }}>{month === thisMonth() ? "Del correo este mes" : `Del correo en ${monthLabel(month)}`}</span>
-                <span className="help ml-2 text-[12px]">{mail.count} {mail.count === 1 ? "cobro apuntado" : "cobros apuntados"}{mail.by_merchant[0] ? ` · el mayor, ${mail.by_merchant[0].merchant}` : ""}</span>
-              </span>
-              <span className="num text-[18px] font-semibold expense">{formatCents(mail.spent_cents, symbol)}</span>
-            </a>
-          )}
-          <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-            <div className="space-y-4">
-              <Section title="Presupuestos por categoría" aside={summary.budget.total > 0 && <span className="help num">{formatCents(summary.budget.spent, symbol)} de {formatCents(summary.budget.total, symbol)}</span>}>
-                <BudgetBars lines={summary.categories} symbol={symbol} />
-              </Section>
-              <Section title="Últimos movimientos" aside={<a href="#/movimientos" className="btn-link text-[13px]">Ver todos</a>}>
-                {recent.length ? (
-                  <table className="table">
-                    <thead><tr><th>Fecha</th><th>Concepto</th><th className="hidden sm:table-cell">Categoría</th><th className="r">Importe</th></tr></thead>
-                    <tbody>
-                      {recent.map((e) => (
-                        <tr key={e.id}>
-                          <td className="num whitespace-nowrap">{dateLabel(e.date)}</td>
-                          <td>{e.counterparty || e.note || <span className="help">(sin concepto)</span>}<div className="help text-[11px] sm:hidden">{e.category_name || ""}</div></td>
-                          <td className="hidden sm:table-cell">{e.category_name || <span className="help">—</span>}</td>
-                          <td className={`r num whitespace-nowrap ${e.amount_cents < 0 ? "expense" : "income"}`}>{formatCents(e.amount_cents, symbol)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <Empty text="Todavía no hay movimientos este mes." action={<a href="#/movimientos" className="btn btn-primary">Apuntar el primero</a>} />
-                )}
-              </Section>
-            </div>
-            <div className="space-y-4">
-            <Section title="Cuentas">
-              {active.length ? (
-                <ul className="divide-y" style={{ borderColor: "var(--line)" }}>
-                  {active.map((a) => (
-                    <li key={a.id} className="flex items-center justify-between gap-2 py-2 text-[13px]">
-                      <span>{a.name} <span className="chip ml-1">{ACCOUNT_TYPES[a.type] || a.type}</span></span>
-                      <span className={`num font-semibold ${a.balance < 0 ? "expense" : ""}`}>{formatCents(a.balance, a.currency === "EUR" ? symbol : a.currency)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <Empty text="Aún no tienes cuentas." action={<a href="#/cuentas" className="btn btn-primary">Crear una cuenta</a>} />
-              )}
-            </Section>
-            <CompareCard data={compare} symbol={symbol} />
-            </div>
-          </div>
-        </>
-      )}
+      {summary && <div className="k-dos">
+        <div>
+          <Section title="En qué se va" aside={summary.budget.total > 0 && <span className="k-t2 num">{formatCents(summary.budget.spent, symbol)} de {formatCents(summary.budget.total, symbol)}</span>}>
+            <BudgetBars lines={summary.categories} symbol={symbol} month={month} />
+          </Section>
+          <CompareCard data={compare} symbol={symbol} />
+        </div>
+        <div>
+          {forecast?.ok && <ForecastLines forecast={forecast} symbol={symbol} />}
+          {forecast?.failed && <Section title="Hasta fin de mes"><p role="alert">No se pudo calcular. <button type="button" className="k-link" onClick={() => setTick((t) => t + 1)}>Reintentar</button></p></Section>}
+          {month === thisMonth() && <UpcomingFinances refreshToken={tick} />}
+          <Section title="Lo último" aside={<a href={listOf(inMonth(month))} className="h-btn h-btn-0 h-btn-s">Ver todos</a>}>
+            {recent.length ? <ul>{recent.map((e) => (
+              <li key={e.id} data-hoard-thing={`hoard://ledger/tx/${e.id}`} data-hoard-type="expense" data-hoard-title={e.counterparty || "Movimiento"}>
+                <a className="h-fila k-par" href={`#/movimientos?tx=${encodeURIComponent(e.id)}`}><span className="num k-dia">{dateShort(e.date)}</span><span className="h-crece" translate={e.counterparty ? "no" : undefined}>{e.counterparty || "Sin concepto"}</span>
+                  <span className={`num ${e.amount_cents > 0 && !e.transfer_id ? "income" : ""}`}>{formatCents(e.amount_cents, symbol)}</span></a></li>))}</ul>
+              : <Empty text="Todavía no hay movimientos este mes" />}
+          </Section>
+        </div>
+      </div>}
     </Page>
   );
 }

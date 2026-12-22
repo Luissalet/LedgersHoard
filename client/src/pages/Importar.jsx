@@ -2,7 +2,7 @@ import { familyLanguage, useAddressParam } from "../components/FamilyArrival.jsx
 import ImportBatch from "../components/ImportBatch.jsx";
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { useApp } from "../App.jsx";
+import { useApp } from "../context.js";
 import { Page, Section, Field, Empty, useAction } from "../components/ui.jsx";
 import { formatCents, dateLabel } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
@@ -84,108 +84,108 @@ export default function Importar() {
     && preview.ofx_currency === accounts.find((account) => account.id === accountId)?.currency;
 
   return (
-    <Page title="Importar extracto" description="Pega el CSV del banco o elige el archivo CSV u OFX/QFX. Se detectan separador, cabecera, fechas y decimales; ajusta el mapeo si hace falta. Las filas ya importadas se omiten y los pagos que ya tenías apuntados (del correo o a mano) se casan con su fila del banco en vez de duplicarse.">
-      {historyError && <p role="alert" className="help">No se pudo cargar el historial. <button className="btn-link" type="button" onClick={() => setTick((value) => value + 1)}>Reintentar</button></p>}
+    <Page title="Importar extracto">
+      {historyError && <p role="alert" className="h-sub">No se pudo cargar el historial. <button className="k-link" type="button" onClick={() => setTick((value) => value + 1)}>Reintentar</button></p>}
       {!active.length ? (
-        <Empty text="Necesitas una cuenta a la que importar." action={<a href="#/cuentas" className="btn btn-primary">Crear cuenta</a>} />
+        <Empty text="Necesitas una cuenta a la que importar." action={<a href="#/cuentas" className="h-btn h-btn-1">Crear cuenta</a>} />
       ) : (
         <div className="grid gap-4">
           <Section title="1. Archivo">
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr]">
-              <Field label="Archivo CSV u OFX"><input type="file" accept=".csv,.txt,.ofx,.qfx,text/csv,application/x-ofx" className="field" onChange={onFile} /></Field>
+              <Field label="Archivo CSV u OFX"><input type="file" accept=".csv,.txt,.ofx,.qfx,text/csv,application/x-ofx" className="h-campo" onChange={onFile} /></Field>
               <Field label="Cuenta de destino">
-                <select className="field" value={accountId} onChange={(e) => { setAccountId(e.target.value); setPreview(null); }}>
+                <select className="h-sel" value={accountId} onChange={(e) => { setAccountId(e.target.value); setPreview(null); }}>
                   {active.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                 </select>
               </Field>
               <Field label="Categoría por defecto" help="Opcional; puedes recategorizar después.">
-                <select className="field" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <select className="h-sel" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                   <option value="">Sin categoría</option>
                   {categories.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </Field>
             </div>
             <Field label="O pega el texto" className="mt-3">
-              <textarea className="field font-mono text-[12px]" rows={6} value={csv} onChange={(e) => { setCsv(e.target.value); setPreview(null); }} placeholder={"Fecha;Concepto;Importe\n03/09/2026;SUPERMERCADO EJEMPLO;-42,10"} />
+              <textarea className="h-campo font-mono" rows={6} value={csv} onChange={(e) => { setCsv(e.target.value); setPreview(null); }} placeholder={"Fecha;Concepto;Importe\n03/09/2026;SUPERMERCADO EJEMPLO;-42,10"} />
             </Field>
-            <div className="mt-3"><button type="button" className="btn btn-primary" onClick={() => doPreview()} disabled={busy || !csv.trim()}>Analizar</button></div>
+            <div className="mt-3"><button type="button" className="h-btn h-btn-1" onClick={() => doPreview()} disabled={busy || !csv.trim()}>Analizar</button></div>
           </Section>
 
           {preview && (
-            <Section title="2. Mapeo y vista previa" aside={<span className="help">{preview.format === "ofx" ? `extracto OFX${preview.ofx_currency ? ` en ${preview.ofx_currency}` : ""}` : <>separador «{preview.delimiter === "\t" ? "tab" : preview.delimiter}» · {preview.hasHeader ? "con cabecera" : "sin cabecera"}</>}</span>}>
+            <Section title="2. Mapeo y vista previa" aside={<span className="h-sub">{preview.format === "ofx" ? `extracto OFX${preview.ofx_currency ? ` en ${preview.ofx_currency}` : ""}` : <>separador «{preview.delimiter === "\t" ? "tab" : preview.delimiter}» · {preview.hasHeader ? "con cabecera" : "sin cabecera"}</>}</span>}>
               {preview.format === "ofx" && preview.ofx_currency && accounts.find((a) => a.id === accountId)?.currency !== preview.ofx_currency && (
-                <p className="mb-3 text-[13px]" style={{ color: "var(--warn-ink)" }}>El extracto está en {preview.ofx_currency} y la cuenta elegida en {accounts.find((a) => a.id === accountId)?.currency}. Los importes no se convierten.</p>
+                <p className="mb-3" style={{ color: "var(--warn-ink)" }}>El extracto está en {preview.ofx_currency} y la cuenta elegida en {accounts.find((a) => a.id === accountId)?.currency}. Los importes no se convierten.</p>
               )}
               {preview.format !== "ofx" && <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
                 {FIELDS.map(([key, label]) => (
                   <Field key={key} label={label}>
-                    <select className="field field-sm" value={mapping[key] || ""} onChange={setMap(key)}>
+                    <select className="h-sel" value={mapping[key] || ""} onChange={setMap(key)}>
                       <option value="">—</option>
                       {preview.columns.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </Field>
                 ))}
                 <Field label="Decimal">
-                  <select className="field field-sm" value={mapping.decimal || ","} onChange={setMap("decimal")}>
+                  <select className="h-sel" value={mapping.decimal || ","} onChange={setMap("decimal")}>
                     <option value=",">coma (12,50)</option>
                     <option value=".">punto (12.50)</option>
                   </select>
                 </Field>
               </div>}
-              <label className="mt-2 inline-flex items-center gap-2 text-[13px]">
-                <input type="checkbox" checked={!!mapping.invert} onChange={(e) => { const next = { ...mapping, invert: e.target.checked }; setMapping(next); doPreview(next); }} />
+              <label className="mt-2 inline-flex items-center gap-2">
+                <input type="checkbox" className="h-cas" checked={!!mapping.invert} onChange={(e) => { const next = { ...mapping, invert: e.target.checked }; setMapping(next); doPreview(next); }} />
                 Invertir signo (el banco muestra los gastos en positivo)
               </label>
-              <div className="mt-4 flex flex-wrap gap-2 text-[13px]">
-                <span className="chip">{preview.rows_total} filas</span>
-                <span className="chip chip-income">{preview.rows_new} nuevas</span>
-                <span className="chip chip-warn">{preview.rows_duplicate} duplicadas</span>
-                {preview.rows_matched_mail > 0 && <span className="chip" title="Pagos ya apuntados desde el correo: se quedan en un solo movimiento con la fecha y el importe del banco">{preview.rows_matched_mail} ya apuntadas desde el correo</span>}
-                {preview.rows_matched_manual > 0 && <span className="chip" title="Movimientos que apuntaste a mano en esta cuenta con el mismo importe y fecha cercana: se casan con la fila del banco">{preview.rows_matched_manual} ya apuntadas a mano</span>}
-                {preview.rows_invalid > 0 && <span className="chip chip-danger">{preview.rows_invalid} no reconocidas</span>}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <span className="h-ins">{preview.rows_total} filas</span>
+                <span className="h-ins h-ins-ok">{preview.rows_new} nuevas</span>
+                <span className="h-ins h-ins-on">{preview.rows_duplicate} duplicadas</span>
+                {preview.rows_matched_mail > 0 && <span className="h-ins" title="Pagos ya apuntados desde el correo: se quedan en un solo movimiento con la fecha y el importe del banco">{preview.rows_matched_mail} ya apuntadas desde el correo</span>}
+                {preview.rows_matched_manual > 0 && <span className="h-ins" title="Movimientos que apuntaste a mano en esta cuenta con el mismo importe y fecha cercana: se casan con la fila del banco">{preview.rows_matched_manual} ya apuntadas a mano</span>}
+                {preview.rows_invalid > 0 && <span className="h-ins h-ins-x">{preview.rows_invalid} no reconocidas</span>}
               </div>
-              <div className="-mx-2 mt-3 overflow-x-auto">
-                <table className="table min-w-[600px]">
+              <div className="-mx-2 mt-3 k-rueda-x">
+                <table className="h-tabla min-w-[600px]">
                   <thead><tr><th>#</th><th>Fecha</th><th className="r">Importe</th><th>Concepto</th><th>Contraparte</th><th>Estado</th></tr></thead>
                   <tbody>
                     {preview.sample.map((r) => (
                       <tr key={r.row} style={r.error ? { color: "var(--danger-ink)" } : r.duplicate ? { opacity: 0.55 } : undefined}>
                         <td className="num">{r.row}</td>
                         <td className="num">{r.date ? dateLabel(r.date) : "?"}</td>
-                        <td className={`r num ${r.amount_cents < 0 ? "expense" : "income"}`}>{r.amount_cents != null ? formatCents(r.amount_cents, symbol) : "?"}</td>
+                        <td className={`r num${r.amount_cents < 0 ? "expense" : "income"}`}>{r.amount_cents != null ? formatCents(r.amount_cents, symbol) : "?"}</td>
                         <td className="max-w-[260px] truncate" title={r.description}>{r.description}</td>
                         <td className="max-w-[180px] truncate">{r.counterparty !== r.description ? r.counterparty : ""}</td>
-                        <td>{r.error ? <span className="chip chip-danger">{r.error}</span> : r.duplicate ? <span className="chip chip-warn">Duplicada</span> : r.matched_mail ? <span className="chip">Del correo</span> : r.matched_manual ? <span className="chip">Apuntada a mano</span> : <span className="chip chip-income">Nueva</span>}</td>
+                        <td>{r.error ? <span className="h-ins h-ins-x">{r.error}</span> : r.duplicate ? <span className="h-ins h-ins-on">Duplicada</span> : r.matched_mail ? <span className="h-ins">Del correo</span> : r.matched_manual ? <span className="h-ins">Apuntada a mano</span> : <span className="h-ins h-ins-ok">Nueva</span>}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                {preview.rows_total > 20 && <p className="help mt-2">Se muestran las 20 primeras filas.</p>}
+                {preview.rows_total > 20 && <p className="h-sub mt-2">Se muestran las 20 primeras filas.</p>}
               </div>
               <div className="mt-4 flex items-center gap-3">
-                <button type="button" className="btn btn-primary" onClick={commit} disabled={busy || (!newRows && !hasClosingBalance)}>
+                <button type="button" className="h-btn h-btn-1" onClick={commit} disabled={busy || (!newRows && !hasClosingBalance)}>
                   {!newRows && hasClosingBalance ? (en ? "Save statement for reconciliation" : "Guardar extracto para cuadrar")
                     : preview.rows_new > 0 ? `Importar ${preview.rows_new} movimientos` : "Casar con lo apuntado"}{(preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0) > 0 && preview.rows_new > 0 ? ` y casar ${(preview.rows_matched_mail || 0) + (preview.rows_matched_manual || 0)}` : ""}
                 </button>
-                {!newRows && !hasClosingBalance && <span className="help">Nada nuevo que importar.</span>}
+                {!newRows && !hasClosingBalance && <span className="h-sub">Nada nuevo que importar.</span>}
               </div>
             </Section>
           )}
 
           {result && (
             <Section title="3. Resultado">
-              <p className="text-[13px]">Añadidos <strong>{result.rows_added}</strong> · omitidos por duplicado <strong>{result.rows_skipped}</strong>{result.matched_mail > 0 && <> · casados con el correo <strong>{result.matched_mail}</strong></>}{result.matched_manual > 0 && <> · casados con lo apuntado a mano <strong>{result.matched_manual}</strong></>}{result.rows_invalid > 0 && <> · no reconocidos <strong>{result.rows_invalid}</strong></>}.</p>
-              <a href={result.path} className="btn mt-3">Ver movimientos del lote</a>
+              <p>Añadidos <strong>{result.rows_added}</strong> · omitidos por duplicado <strong>{result.rows_skipped}</strong>{result.matched_mail > 0 && <> · casados con el correo <strong>{result.matched_mail}</strong></>}{result.matched_manual > 0 && <> · casados con lo apuntado a mano <strong>{result.matched_manual}</strong></>}{result.rows_invalid > 0 && <> · no reconocidos <strong>{result.rows_invalid}</strong></>}.</p>
+              <a href={result.path} className="h-btn mt-3">Ver movimientos del lote</a>
             </Section>
           )}
 
           {history?.length > 0 && (
             <Section title="Importaciones anteriores">
-              <div className="overflow-x-auto"><table className="table">
+              <div className="k-rueda-x"><table className="h-tabla">
                 <thead><tr><th>Fecha</th><th>Archivo</th><th className="r">Filas</th><th className="r">Añadidas</th><th className="r">Omitidas</th></tr></thead>
                 <tbody>
                   {history.map((h) => (
-                    <tr key={h.id}><td className="num">{h.created_at.slice(0, 16).replace("T", " ")}</td><td><a href={h.path} className="btn-link">{h.filename || "Extracto pegado"}</a></td><td className="r num">{h.rows_total}</td><td className="r num">{h.rows_added}</td><td className="r num">{h.rows_skipped}</td></tr>
+                    <tr key={h.id}><td className="num">{h.created_at.slice(0, 16).replace("T", " ")}</td><td><a href={h.path} className="k-link">{h.filename || "Extracto pegado"}</a></td><td className="r num">{h.rows_total}</td><td className="r num">{h.rows_added}</td><td className="r num">{h.rows_skipped}</td></tr>
                   ))}
                 </tbody>
               </table></div>

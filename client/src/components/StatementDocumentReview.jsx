@@ -46,40 +46,40 @@ export default function StatementDocumentReview({ closingId, currency, onChanged
           ["missing", en ? "Missing document" : "Sin justificante"],
           ["linked", en ? "Document linked" : "Con justificante"],
           ["all", en ? "All expenses" : "Todos los gastos"],
-        ].map(([value, label]) => <button key={value} type="button" className={`btn btn-sm ${filter === value ? "btn-primary" : ""}`}
+        ].map(([value, label]) => <button key={value} type="button" className={`btn${filter === value ? "btn-primary" : ""}`}
           aria-pressed={filter === value} onClick={() => { setOffset(0); setFilter(value); }}>{label}</button>)}
       </div>
-      {open && !result && <p className="help" role="status">{en ? "Loading expenses…" : "Cargando gastos…"}</p>}
+      {open && !result && <p className="h-sub" role="status">{en ? "Loading expenses…" : "Cargando gastos…"}</p>}
       {result?.error && <p className="expense" role="alert">{en ? "Could not load expenses." : "No se pudieron cargar los gastos."}
-        {" "}<button type="button" className="btn-link" onClick={() => setVersion((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button></p>}
+        {" "}<button type="button" className="k-link" onClick={() => setVersion((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button></p>}
       {result?.data && <>
-        <p className="help text-[13px]" role="status">
+        <p className="h-sub" role="status">
           {en ? `${result.data.counts.missing} without a document · ${result.data.counts.linked} with a document`
             : `${result.data.counts.missing} sin justificante · ${result.data.counts.linked} con justificante`}
         </p>
-        {!result.data.items.length && <p className="help">{en ? "No expenses in this selection." : "No hay gastos en esta selección."}</p>}
-        {result.data.items.length > 0 && <ul className="divide-y border-y" style={{ borderColor: "var(--line)" }}>
-          {result.data.items.map((entry) => <li className="space-y-2 py-3 text-[13px]" key={entry.id}>
+        {!result.data.items.length && <p className="h-sub">{en ? "No expenses in this selection." : "No hay gastos en esta selección."}</p>}
+        {result.data.items.length > 0 && <ul className="k-lista border-y" style={{ borderColor: "var(--line)" }}>
+          {result.data.items.map((entry) => <li className="space-y-2 py-3" key={entry.id}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div className="min-w-0 break-words">
-                <a className="btn-link font-semibold" href={entry.movement_path}>{entry.counterparty || (en ? "Open movement" : "Abrir movimiento")}</a>
-                <time className="help ml-2" dateTime={entry.date}>{dateLabel(entry.date)}</time>
+                <a className="k-link font-semibold" href={entry.movement_path}>{entry.counterparty || (en ? "Open movement" : "Abrir movimiento")}</a>
+                <time className="h-sub ml-2" dateTime={entry.date}>{dateLabel(entry.date)}</time>
               </div>
               <span className="num">{amount.format(entry.amount_cents / 100)}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {entry.docs.map((doc) => <FamilyAnchor uri={doc.ref} key={doc.ref} className="btn-link min-w-0 break-all">
+              {entry.docs.map((doc) => <FamilyAnchor uri={doc.ref} key={doc.ref} className="k-link min-w-0 break-all">
                 {doc.label || (en ? "Open document" : "Abrir documento")}
               </FamilyAnchor>)}
-              <button type="button" className="btn btn-sm" onClick={() => setEditing(entry)}>{en ? "Link document" : "Vincular justificante"}</button>
+              <button type="button" className="h-btn" onClick={() => setEditing(entry)}>{en ? "Link document" : "Vincular justificante"}</button>
             </div>
           </li>)}
         </ul>}
         {(offset > 0 || result.data.nextOffset !== null) && <div className="flex flex-wrap gap-2">
-          {offset > 0 && <button type="button" className="btn btn-sm" onClick={() => setOffset(Math.max(0, offset - result.data.limit))}>
+          {offset > 0 && <button type="button" className="h-btn" onClick={() => setOffset(Math.max(0, offset - result.data.limit))}>
             {en ? "Previous expenses" : "Gastos anteriores"}
           </button>}
-          {result.data.nextOffset !== null && <button type="button" className="btn btn-sm" onClick={() => setOffset(result.data.nextOffset)}>
+          {result.data.nextOffset !== null && <button type="button" className="h-btn" onClick={() => setOffset(result.data.nextOffset)}>
             {en ? "More expenses" : "Más gastos"}
           </button>}
         </div>}

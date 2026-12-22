@@ -80,35 +80,35 @@ export default function EntryDocumentsDialog({ entry, currency, onClose, onSaved
   };
 
   return <dialog ref={dialog} className="m-auto max-h-[calc(100dvh-32px)] overflow-y-auto" onClose={onClose} aria-labelledby="entry-documents-title">
-    <h2 id="entry-documents-title" className="text-[19px] font-semibold">Vincular documento</h2>
-    <p className="mt-1 break-words text-[13px]">{entry.counterparty || "Sin concepto"} · {formatCents(entry.amount_cents, currency)}</p>
-    <p className="help mt-1 break-all">Movimiento: {entry.id}</p>
-    <p className="help mt-3">Guarda una referencia a un documento de otra app. No copia archivos ni comprueba que el documento exista o esté disponible. Guardar no abre la app.</p>
-    <h3 className="mt-4 text-[14px] font-semibold">Referencias guardadas</h3>
+    <h2 id="entry-documents-title" className="font-semibold">Vincular documento</h2>
+    <p className="mt-1 break-words">{entry.counterparty || "Sin concepto"} · {formatCents(entry.amount_cents, currency)}</p>
+    <p className="h-sub mt-1 break-all">Movimiento: {entry.id}</p>
+    <p className="h-sub mt-3">Guarda una referencia a un documento de otra app. No copia archivos ni comprueba que el documento exista o esté disponible. Guardar no abre la app.</p>
+    <h3 className="mt-4 font-semibold">Referencias guardadas</h3>
     {docs.length ? <ul className="my-2 space-y-3" aria-label="Referencias guardadas">
-      {docs.map(doc => <li key={doc.ref} className="text-[13px]">
+      {docs.map(doc => <li key={doc.ref}>
         <div className="break-words">{doc.label || "Sin etiqueta"}</div>
-        <div className="help [overflow-wrap:anywhere]">{doc.ref}</div>
+        <div className="h-sub [overflow-wrap:anywhere]">{doc.ref}</div>
         <div className="mt-1 flex flex-wrap gap-2">
-          <button type="button" className="btn btn-sm" onClick={() => choose(doc)} aria-label={`Cambiar etiqueta de ${doc.label || doc.ref}`}>Cambiar etiqueta</button>
+          <button type="button" className="h-btn" onClick={() => choose(doc)} aria-label={`Cambiar etiqueta de ${doc.label || doc.ref}`}>Cambiar etiqueta</button>
           <PublishDocumentLink entryId={entry.id} address={doc.ref} />
         </div>
       </li>)}
-    </ul> : <p className="help mt-2">Este movimiento no tiene referencias guardadas.</p>}
+    </ul> : <p className="h-sub mt-2">Este movimiento no tiene referencias guardadas.</p>}
     <FamilyDocumentSearch docs={docs} disabled={busy} onLink={linkCandidate} />
     <form onSubmit={save} className="mt-4 space-y-3">
       <Field label="Referencia del documento" help={fixedRef ? "La referencia queda fija al cambiar su etiqueta. Para añadir otra, usa Nuevo vínculo." : "Formato hoard://app/tipo/id. Hasta 400 caracteres, sin espacios."}>
-        <input className="field min-w-0" value={ref} readOnly={fixedRef !== null} maxLength={400} required autoFocus
+        <input className="h-campo min-w-0" value={ref} readOnly={fixedRef !== null} maxLength={400} required autoFocus
           placeholder="hoard://kafka/document/id" onChange={event => { edit(); currentRef.current = event.target.value; setRef(event.target.value); }} />
       </Field>
       <Field label="Etiqueta (opcional)" help="Hasta 160 caracteres. Vacía conserva la etiqueta anterior si la referencia ya existe.">
-        <input className="field min-w-0" value={label} maxLength={160} onChange={event => { edit(); setLabel(event.target.value); }} />
+        <input className="h-campo min-w-0" value={label} maxLength={160} onChange={event => { edit(); setLabel(event.target.value); }} />
       </Field>
-      {message && <p className={`text-[13px] [overflow-wrap:anywhere] ${message.error ? "expense" : "help"}`} role={message.error ? "alert" : "status"}>{message.text}</p>}
+      {message && <p className={`text-[13px] [overflow-wrap:anywhere]${message.error ? "expense" : "help"}`} role={message.error ? "alert" : "status"}>{message.text}</p>}
       <div className="flex flex-wrap justify-end gap-2 pt-2 pb-14 sm:pb-0">
-        <button type="button" className="btn" onClick={() => choose(null)}>Nuevo vínculo</button>
-        <button type="button" className="btn" onClick={() => dialog.current?.close()}>Cerrar</button>
-        <button type="submit" className="btn btn-primary" disabled={busy || !ref.trim() || !dirty}>{busy ? "Guardando referencia…" : "Guardar referencia"}</button>
+        <button type="button" className="h-btn" onClick={() => choose(null)}>Nuevo vínculo</button>
+        <button type="button" className="h-btn" onClick={() => dialog.current?.close()}>Cerrar</button>
+        <button type="submit" className="h-btn h-btn-1" disabled={busy || !ref.trim() || !dirty}>{busy ? "Guardando referencia…" : "Guardar referencia"}</button>
       </div>
     </form>
   </dialog>;

@@ -1,8 +1,14 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
+import "./hoard-theme.css";
 import "./index.css";
 import { installCopilot } from "./copilot-context.js";
+import { startLanguage } from "./i18n.js";
+import { startTheme } from "./theme.js";
+
+startLanguage();
+startTheme();
 
 installCopilot();   // window.hoardCopilot: what the Faustus panel reads from this app
 

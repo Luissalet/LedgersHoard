@@ -83,6 +83,7 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.delete("/api/categories/:id", (req, res) => res.json({ ok: categories.deleteCategory(req.params.id) }));
 
   // Entries
+  app.get("/api/tags", (req, res) => res.json({ tags: entries.listTags() }));
   app.get("/api/entries", (req, res) => res.json(entries.listEntries(req.query)));
   app.get("/api/entries/:id", (req, res) => {
     const out = entries.getEntry(req.params.id);

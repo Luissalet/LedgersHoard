@@ -1,46 +1,33 @@
 import React, { useEffect, useState } from "react";
 import { Section } from "./ui.jsx";
-import { isEnglish, productRequest } from "../product-api.js";
+import { english } from "../i18n.js";
+import { dateShort } from "../format.js";
+import { productRequest } from "../product-api.js";
 
+/** What falls due in the next two weeks. */
 export default function UpcomingFinances({ refreshToken }) {
-  const en = isEnglish();
   const [agenda, setAgenda] = useState(null);
-  const [status, setStatus] = useState("loading");
+  const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [expanded, setExpanded] = useState(false);
+  const [all, setAll] = useState(false);
   useEffect(() => {
     let active = true;
-    setStatus("loading");
-    productRequest(`/api/agenda/upcoming?language=${en ? "en" : "es"}`)
-      .then((result) => { if (active) { setAgenda(result); setStatus("ready"); } })
-      .catch(() => { if (active) setStatus("error"); });
+    setFailed(false);
+    productRequest(`/api/agenda/upcoming?language=${english() ? "en" : "es"}`)
+      .then((result) => { if (active) setAgenda(result); }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [en, refreshToken, attempt]);
-
-  const date = new Intl.DateTimeFormat(en ? "en-GB" : "es-ES", { month: "short", day: "numeric", timeZone: "UTC" });
-  const showDate = (day) => date.format(new Date(day));
-  const title = en ? "Upcoming due dates" : "Próximos vencimientos";
+  }, [refreshToken, attempt]);
   const items = agenda?.items || [];
-  const visible = expanded ? items : items.slice(0, 4);
-
-  return <Section title={title} className="mb-5" aside={agenda && <span className="help text-[13px]">
-    {en ? "Through" : "Hasta"} <time dateTime={agenda.to}>{showDate(agenda.to)}</time>
-  </span>}>
-    {status === "loading" && !agenda && <p className="help" role="status">{en ? "Loading due dates…" : "Cargando vencimientos…"}</p>}
-    {status === "error" && <p className="expense" role="alert">
-      {en ? "Could not load the latest agenda." : "No se pudo actualizar la agenda."}{" "}
-      <button className="btn-link" type="button" onClick={() => setAttempt((n) => n + 1)}>{en ? "Retry" : "Reintentar"}</button>
-    </p>}
-    {agenda && !items.length && status !== "error" && <p className="help">{en ? "No due dates in this period." : "No hay vencimientos en este periodo."}</p>}
-    {visible.length > 0 && <ul className="divide-y" style={{ borderColor: "var(--line)" }}>
-      {visible.map((item) => <li className="grid gap-1 py-2 text-[13px] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] sm:items-baseline sm:gap-3" key={item.id}>
-        <a className="btn-link min-w-0 break-words font-semibold" href={item.path}>{item.title}</a>
-        <span className="help min-w-0 break-words">{item.detail}</span>
-        <time className="help num" dateTime={item.start}>{item.start === agenda.from ? (en ? "Today" : "Hoy") : showDate(item.start)}</time>
-      </li>)}
-    </ul>}
-    {items.length > 4 && <button className="btn btn-sm mt-2" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-      {expanded ? (en ? "Show fewer" : "Mostrar menos") : (en ? `Show all (${items.length})` : `Ver todos (${items.length})`)}
-    </button>}
-  </Section>;
+  if (!failed && !items.length) return null;
+  return (
+    <Section title="Próximos vencimientos">
+      {failed && <p role="alert">No se pudo leer la agenda. <button className="k-link" type="button" onClick={() => setAttempt((n) => n + 1)}>Reintentar</button></p>}
+      <ul>{(all ? items : items.slice(0, 5)).map((item) => (
+        <li key={item.id} className="h-dato k-par">
+          <span><time className="num k-dia" dateTime={item.start}>{item.start === agenda.from ? "hoy" : dateShort(item.start)}</time><a className="k-link" href={item.path} translate="no">{item.title}</a></span>
+          <span className="num k-t2" translate="no">{item.detail}</span>
+        </li>))}</ul>
+      {items.length > 5 && <button className="h-btn h-btn-0 h-btn-s mt-1" type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Ver menos" : `Ver los ${items.length}`}</button>}
+    </Section>
+  );
 }

@@ -16,10 +16,10 @@ export default function PublishDocumentLink({ entryId, address }) {
   };
   const done = result?.linked && result.memory === "published";
   return <>
-    <button className="btn btn-sm" type="button" disabled={busy || done} onClick={publish}>
+    <button className="h-btn" type="button" disabled={busy || done} onClick={publish}>
       {busy ? (en ? "Publishing…" : "Publicando…") : done ? (en ? "Published" : "Publicado") : (en ? "Publish link" : "Publicar vínculo")}
     </button>
-    {result && <p className="help" role="status">
+    {result && <p className="h-sub" role="status">
       {result.linked ? (en ? "Backlink published." : "Enlace de vuelta publicado.") : (en ? "The family hub could not publish the backlink." : "El Hub no ha podido publicar el enlace de vuelta.")}
       {" "}
       {result.memory === "published" ? (en ? "Saved to central memory." : "Guardado en la memoria central.") :

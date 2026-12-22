@@ -25,6 +25,9 @@ import { installFamilyMaterials } from "./family-materials.js";
 import { agendaItems, upcomingFinances } from "./agenda.js";
 import { mailSource } from "./mail-source.js";
 import { PAYMENT_SUBJECT_TERMS } from "./mail-engine.js";
+import { installUndoRoutes, undoable } from "./undo.js";
+import { createLedgerProposals } from "./family-proposals.js";
+import { installProposals } from "./hoard-commons/fam-proposals.js";
 import { budgetWatch, startAlertLoop } from "./alerts.js";
 import * as family from "./hoard-link.js";
 import { z } from "zod";
@@ -59,11 +62,13 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
     if (req.body?.name === LINK_HEALTH) res.locals.passiveLinkProbe = true;
     next();
   });
+  app.use(undoable());
   const watchBudget = budgetWatch();
   app.use((req, res, next) => {
     if (res.locals.passiveLinkProbe) return next();
     return watchBudget(req, res, next);
   });
+  installUndoRoutes(app);
   installRoutes(app, { version, dataDirConfigured });
   installMailRoutes(app);
   installReceivableRoutes(app);
@@ -86,7 +91,9 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
     try { res.json(await publishMovementDocument({ tx_id: req.params.id, doc_ref: req.body?.doc_ref })); }
     catch (error) { next(error); }
   });
-  makeAgentRoutes({ app: "ledger", tools: TOOLS, z, token, instructions: AGENT_INSTRUCTIONS, recordCall(name, ...details) {
+  const proposals = createLedgerProposals(TOOLS);
+  installProposals(app, proposals);
+  makeAgentRoutes({ app: "ledger", tools: TOOLS, z, token, instructions: AGENT_INSTRUCTIONS, proposals, recordCall(name, ...details) {
     if (name !== LINK_HEALTH) family.recordCall(name, ...details);
   } }).install(app);
   // the family agenda (the hub's Today view and calendar), answered with this app's own token; before the catch-alls below
@@ -104,5 +111,5 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   }
   // renewal reminders, trial ends and budgets: an hourly check, also when the mail reading is off
   if (startAlerts) startAlertLoop();
-  return { app, token, version, scheduler };
+  return { app, token, version, scheduler, proposals };
 }

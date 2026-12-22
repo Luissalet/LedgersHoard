@@ -48,16 +48,16 @@ function GoalForm({ goal, labels: t, onSaved, onCancel }) {
     finally { setBusy(false); }
   };
   return <form className="space-y-3" onSubmit={save}>
-    <Field label={t.name}><input className="field" name="name" defaultValue={goal?.name} autoFocus required /></Field>
+    <Field label={t.name}><input className="h-campo" name="name" defaultValue={goal?.name} autoFocus required /></Field>
     <div className="grid gap-3 sm:grid-cols-3">
-      <Field label={t.target}><input className="field" inputMode="decimal" name="target" defaultValue={goal ? goal.target_cents / 100 : ""} required /></Field>
-      {!goal && <Field label={t.currency}><input className="field uppercase" name="currency" defaultValue="EUR" required /></Field>}
-      <Field label={t.date}><input className="field" type="date" name="due_date" defaultValue={goal?.due_date || ""} /></Field>
+      <Field label={t.target}><input className="h-campo" inputMode="decimal" name="target" defaultValue={goal ? goal.target_cents / 100 : ""} required /></Field>
+      {!goal && <Field label={t.currency}><input className="h-campo uppercase" name="currency" defaultValue="EUR" required /></Field>}
+      <Field label={t.date}><input className="h-campo" type="date" name="due_date" defaultValue={goal?.due_date || ""} /></Field>
     </div>
     {error && <p className="expense" role="alert">{t.saveFailed}</p>}
     <div className="flex flex-wrap gap-2">
-      <button className="btn btn-primary" disabled={busy}>{busy ? t.saving : t.save}</button>
-      <button className="btn" type="button" onClick={onCancel}>{t.cancel}</button>
+      <button className="h-btn h-btn-1" disabled={busy}>{busy ? t.saving : t.save}</button>
+      <button className="h-btn" type="button" onClick={onCancel}>{t.cancel}</button>
     </div>
   </form>;
 }
@@ -103,21 +103,21 @@ function Contributions({ goal, labels: t, money, dateLabel, onChanged }) {
   return <div className="mt-4 space-y-3 border-t pt-4" style={{ borderColor: "var(--line)" }}>
     {!goal.archived && <form onSubmit={record} className="space-y-2">
       <div className="grid gap-2 sm:grid-cols-3">
-        <Field label={t.amount}><input className="field" inputMode="decimal" name="amount" required /></Field>
-        <Field label={t.on}><input className="field" name="date" type="date" defaultValue={today()} required /></Field>
-        <Field label={t.note}><input className="field" name="note" /></Field>
+        <Field label={t.amount}><input className="h-campo" inputMode="decimal" name="amount" required /></Field>
+        <Field label={t.on}><input className="h-campo" name="date" type="date" defaultValue={today()} required /></Field>
+        <Field label={t.note}><input className="h-campo" name="note" /></Field>
       </div>
       {saveError && <p className="expense" role="alert">{t.saveFailed}</p>}
-      <button className="btn btn-primary" disabled={busy}>{busy ? t.saving : t.record}</button>
+      <button className="h-btn h-btn-1" disabled={busy}>{busy ? t.saving : t.record}</button>
     </form>}
-    {error && <p role="alert" className="expense">{t.failed} <button type="button" className="btn-link" onClick={load}>{t.retry}</button></p>}
-    {!history && !error && <p className="help" role="status">{t.historyLoading}</p>}
+    {error && <p role="alert" className="expense">{t.failed} <button type="button" className="k-link" onClick={load}>{t.retry}</button></p>}
+    {!history && !error && <p className="h-sub" role="status">{t.historyLoading}</p>}
     {history && (history.length ? <ul>
-      {history.map((item) => <li className="flex items-start justify-between gap-3 border-b py-2 text-[13px]" style={{ borderColor: "var(--line)" }} key={item.id}>
-        <span className="min-w-0 break-words"><time dateTime={item.date}>{dateLabel(item.date)}</time>{item.note && <span className="help ml-2">{item.note}</span>}</span>
+      {history.map((item) => <li className="flex items-start justify-between gap-3 border-b py-2" style={{ borderColor: "var(--line)" }} key={item.id}>
+        <span className="min-w-0 break-words"><time dateTime={item.date}>{dateLabel(item.date)}</time>{item.note && <span className="h-sub ml-2">{item.note}</span>}</span>
         <span className="num shrink-0">{money(item.amount_cents, goal.currency)}</span>
       </li>)}
-    </ul> : <p className="help">{t.none}</p>)}
+    </ul> : <p className="h-sub">{t.none}</p>)}
   </div>;
 }
 
@@ -159,30 +159,30 @@ export default function SavingsGoals() {
   };
 
   return <Page title={t.title} description={t.intro}
-    actions={editor !== "new" && <button className="btn btn-primary" type="button" onClick={() => setEditor("new")}>{t.new}</button>}>
+    actions={editor !== "new" && <button className="h-btn h-btn-1" type="button" onClick={() => setEditor("new")}>{t.new}</button>}>
     <div className="space-y-4 pb-16">
       {editor === "new" && <Section title={t.new}><GoalForm labels={t} onSaved={saved} onCancel={() => setEditor(null)} /></Section>}
-      {error && <p className="expense" role="alert">{t.failed} <button type="button" className="btn-link" onClick={load}>{t.retry}</button></p>}
+      {error && <p className="expense" role="alert">{t.failed} <button type="button" className="k-link" onClick={load}>{t.retry}</button></p>}
       {actionError && <p className="expense" role="alert">{t.saveFailed}</p>}
-      {!goals && !error && <p className="help" role="status">{t.loading}</p>}
+      {!goals && !error && <p className="h-sub" role="status">{t.loading}</p>}
       {goals?.length === 0 && !editor && <Empty text={t.empty} />}
       {goals?.map((goal) => <Section key={goal.id}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="min-w-0 break-words text-[17px] font-semibold">{goal.name}</h2>
-          <p className="num text-[17px]">{money(goal.saved_cents, goal.currency)} <span className="help text-[13px]">/ {money(goal.target_cents, goal.currency)}</span></p>
+          <h2 className="min-w-0 break-words font-semibold">{goal.name}</h2>
+          <p className="num">{money(goal.saved_cents, goal.currency)} <span className="h-sub">/ {money(goal.target_cents, goal.currency)}</span></p>
         </div>
-        <progress className="savings-progress mt-2 h-2 w-full" max={goal.target_cents}
+        <progress className="k-meta mt-2 h-2 w-full" max={goal.target_cents}
           value={Math.max(0, Math.min(goal.saved_cents, goal.target_cents))} aria-label={`${goal.name}: ${t.saved}`} />
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
           <span>{goal.remaining_cents ? `${t.remaining}: ${money(goal.remaining_cents, goal.currency)}` : t.met}</span>
-          {goal.due_date && <span className="help">{t.deadline}: {dateLabel(goal.due_date)}</span>}
-          {!!goal.monthly_cents && <span className="help">{t.monthly}: {money(goal.monthly_cents, goal.currency)}</span>}
-          {goal.archived && <span className="chip">{t.archived}</span>}
+          {goal.due_date && <span className="h-sub">{t.deadline}: {dateLabel(goal.due_date)}</span>}
+          {!!goal.monthly_cents && <span className="h-sub">{t.monthly}: {money(goal.monthly_cents, goal.currency)}</span>}
+          {goal.archived && <span className="h-ins">{t.archived}</span>}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="btn btn-sm" aria-expanded={expanded === goal.id} onClick={() => setExpanded(expanded === goal.id ? null : goal.id)}>{expanded === goal.id ? t.hide : t.show}</button>
-          <button type="button" className="btn btn-sm" onClick={() => setEditor(goal.id)}>{t.edit}</button>
-          <button type="button" className="btn btn-sm" disabled={archiving !== null} onClick={() => archive(goal)}>{goal.archived ? t.restore : t.archive}</button>
+          <button type="button" className="h-btn" aria-expanded={expanded === goal.id} onClick={() => setExpanded(expanded === goal.id ? null : goal.id)}>{expanded === goal.id ? t.hide : t.show}</button>
+          <button type="button" className="h-btn" onClick={() => setEditor(goal.id)}>{t.edit}</button>
+          <button type="button" className="h-btn" disabled={archiving !== null} onClick={() => archive(goal)}>{goal.archived ? t.restore : t.archive}</button>
         </div>
         {editor === goal.id && <div className="mt-4"><GoalForm goal={goal} labels={t} onSaved={saved} onCancel={() => setEditor(null)} /></div>}
         {expanded === goal.id && <Contributions goal={goal} labels={t} money={money} dateLabel={dateLabel} onChanged={load} />}

@@ -53,6 +53,7 @@ export const entryFilter = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(200),
   offset: z.coerce.number().int().min(0).default(0),
   order: z.enum(["asc", "desc"]).default("desc"),
+  sort: z.enum(["date", "amount", "concept", "category", "account"]).default("date"),
 });
 
 const SELECT = `SELECT e.*, a.name AS account_name, c.name AS category_name, c.kind AS category_kind
@@ -135,9 +136,19 @@ export function listEntries(filter = {}) {
   const { sql, params } = where(f);
   const order = f.order === "asc" ? "ASC" : "DESC";
   const total = db().prepare(`SELECT COUNT(*) AS n FROM entries e LEFT JOIN categories c ON c.id = e.category_id${sql}`).get(...params).n;
-  const items = db().prepare(`${SELECT}${sql} ORDER BY e.date ${order}, e.created_at ${order} LIMIT ? OFFSET ?`)
+  const by = { amount: "e.amount_cents", concept: "e.counterparty COLLATE NOCASE", category: "category_name COLLATE NOCASE", account: "account_name COLLATE NOCASE" }[f.sort];
+  const items = db().prepare(`${SELECT}${sql} ORDER BY ${by ? `${by} ${order}, ` : ""}e.date ${by ? "DESC" : order}, e.created_at ${order} LIMIT ? OFFSET ?`)
     .all(...params, f.limit, f.offset).map(row);
-  return { total, items, nextOffset: f.offset + f.limit < total ? f.offset + f.limit : null };
+  // what the whole filter adds up to, per currency; both halves of a transfer cancel out unless one account is asked for
+  const sums = db().prepare(`SELECT a.currency, SUM(e.amount_cents) AS cents, SUM(MAX(e.amount_cents, 0) * (e.transfer_id IS NULL)) AS income, -SUM(MIN(e.amount_cents, 0) * (e.transfer_id IS NULL)) AS expense
+    FROM entries e JOIN accounts a ON a.id = e.account_id LEFT JOIN categories c ON c.id = e.category_id${sql} GROUP BY a.currency`).all(...params);
+  return { total, sums, items, nextOffset: f.offset + f.limit < total ? f.offset + f.limit : null };
+}
+
+/** Tags in use, the most used first. */
+export function listTags(limit = 40) {
+  return db().prepare(`SELECT j.value AS tag, COUNT(*) AS count FROM entries e, json_each(e.tags) j
+    GROUP BY j.value ORDER BY count DESC, j.value LIMIT ?`).all(limit);
 }
 
 export const transferInput = z.object({

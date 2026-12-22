@@ -1,107 +1,102 @@
 import React, { useEffect, useRef, useState } from "react";
-import { addMonths } from "../format.js";
+import { addMonths, monthLabel } from "../format.js";
+import Frame from "./Frame.jsx";
+import { Icon16, layer, useLayer } from "./kit.jsx";
 
-export function Page({ title, description, actions, children }) {
+/** A page: its name and actions in the tool bar, its content under it. */
+export function Page({ title, actions, tools, children, wide = false, ...frame }) {
   return (
-    <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-8 sm:py-9">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] font-semibold leading-tight sm:text-[30px]">{title}</h1>
-          {description && <p className="help mt-1 max-w-[70ch] text-[13px]">{description}</p>}
-        </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-      </header>
-      {children}
-    </div>
+    <Frame title={title} tools={<><h1 className="k-no-m">{title}</h1>{tools}<span className="h-crece" />{actions}</>} {...frame}>
+      <div className={`k-hoja ${wide ? "k-hoja-a" : ""}`}>{children}</div>
+    </Frame>
   );
 }
 
 export function Section({ title, aside, children, className = "" }) {
   return (
-    <section className={`panel-white ${className}`}>
-      {(title || aside) && (
-        <div className="mb-3 flex items-center justify-between gap-2">
-          {title && <h2 className="text-[17px] font-semibold">{title}</h2>}
-          {aside}
-        </div>
-      )}
+    <section className={`k-bloque ${className}`}>
+      {(title || aside) && <header className="k-cab">{title && <h2>{title}</h2>}{aside}</header>}
       {children}
     </section>
   );
 }
 
 export function Empty({ text, action }) {
-  return (
-    <div className="rounded-lg border border-dashed p-6 text-center" style={{ borderColor: "var(--field-line)" }}>
-      <p className="help mb-3">{text}</p>
-      {action}
-    </div>
-  );
+  return <div className="h-vacio"><b>{text}</b>{action}</div>;
 }
 
 export function Field({ label, help, children, className = "" }) {
   return (
-    <label className={`block ${className}`}>
-      <span className="label">{label}</span>
+    <label className={`k-campo ${className}`}>
+      <span className="k-et">{label}</span>
       {children}
-      {help && <span className="help mt-1 block">{help}</span>}
+      {help && <span className="h-sub">{help}</span>}
     </label>
   );
 }
 
+/** Label on the left, control on the right: one line of a record. */
+export function Datum({ label, children, as: Tag = "label", tall }) {
+  return <Tag className={`h-dato ${tall ? "k-alto" : ""}`}><span>{label}</span>{children}</Tag>;
+}
+
 export function MonthPicker({ value, onChange }) {
+  const input = useRef(null);
   return (
-    <div className="inline-flex items-center gap-1">
-      <button type="button" className="btn btn-sm" aria-label="Mes anterior" onClick={() => onChange(addMonths(value, -1))}>‹</button>
-      <input
-        type="month"
-        className="field field-sm w-[150px]"
-        value={value}
-        aria-label="Mes"
-        onChange={(e) => e.target.value && onChange(e.target.value)}
-      />
-      <button type="button" className="btn btn-sm" aria-label="Mes siguiente" onClick={() => onChange(addMonths(value, 1))}>›</button>
+    <div className="k-mes">
+      <button type="button" className="h-btn h-btn-0 h-btn-i" aria-label="Mes anterior" onClick={() => onChange(addMonths(value, -1))}><Icon16 n="atras" /></button>
+      <label className="h-btn h-btn-0" onClick={() => { try { input.current?.showPicker?.(); } catch { input.current?.focus(); } }}>
+        <span>{monthLabel(value)}</span>
+        <input ref={input} type="month" value={value} aria-label="Mes" onChange={(e) => e.target.value && onChange(e.target.value)} />
+      </label>
+      <button type="button" className="h-btn h-btn-0 h-btn-i" aria-label="Mes siguiente" onClick={() => onChange(addMonths(value, 1))}><Icon16 n="sigue" /></button>
     </div>
   );
 }
 
-export function Toast({ message, onClose }) {
+export function Toast({ message, onClose, onUndo }) {
   useEffect(() => {
     if (!message) return undefined;
-    const t = setTimeout(onClose, 4000);
+    const t = setTimeout(onClose, message.kind === "error" ? 9000 : 5000);
     return () => clearTimeout(t);
   }, [message, onClose]);
   if (!message) return null;
   return (
-    <div className="toast" role={message.kind === "error" ? "alert" : "status"}>
-      {message.text}
-      <button type="button" className="ml-3 underline" onClick={onClose} aria-label="Cerrar aviso">Cerrar</button>
+    <div className={`k-toasts h-toast h-suelto ${message.kind === "error" ? "k-toast-x" : ""}`} role={message.kind === "error" ? "alert" : "status"}>
+      <span className="wrap-anywhere">{message.text}</span>
+      {message.undo && <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={onUndo}>Deshacer</button>}
+      <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={onClose} aria-label="Cerrar aviso">Cerrar</button>
     </div>
   );
 }
 
-/** Native <dialog> confirm. Resolves via onConfirm / onCancel. */
-export function ConfirmDialog({ open, title, text, confirmLabel = "Borrar", onConfirm, onCancel }) {
+function Dialog({ title, onClose, children, wide }) {
   const ref = useRef(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+  useLayer(ref, onClose);
+  return layer(<>
+    <div className="h-velo" onPointerDown={onClose} />
+    <div ref={ref} className={`h-dialogo h-suelto k-dialogo ${wide ? "k-dialogo-a" : ""}`} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
+      {title && <h2>{title}</h2>}
+      {children}
+    </div>
+  </>);
+}
+/** A floating window over the page; focus goes in and comes back. */
+export function Modal({ open = true, ...rest }) { return open ? <Dialog {...rest} /> : null; }
+
+export function ConfirmDialog({ open, title, text, confirmLabel = "Borrar", onConfirm, onCancel }) {
   return (
-    <dialog ref={ref} onClose={onCancel} aria-labelledby="confirm-title">
-      <h2 id="confirm-title" className="text-[19px] font-semibold">{title}</h2>
-      <p className="mt-2 text-[13px]" style={{ color: "var(--muted)" }}>{text}</p>
-      <div className="mt-5 flex justify-end gap-2">
-        <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
-        <button type="button" className="btn btn-danger" onClick={onConfirm}>{confirmLabel}</button>
+    <Modal open={open} title={title} onClose={onCancel}>
+      <p className="k-t2">{text}</p>
+      <div className="h-pie">
+        <button type="button" className="h-btn" onClick={onCancel}>Cancelar</button>
+        <button type="button" className="h-btn h-btn-x" data-first onClick={onConfirm}>{confirmLabel}</button>
       </div>
-    </dialog>
+    </Modal>
   );
 }
 
-/** Small hook: run an async action and surface errors to the toast. */
+/** Run an async action and surface errors to the notice. */
 export function useAction(notify) {
   const [busy, setBusy] = useState(false);
   const run = async (fn, okText) => {

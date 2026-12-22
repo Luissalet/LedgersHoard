@@ -49,43 +49,43 @@ export default function MovementDataset({ entryId, statementId }) {
   return <section className="space-y-2 border-t pt-4" style={{ borderColor: "var(--line)" }}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">{en ? "Analysis datasets" : "Conjuntos de datos para análisis"}</h3>
-      {!show && <button className="btn btn-sm" type="button" disabled={busy} onClick={getProjects}>{sendLabel}</button>}
+      {!show && <button className="h-btn" type="button" disabled={busy} onClick={getProjects}>{sendLabel}</button>}
     </div>
-    {!results && !error && <p className="help" role="status">{en ? "Loading deliveries…" : "Cargando envíos…"}</p>}
-    {results?.map((row) => <div key={row.request_id} className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-      {row.status === "done" ? <FamilyAnchor uri={row.result.locator ? `${row.result.uri}#${row.result.locator}` : row.result.uri} className="btn-link">
+    {!results && !error && <p className="h-sub" role="status">{en ? "Loading deliveries…" : "Cargando envíos…"}</p>}
+    {results?.map((row) => <div key={row.request_id} className="flex flex-wrap items-center justify-between gap-2">
+      {row.status === "done" ? <FamilyAnchor uri={row.result.locator ? `${row.result.uri}#${row.result.locator}` : row.result.uri} className="k-link">
         {en ? "Open dataset" : "Abrir conjunto de datos"}</FamilyAnchor> : <>
-        <span className="help">{row.code === "table_unavailable" ? (en ? "Could not prepare the project table." : "No se pudo preparar la tabla del proyecto.")
+        <span className="h-sub">{row.code === "table_unavailable" ? (en ? "Could not prepare the project table." : "No se pudo preparar la tabla del proyecto.")
           : row.status === "pending" ? (en ? "Creation pending." : "Pendiente de creación.")
           : (en ? "Could not confirm the dataset." : "No se pudo confirmar el conjunto de datos.")}</span>
-        {row.retryable !== false && <button type="button" className="btn btn-sm" disabled={busy}
+        {row.retryable !== false && <button type="button" className="h-btn" disabled={busy}
           onClick={() => submit(`/api/family/dataset-exports/${encodeURIComponent(row.request_id)}/retry`, {})}>{en ? "Retry" : "Reintentar"}</button>}
       </>}
-      <time className="help" dateTime={row.exported_at || row.movement_revision}>{new Date(row.exported_at || row.movement_revision).toLocaleString(en ? "en-GB" : "es-ES")}</time>
+      <time className="h-sub" dateTime={row.exported_at || row.movement_revision}>{new Date(row.exported_at || row.movement_revision).toLocaleString(en ? "en-GB" : "es-ES")}</time>
     </div>)}
     {show && <div>
-      {!projects && !error && <p className="help" role="status">{en ? "Loading projects…" : "Cargando proyectos…"}</p>}
-      {projects?.length === 0 && <p className="help">{en ? "Create an active personal project to receive the table." : "Crea un proyecto personal activo para recibir la tabla."}</p>}
+      {!projects && !error && <p className="h-sub" role="status">{en ? "Loading projects…" : "Cargando proyectos…"}</p>}
+      {projects?.length === 0 && <p className="h-sub">{en ? "Create an active personal project to receive the table." : "Crea un proyecto personal activo para recibir la tabla."}</p>}
       {projects?.length > 0 && <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
         event.preventDefault();
         if (current) void submit(path, { project: current.project });
       }}>
         <Field label={en ? "Project" : "Proyecto"} className="min-w-0 flex-1">
-          <select className="field" value={selected} onChange={(event) => setSelected(event.target.value)} disabled={busy} required>
+          <select className="h-sel" value={selected} onChange={(event) => setSelected(event.target.value)} disabled={busy} required>
             <option value="">{en ? "Choose project" : "Elige un proyecto"}</option>
             {projects.map(({ project, name }) => <option key={project.uri} value={project.uri}>{name}</option>)}
           </select>
         </Field>
-        <button className="btn btn-primary" disabled={busy || !current}>{submitLabel}</button>
+        <button className="h-btn h-btn-1" disabled={busy || !current}>{submitLabel}</button>
       </form>}
-      {!busy && <button className="btn-link mt-2" type="button" onClick={() => { setShow(false); setError(null); }}>{en ? "Close" : "Cerrar"}</button>}
+      {!busy && <button className="k-link mt-2" type="button" onClick={() => { setShow(false); setError(null); }}>{en ? "Close" : "Cerrar"}</button>}
     </div>}
-    {busy && <p className="help" role="status">{en ? "Sending table…" : "Enviando tabla…"}</p>}
+    {busy && <p className="h-sub" role="status">{en ? "Sending table…" : "Enviando tabla…"}</p>}
     {error && <p className="expense" role="alert">
       {error === "projects" ? (en ? "Could not load projects." : "No se pudieron cargar los proyectos.")
         : error === "history" ? (en ? "Could not load deliveries." : "No se pudieron cargar los envíos.")
         : (en ? "Could not send this revision." : "No se pudo enviar esta revisión.")}
-      {error !== "send" && <> <button className="btn-link" type="button" onClick={() => { setError(null); void (error === "projects" ? getProjects() : refresh()); }}>{en ? "Retry" : "Reintentar"}</button></>}
+      {error !== "send" && <> <button className="k-link" type="button" onClick={() => { setError(null); void (error === "projects" ? getProjects() : refresh()); }}>{en ? "Retry" : "Reintentar"}</button></>}
     </p>}
   </section>;
 }
