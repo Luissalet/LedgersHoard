@@ -12,7 +12,10 @@
 .h :where(b, strong) { font-weight: 600; }
 .h :where(h3, h4) { font-size: var(--hoard-f1); line-height: 18px; font-weight: 500; }
 .h mark { background: var(--hoard-acento-velo); color: inherit; border-radius: 2px; padding: 0 1px; }
-.h summary { cursor: pointer; }
+.h summary { cursor: pointer; list-style: none; }
+.h summary::-webkit-details-marker { display: none; }
+.h summary:not(.h-btn)::before { content: ""; display: inline-block; vertical-align: 2px; width: 5px; height: 5px; margin: 0 9px 0 3px; border: solid var(--hoard-tinta-3); border-width: 0 1.4px 1.4px 0; transform: rotate(-45deg); transition: transform var(--hoard-t2) var(--hoard-curva); }
+.h details[open] > summary:not(.h-btn)::before { transform: rotate(45deg); }
 .k-mono { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 11.5px; line-height: 17px; overflow-wrap: anywhere; }
 .k-ic { flex: none; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 .k-t2, .h-sub.k-t2 { color: var(--hoard-tinta-2); }
