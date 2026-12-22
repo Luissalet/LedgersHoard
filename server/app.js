@@ -22,7 +22,7 @@ import { installCategoryRuleRoutes } from "./category-rule-tools.js";
 import { linkPaymentDocument, publishMovementDocument, searchFamilyDocuments } from "./family-documents.js";
 import { installTxRelated } from "./related.js";
 import { installFamilyMaterials } from "./family-materials.js";
-import { agendaItems, upcomingFinances } from "./agenda.js";
+import { agendaItems, changeAgenda, upcomingFinances } from "./agenda.js";
 import { mailSource } from "./mail-source.js";
 import { PAYMENT_SUBJECT_TERMS } from "./mail-engine.js";
 import { installCashRoutes, shortfallItems } from "./cash.js";
@@ -100,7 +100,7 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   } }).install(app);
   // the family agenda (the hub's Today view and calendar), answered with this app's own token; before the catch-alls below
   app.get("/api/agenda/upcoming", (req, res) => res.json(upcomingFinances(req.query)));
-  family.installAgenda(app, async (from, to, sphere) => [...agendaItems(from, to, sphere), ...(await shortfallItems(from, to))]);
+  family.installAgenda(app, async (from, to, sphere) => [...agendaItems(from, to, sphere), ...(await shortfallItems(from, to))], { change: changeAgenda });
   const DIST = path.join(ROOT, "dist");
   if (serveStatic) installSpa(app, DIST, { express }); // also answers a JSON 404 for unknown /api routes
   else app.all(/^\/api(\/.*)?$/, (req, res) => res.status(404).json({ error: "Not found.", code: "not_found" }));

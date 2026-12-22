@@ -303,6 +303,13 @@ export function markPaid(id, { date = null, entry_id = null } = {}) {
   return getReceivable(current.id);
 }
 
+/** Back to pending: it was marked as collected by mistake. The payments linked to it stay. */
+export function reopenReceivable(id) {
+  const current = getReceivable(id) || fail("No existe esa factura.", 404);
+  if (current.status === "paid") db().prepare("UPDATE receivables SET status = 'pending', paid_date = NULL, paid_entry_id = NULL, updated_at = ? WHERE id = ?").run(now(), id);
+  return getReceivable(id);
+}
+
 function finishPayment(id, date, entryId = null) {
   db().prepare("UPDATE receivables SET status = 'paid', paid_date = ?, paid_entry_id = ?, updated_at = ? WHERE id = ?")
     .run(date, entryId, now(), id);
