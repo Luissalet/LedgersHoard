@@ -29,6 +29,18 @@ function byCategoryRaw(from, to) {
   return new Map(rows.map((r) => [r.category_id, r]));
 }
 
+/** What was left of the earlier months, for the categories whose budget goes on: { category id: cents }. Overspending a month takes nothing from the next. */
+function carriedInto(month, categories) {
+  const going = categories.filter((c) => c.kind === "expense" && c.monthly_budget != null && c.rollover_from && c.rollover_from < month);
+  if (!going.length) return new Map();
+  const since = going.reduce((m, c) => (c.rollover_from < m ? c.rollover_from : m), month);
+  const spent = new Map(db().prepare(
+    `SELECT category_id || ' ' || substr(date, 1, 7) AS key, SUM(-amount_cents) AS cents FROM entries
+     WHERE amount_cents < 0 AND transfer_id IS NULL AND category_id IS NOT NULL AND date >= ? AND date < ? GROUP BY key`,
+  ).all(`${since}-01`, `${month}-01`).map((r) => [r.key, r.cents]));
+  return new Map(going.map((c) => [c.id, monthsBetween(c.rollover_from, addMonths(month, -1)).reduce((left, m) => Math.max(0, left + c.monthly_budget - (spent.get(`${c.id} ${m}`) || 0)), 0)]));
+}
+
 /**
  * Category lines for a month: every active category (plus archived ones with
  * movements) with spent, earned, budget, remaining, pct and over flag.
@@ -38,17 +50,20 @@ export function categoryLines(month) {
   const { from, to } = monthRange(month);
   const raw = byCategoryRaw(from, to);
   const lines = [];
-  for (const c of listCategories()) {
+  const all = listCategories();
+  const carry = carriedInto(month, all);
+  for (const c of all) {
     const r = raw.get(c.id);
     if (c.archived && !r) continue;
     const spent = r?.spent || 0;
     const earned = r?.earned || 0;
-    const budget = c.kind === "expense" ? c.monthly_budget : null;
+    const carried = carry.get(c.id) || 0;
+    const budget = c.kind !== "expense" || c.monthly_budget == null ? null : c.monthly_budget + carried;
     const remaining = budget == null ? null : budget - spent;
     const pct = budget ? Math.round((spent / budget) * 100) : null;
     lines.push({
       id: c.id, name: c.name, kind: c.kind, parent_id: c.parent_id, color: c.color, archived: c.archived,
-      spent, earned, count: r?.count || 0, budget, remaining, pct, over: budget != null && spent > budget,
+      spent, earned, count: r?.count || 0, budget, ...(carried ? { carried } : {}), remaining, pct, over: budget != null && spent > budget,
     });
   }
   const none = raw.get("");
@@ -92,7 +107,7 @@ export function budgetStatus(month = thisMonth()) {
   else verdict = `${month}: dentro de presupuesto, gastado ${formatCents(totalSpent)} de ${formatCents(totalBudget)} (queda ${formatCents(totalBudget - totalSpent)}).`;
   return {
     month,
-    categories: lines.map(({ id, name, budget, spent, remaining, pct, over }) => ({ id, name, category: name, budget, spent, remaining, left: remaining, pct, over })),
+    categories: lines.map(({ id, name, budget, carried = 0, spent, remaining, pct, over }) => ({ id, name, category: name, budget, carried, spent, remaining, left: remaining, pct, over })),
     total_budget: totalBudget,
     total_spent: totalSpent,
     total_remaining: totalBudget - totalSpent,

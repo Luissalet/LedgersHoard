@@ -356,6 +356,18 @@
     },
     "news": [
       {
+        "id": "budget-rollover",
+        "since": "2026-12-22",
+        "says": {
+          "es": "Lo que sobra de un presupuesto puede pasar al mes siguiente",
+          "en": "What is left of a budget can go on to the next month"
+        },
+        "try": {
+          "open": "/#/categorias"
+        },
+        "words": "presupuesto sobra sobrante acumular mes siguiente categoría"
+      },
+      {
         "id": "cash-line",
         "since": "2026-12-22",
         "says": {

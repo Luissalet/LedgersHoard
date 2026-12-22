@@ -278,12 +278,14 @@ export const TOOLS = [
     z.object({
       name: z.string().trim().min(1).max(80), new_name: z.string().trim().min(1).max(80).optional(), kind: z.enum(["expense", "income"]).optional(),
       monthly_budget: amountField.nullable().optional(), color: z.string().max(20).nullable().optional(), parent: z.string().nullable().optional(), archived: z.boolean().optional(),
+      rollover: z.boolean().optional().describe("What is left of the budget goes on to the next month"),
     }), { idempotentHint: true },
     (a) => {
       const patch = {};
       if (a.kind) patch.kind = a.kind;
       if (a.color !== undefined) patch.color = a.color;
       if (a.archived !== undefined) patch.archived = a.archived;
+      if (a.rollover !== undefined) patch.rollover = a.rollover;
       if (a.monthly_budget !== undefined) patch.monthly_budget = a.monthly_budget === null ? null : Math.abs(parseAmountOrFail(a.monthly_budget));
       if (a.parent !== undefined) patch.parent_id = a.parent === null ? null : resolveCategoryOrFail(a.parent).id;
       const { category, candidates } = categories.resolveCategory(a.name);
@@ -293,12 +295,14 @@ export const TOOLS = [
     }),
 
   tool("set_budget",
-    'Set the monthly budget of an expense category (null removes it).\nSet the monthly budget of an expense category (category name or id, amount as text like "250" or "250,00"; null removes it). Returns the category and the current month status.\nSinónimos: presupuesto, límite mensual, poner presupuesto, tope de gasto, quiero gastar como máximo',
-    z.object({ category: z.string().min(1), amount: amountField.nullable() }), { idempotentHint: true },
-    ({ category, amount }) => {
+    'Set the monthly budget of an expense category (null removes it).\nSet the monthly budget of an expense category (category name or id, amount as text like "250" or "250,00"; null removes it). rollover: what is left goes on to the next month (or stops doing it). Returns the category and the current month status, with what it carries.\nSinónimos: pasar lo que sobra al mes siguiente, presupuesto, límite mensual, poner presupuesto, tope de gasto, quiero gastar como máximo',
+    z.object({ category: z.string().min(1), amount: amountField.nullable().optional(), rollover: z.boolean().optional() }), { idempotentHint: true },
+    ({ category, amount, rollover }) => {
       const cat = resolveCategoryOrFail(category, { kind: "expense" });
       if (cat.kind !== "expense") fail("Solo las categorías de gasto tienen presupuesto.");
-      const updated = categories.updateCategory(cat.id, { monthly_budget: amount === null ? null : Math.abs(parseAmountOrFail(amount)) });
+      if (amount === undefined && rollover === undefined) fail("Falta el importe, o decir si lo que sobra pasa al mes siguiente (rollover).");
+      const updated = categories.updateCategory(cat.id, {
+        ...(amount === undefined ? {} : { monthly_budget: amount === null ? null : Math.abs(parseAmountOrFail(amount)) }), ...(rollover === undefined ? {} : { rollover }) });
       const status = reports.budgetStatus(thisMonth()).categories.find((c) => c.id === cat.id);
       return { category: updated, status };
     }),

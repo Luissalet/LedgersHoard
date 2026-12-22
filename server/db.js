@@ -399,6 +399,8 @@ const MIGRATIONS = [
   );
   CREATE INDEX IF NOT EXISTS category_rules_key ON category_rules(pattern_key);
   `,
+  // the month since which what is left of a budget goes on to the next one; NULL: every month starts anew
+  (raw) => { if (!raw.prepare("PRAGMA table_info(categories)").all().some((c) => c.name === "rollover_from")) raw.exec("ALTER TABLE categories ADD COLUMN rollover_from TEXT NULL"); },
 ];
 
 /** The migration that re-keys the merchants (its number is what the tests replay). */

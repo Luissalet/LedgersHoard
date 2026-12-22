@@ -75,6 +75,16 @@ test("a bill filed in Kafka is told once, by its paper", async (t) => {
   assert.ok(!agendaItems(day(0), day(30)).some((i) => i.id.startsWith("ledger:bill:")));
 });
 
+test("the amount that was only in the attachment comes from the paper Kafka has read", async (t) => {
+  const s = await setup(t);
+  await s.scan(bill());
+  assert.equal((await s.run("mail_bills")).bills[0].amount_cents, null);
+  setFamilyApi({ call: async () => ({ ok: true, result: { deadlines: [{ id: "dl_1", kind: "payment", title: "Pago de Imprenta Dosmares", date: day(19), amount: 145.2, doc_id: "d_1", document: { issuer: "Imprenta Dosmares" } }] } }) });
+  await cashLine({ days: 30, papers: "fresh" });
+  assert.equal((await s.run("mail_bills")).bills[0].amount_cents, 14520);
+  assert.deepEqual((await cashLine({ days: 30 })).events.map((e) => [e.kind, e.amount_cents]), [["paper", -14520]]);
+});
+
 test("a client who asks for my invoice is not a charge", async (t) => {
   const s = await setup(t);
   const out = await s.scan(mail("client", "Núria Vidal <nuria.vidal@editorialcarabo.example>", "Tu factura del anticipo",

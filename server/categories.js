@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db, uid, now, transaction } from "./db.js";
+import { thisMonth } from "./dates.js";
 
 export const CATEGORY_KINDS = ["expense", "income"];
 
@@ -10,6 +11,7 @@ const categoryShape = {
   monthly_budget: z.number().int().nonnegative().nullable(),
   color: z.string().trim().max(20).nullable(),
   archived: z.boolean(),
+  rollover: z.boolean(),
 };
 export const categoryInput = z.object({
   ...categoryShape,
@@ -18,6 +20,7 @@ export const categoryInput = z.object({
   monthly_budget: categoryShape.monthly_budget.default(null),
   color: categoryShape.color.default(null),
   archived: categoryShape.archived.default(false),
+  rollover: categoryShape.rollover.default(false),
 });
 // .partial() would keep the defaults above, so patches use the bare shape.
 export const categoryPatch = z.object(categoryShape).partial();
@@ -37,7 +40,7 @@ export const DEFAULT_CATEGORIES = [
   ["Otros ingresos", "income", "#4b8a6a"],
 ];
 
-const row = (r) => (r ? { ...r, archived: !!r.archived } : null);
+const row = (r) => (r ? { ...r, archived: !!r.archived, rollover: !!r.rollover_from } : null);
 
 export function seedCategories() {
   const count = db().prepare("SELECT COUNT(*) AS n FROM categories").get().n;
@@ -94,8 +97,8 @@ export function createCategory(input) {
   if (data.parent_id && !getCategory(data.parent_id)) throw Object.assign(new Error("La categoría padre no existe."), { status: 400 });
   const id = uid();
   db().prepare(
-    "INSERT INTO categories (id, name, kind, parent_id, monthly_budget, color, archived, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-  ).run(id, data.name, data.kind, data.parent_id, data.monthly_budget, data.color, data.archived ? 1 : 0, now());
+    "INSERT INTO categories (id, name, kind, parent_id, monthly_budget, color, archived, rollover_from, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(id, data.name, data.kind, data.parent_id, data.monthly_budget, data.color, data.archived ? 1 : 0, data.rollover ? thisMonth() : null, now());
   return getCategory(id);
 }
 
@@ -110,9 +113,10 @@ export function updateCategory(id, patch) {
   if (data.parent_id === id) throw Object.assign(new Error("Una categoría no puede ser su propio padre."), { status: 400 });
   if (data.parent_id && !getCategory(data.parent_id)) throw Object.assign(new Error("La categoría padre no existe."), { status: 400 });
   const next = { ...current, ...data };
+  const since = next.rollover ? current.rollover_from || thisMonth() : null;
   db().prepare(
-    "UPDATE categories SET name = ?, kind = ?, parent_id = ?, monthly_budget = ?, color = ?, archived = ? WHERE id = ?",
-  ).run(next.name, next.kind, next.parent_id, next.monthly_budget, next.color, next.archived ? 1 : 0, id);
+    "UPDATE categories SET name = ?, kind = ?, parent_id = ?, monthly_budget = ?, color = ?, archived = ?, rollover_from = ? WHERE id = ?",
+  ).run(next.name, next.kind, next.parent_id, next.monthly_budget, next.color, next.archived ? 1 : 0, since, id);
   return getCategory(id);
 }
 

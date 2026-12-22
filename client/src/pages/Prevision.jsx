@@ -129,7 +129,7 @@ export default function Prevision() {
       {cash && !cash.accounts.length && <Empty text="Hace falta una cuenta" action={<a href="#/cuentas" className="h-btn h-btn-1">Crear cuenta</a>} />}
       {cash?.accounts.length > 0 && <>
         <div className="k-cifras">
-          <button type="button" onClick={() => setDay("")}><span>Hoy</span><b>{money(cash.start_cents)}</b></button>
+          <button type="button" onClick={() => setDay(cash.today)}><span>Hoy</span><b>{money(cash.start_cents)}</b></button>
           <button type="button" onClick={() => setDay(cash.lowest.date)}><span>Lo más bajo, el {dateShort(cash.lowest.date)}</span><b className={cash.lowest.cents < cash.cushion_cents ? "k-malo" : ""}>{money(cash.lowest.cents)}</b></button>
           <div><span>El {dateShort(cash.to)}</span><b>{money(cash.end_cents)}</b></div>
           {cash.daily_cents > 0 && <div><span>Gasto de cada día</span><b>{money(cash.daily_cents)}</b></div>}

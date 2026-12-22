@@ -30,7 +30,7 @@ export function BudgetBars({ lines, symbol, month }) {
               <i className="k-punto" data-look="data" style={{ background: l.color || "var(--hoard-tinta-off)" }} />
               <span className="k-corta" translate={l.id ? "no" : undefined}>{l.name}</span>
               <span className={`num ${l.over ? "k-malo" : ""}`}>{formatCents(l.spent, symbol)}</span>
-              <span className="num k-t3 k-cat-de">{l.budget != null ? (l.over ? `${formatCents(l.spent - l.budget, symbol)} de más` : `quedan ${formatCents(l.remaining, symbol)}`) : ""}</span>
+              <span className="num k-t3 k-cat-de" title={l.carried ? `Con ${formatCents(l.carried, symbol)} de meses anteriores` : undefined}>{l.budget != null ? (l.over ? `${formatCents(l.spent - l.budget, symbol)} de más` : `quedan ${formatCents(l.remaining, symbol)}`) : ""}</span>
               {l.budget != null ? (
                 <span className={`k-gasto ${l.over ? "k-pasa" : ""}`} role="meter" aria-valuemin="0" aria-valuemax={l.budget} aria-valuenow={l.spent} aria-label={`${l.name}: ${l.pct} % del presupuesto`}>
                   <span style={{ width: `${share * 100}%` }} />{passed !== null && <i style={{ left: `${passed * 100}%` }} />}
@@ -163,7 +163,7 @@ export default function Resumen() {
           <Section title="Lo último" aside={<a href={listOf(inMonth(month))} className="h-btn h-btn-0 h-btn-s">Ver todos</a>}>
             {recent.length ? <ul>{recent.map((e) => (
               <li key={e.id} data-hoard-thing={`hoard://ledger/tx/${e.id}`} data-hoard-type="expense" data-hoard-title={e.counterparty || "Movimiento"}>
-                <a className="h-fila k-par" href={`#/movimientos?tx=${encodeURIComponent(e.id)}`}><span className="num k-dia">{dateShort(e.date)}</span><span className="h-crece" data-look="data" translate={e.counterparty ? "no" : undefined}>{e.counterparty || "Sin concepto"}</span>
+                <a className="h-fila k-par" href={`#/movimientos?tx=${encodeURIComponent(e.id)}`}><span className="num k-dia">{dateShort(e.date)}</span><span className="h-crece" data-look="content" translate={e.counterparty ? "no" : undefined}>{e.counterparty || "Sin concepto"}</span>
                   <span className={`num ${e.amount_cents > 0 && !e.transfer_id ? "income" : ""}`}>{formatCents(e.amount_cents, symbol)}</span></a></li>))}</ul>
               : <Empty text="Todavía no hay movimientos este mes" />}
           </Section>

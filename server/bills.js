@@ -1,6 +1,6 @@
 // Bills a mail asks to pay and nobody has charged yet: «Factura F-0918, por transferencia, antes del 10 de enero». They are
 // not movements. Each one waits with its day, counts in the cash line, and closes by itself when a movement pays it.
-import { db } from "./db.js";
+import { db, getSetting } from "./db.js";
 import { addDays, daysBetween, today as todayLocal } from "./dates.js";
 import { merchantMatches } from "./mail-match.js";
 
@@ -43,7 +43,11 @@ export function settleBills() {
     const { duplicate_of: _of, duplicate_reason: _why, ...facts } = bill.facts;
     save(bill, { state: UNPAID, entry_id: null, facts });
   }
-  for (const bill of all("state = ?", UNPAID)) {
+  const papers = getSetting("cash.papers", null)?.items || [];
+  for (let bill of all("state = ?", UNPAID)) {
+    // the amount was in the attachment and Kafka has read it
+    const paper = bill.facts.amount_cents == null && papers.find((p) => Math.abs(daysBetween(p.date, bill.facts.due_date)) <= 3 && [p.issuer, p.title].some((n) => n && merchantMatches(bill.facts.merchant, n)));
+    if (paper) bill = completeBill(bill, { amount_cents: paper.amount_cents, currency: paper.currency });
     const entry = paymentOf(bill);
     if (entry) save(bill, { state: "duplicate", entry_id: entry.id, facts: { ...bill.facts, duplicate_of: entry.id, duplicate_reason: "pagada" } });
   }

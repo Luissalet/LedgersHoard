@@ -9,12 +9,12 @@ import { formatCents, centsToText, dateShort, monthEnd, parseAmount, thisMonth, 
 import { useCopilotContext } from "../copilot-hooks.js";
 
 /** The budget of a row, written in place: Enter or leaving the field saves it, Escape gives it up. */
-function BudgetCell({ category, onSave, symbol }) {
+function BudgetCell({ category, carried = 0, onSave, symbol }) {
   const [text, setText] = useState(null);
   const saved = category.monthly_budget == null ? "" : centsToText(category.monthly_budget);
   useCopilotContext(() => ({ editors: text === null ? [] : [{ kind: "category-budget", object_id: category.id, dirty: text !== saved, fields: { monthly_budget: text } }] }));
   if (category.kind !== "expense") return null;
-  if (text === null) return <button type="button" className={`k-celda num ${saved ? "" : "k-t3"}`} onClick={() => setText(saved)} aria-label={`Presupuesto de ${category.name}`}>{saved ? formatCents(category.monthly_budget, symbol) : "Poner"}</button>;
+  if (text === null) return <button type="button" className={`k-celda num ${saved ? "" : "k-t3"}`} onClick={() => setText(saved)} aria-label={`Presupuesto de ${category.name}`}>{carried > 0 && saved && <span className="k-t3" style={{ marginRight: 6 }} title="Lo que sobró de meses anteriores">{`+${formatCents(carried, symbol)}`}</span>}{saved ? formatCents(category.monthly_budget, symbol) : "Poner"}</button>;
   const commit = async () => {
     const value = text.trim() === "" ? null : Math.abs(parseAmount(text) ?? NaN);
     if (Number.isNaN(value)) return;
@@ -137,9 +137,10 @@ export default function Categorias() {
     !own && { key: "kind", label: "Tipo", type: "select", options: Object.entries(KINDS), also: () => ({ parent_id: "" }) },
     { key: "parent_id", label: "Dentro de", type: "select", options: (f) => [["", "Ninguna"], ...categories.filter((c) => c.kind === f.kind && !c.parent_id && !c.archived && c.id !== own).map((c) => [c.id, c.name, true])] },
     { key: "monthly_budget", label: "Presupuesto", type: "amount", place: "budget", when: (f) => f.kind === "expense" },
+    { key: "rollover", label: "Pasar lo que sobre", type: "check", when: (f) => f.kind === "expense" && !!String(f.monthly_budget ?? "").trim() },
     { key: "color", label: "Color", type: "color" },
   ];
-  const formOf = (c) => ({ name: c.name, kind: c.kind, parent_id: c.parent_id || "", monthly_budget: c.monthly_budget == null ? "" : centsToText(c.monthly_budget), color: c.color || "#8a8a86" });
+  const formOf = (c) => ({ name: c.name, kind: c.kind, parent_id: c.parent_id || "", monthly_budget: c.monthly_budget == null ? "" : centsToText(c.monthly_budget), rollover: !!c.rollover, color: c.color || "#8a8a86" });
   const payload = (values) => {
     const out = { ...values };
     if ("parent_id" in out) out.parent_id = out.parent_id || null;
@@ -180,12 +181,12 @@ export default function Categorias() {
         columns={[
           { key: "name", name: "Categoría", own: true, cell: (c) => <span className="k-corta k-con-punto" style={c.child ? { paddingLeft: 18 } : undefined}><i className="k-punto" data-look="data" style={{ background: c.color || "var(--hoard-tinta-off)" }} /><span translate="no">{c.name}</span></span> },
           { key: "month", name: "Este mes", cls: "h-num num", width: 140, narrow: 96, cell: (c) => (amount(c) ? <span className={spent.get(c.id)?.over ? "k-malo" : ""}>{formatCents(amount(c), symbol)}</span> : "") },
-          { key: "budget", name: "Presupuesto", cls: "h-num", width: 150, narrow: 110, cell: (c) => <BudgetCell category={c} onSave={update} symbol={symbol} /> },
+          { key: "budget", name: "Presupuesto", cls: "h-num", width: 170, narrow: 110, cell: (c) => <BudgetCell category={c} carried={spent.get(c.id)?.carried} onSave={update} symbol={symbol} /> },
           { key: "bar", name: "", cls: "k-dk", width: 180, cell: (c) => { const l = spent.get(c.id); return l?.budget ? <span className={`k-gasto ${l.over ? "k-pasa" : ""}`} style={{ display: "block" }}><span style={{ width: `${Math.min(100, (l.spent / l.budget) * 100)}%` }} /></span> : null; } },
         ]} />
       <div className="k-hoja-n"><CategoryRules categories={categories} notify={notify} refresh={refresh} /></div>
       <Modal open={creating} title="Nueva categoría" onClose={() => setCreating(false)}>
-        <RecordForm initial={{ name: "", kind: "expense", parent_id: "", monthly_budget: "", color: "#8a5a19" }} fields={fields()} editor={{ kind: "category-new" }} busy={busy} submit="Crear" onCancel={() => setCreating(false)} onSave={create} />
+        <RecordForm initial={{ name: "", kind: "expense", parent_id: "", monthly_budget: "", rollover: false, color: "#8a5a19" }} fields={fields()} editor={{ kind: "category-new" }} busy={busy} submit="Crear" onCancel={() => setCreating(false)} onSave={create} />
       </Modal>
     </Page>
   );
