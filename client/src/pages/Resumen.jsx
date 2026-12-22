@@ -1,3 +1,4 @@
+import AskMoney from "../components/AskMoney.jsx";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../context.js";
@@ -60,9 +61,9 @@ const KINDS = { noted: "Ya apuntado", receivable: "Factura pendiente", subscript
 function ForecastLines({ forecast, symbol }) {
   const sym = forecast.currency === "EUR" ? symbol : forecast.currency;
   return (
-    <Section title={forecast.past ? "Saldo al cierre" : "Hasta fin de mes"} aside={<b className={`num ${forecast.projected_end_cents < 0 ? "k-malo" : ""}`}>{formatCents(forecast.projected_end_cents, sym)}</b>}>
+    <Section title={forecast.past ? "Saldo al cierre" : "Hasta fin de mes"} aside={forecast.projected_end_cents !== null && <b className={`num ${forecast.projected_end_cents < 0 ? "k-malo" : ""}`}>{formatCents(forecast.projected_end_cents, sym)}</b>}>
       {!forecast.past && <ul>
-        <li className="h-dato k-par"><span>Hay ahora</span><span className="num">{formatCents(forecast.today_balance_cents, sym)}</span></li>
+        {forecast.today_balance_cents !== null && <li className="h-dato k-par"><span>Hay ahora</span><span className="num">{formatCents(forecast.today_balance_cents, sym)}</span></li>}
         {forecast.lines.map((l, i) => (
           <li key={`${l.source}-${l.date}-${i}`} className="h-dato k-par">
             <span><span className="num k-dia">{l.kind === "variable" ? "" : dateShort(l.date)}</span>{l.path ? <a className="k-link" href={l.path} translate="no">{l.label}</a> : l.kind === "variable" ? KINDS.variable : <span translate="no">{l.label}</span>}
@@ -111,7 +112,7 @@ export function CompareCard({ data, symbol }) {
 const readMonth = () => { const m = new URLSearchParams(window.location.hash.split("?")[1] || "").get("month"); return /^\d{4}-\d{2}$/.test(m || "") ? m : thisMonth(); };
 
 export default function Resumen() {
-  const { settings, accounts } = useApp();
+  const { settings, accounts, asked } = useApp();
   const symbol = settings?.currency_symbol || "€";
   const [month, setMonthState] = useState(readMonth);
   const [data, setData] = useState({});
@@ -141,20 +142,22 @@ export default function Resumen() {
   useEffect(() => { let alive = true; if (month === thisMonth()) api.cash.line({ days: 30 }).then((c) => alive && setCash(c)).catch(() => {}); else setCash(null); return () => { alive = false; }; }, [month, tick]);
   const { summary, recent = [], mail, forecast, compare } = data;
   const active = accounts.filter((a) => !a.archived);
+  const unsaid = (a) => !!asked?.accounts.some((x) => x.id === a.id);       // nobody has said how much there is
   const unit = (currency) => (currency === "EUR" ? symbol : currency);
   const side = <SideGroup title="Cuentas" action={<a className="h-btn h-btn-0 h-btn-i h-btn-s" href="#/cuentas" aria-label="Ver las cuentas" title="Ver las cuentas"><Icon16 n="sigue" size={13} /></a>}>
-    {active.map((a) => <SideRow key={a.id} own href={listOf({ from: "", account: a.id })} n={formatCents(a.balance, unit(a.currency))} alert={a.balance < 0 && a.type !== "card"}>{a.name}</SideRow>)}</SideGroup>;
+    {active.map((a) => <SideRow key={a.id} own href={listOf({ from: "", account: a.id })} n={unsaid(a) ? "sin saldo" : formatCents(a.balance, unit(a.currency))} alert={a.balance < 0 && a.type !== "card" && !unsaid(a)}>{a.name}</SideRow>)}</SideGroup>;
 
   return (
     <Page title="Resumen" side={side} wide notice={cash?.missing_cents > 0 && <div className="h-aviso" role="status"><span className="h-crece num">{cash.short_from === cash.today ? "Ya faltan" : `El ${dateShort(cash.short_from)} faltan`} {formatCents(cash.missing_cents, unit(cash.currency))}</span><a className="h-btn h-btn-0 h-btn-s" href="#/prevision">Ver</a></div>} tools={<MonthPicker value={month} onChange={setMonth} />}
       actions={<button type="button" className="h-btn h-btn-1" aria-label="Apuntar" onClick={() => write("gasto")} disabled={!active.length}><Icon16 n="mas" /><span className="k-no-m">Apuntar</span></button>}>
       {error && <p className="h-error" role="alert">{error} <button type="button" className="k-link" onClick={() => setTick((t) => t + 1)}>Reintentar</button></p>}
       {!active.length && <Empty text="Empieza por una cuenta" action={<a href="#/cuentas" className="h-btn h-btn-1">Crear cuenta</a>} />}
+      {cash?.asked && <AskMoney cash={cash} onSaved={() => setTick((n) => n + 1)} />}
       {summary && (
         <div className="k-cifras">
           <a href={listOf(inMonth(month))}><span>Gastos</span><b>{formatCents(summary.expense, symbol)}</b></a>
           <div><span>Ingresos</span><b className="income">{formatCents(summary.income, symbol)}</b></div>
-          <div><span>{summary.net < 0 ? "Falta" : "Queda"}</span><b className={summary.net < 0 ? "k-malo" : ""}>{formatCents(Math.abs(summary.net), symbol)}</b></div>
+          {!asked && <div><span>{summary.net < 0 ? "Falta" : "Queda"}</span><b className={summary.net < 0 ? "k-malo" : ""}>{formatCents(Math.abs(summary.net), symbol)}</b></div>}
           {summary.budget.total > 0 && <div><span>Del presupuesto</span><b>{Math.round((summary.budget.spent / summary.budget.total) * 100)} %</b></div>}
           {mail?.count > 0 && <a href="#/correo"><span>Leído del correo</span><b>{formatCents(mail.spent_cents, symbol)}</b></a>}
         </div>

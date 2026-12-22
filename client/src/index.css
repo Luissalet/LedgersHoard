@@ -362,3 +362,10 @@
 .k-espera .k-prop-bar { border: 0; background: none; padding: 9px 0 6px; }
 .k-espera .k-prop { margin: 0 0 6px; }
 .k-espera kbd { display: none; }
+
+/* what is known while a balance or the month's income is missing, with the field that gives it */
+.k-saber { display: grid; gap: 10px; padding: 12px 14px; margin-bottom: 16px; border: 1px solid var(--hoard-linea); border-radius: var(--hoard-r2); background: var(--hoard-pozo); }
+.k-saber form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.k-saber label { display: inline-flex; align-items: center; gap: 8px; }
+.k-saber .h-campo { width: 120px; }
+.k-saber .k-dia-c { width: 56px; }

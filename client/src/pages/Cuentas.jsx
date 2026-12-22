@@ -18,7 +18,7 @@ const blank = { name: "", type: "bank", currency: "EUR", opening_balance: "0" };
 const formOf = (a) => ({ name: a.name, type: a.type, currency: a.currency, opening_balance: centsToText(a.opening_balance) });
 
 export default function Cuentas() {
-  const { accounts, settings, refresh, notify } = useApp();
+  const { asked, accounts, settings, refresh, notify } = useApp();
   const symbol = settings?.currency_symbol || "€";
   const unit = (a) => (a.currency === "EUR" ? symbol : a.currency);
   const [creating, setCreating] = useState(false);
@@ -67,7 +67,7 @@ export default function Cuentas() {
           { key: "name", name: "Cuenta", own: true, cell: (a) => a.name },
           { key: "type", name: "Tipo", cls: "k-dk", width: 140, cell: (a) => ACCOUNT_TYPES[a.type] || a.type },
           { key: "opening", name: "Saldo inicial", cls: "k-dk h-num num", width: 150, cell: (a) => formatCents(a.opening_balance, unit(a)) },
-          { key: "balance", name: "Saldo", cls: "h-num num", width: 160, narrow: 130, cell: (a) => <b className={a.balance < 0 && a.type !== "card" ? "k-malo" : "k-t1"}>{formatCents(a.balance, unit(a))}</b> },
+          { key: "balance", name: "Saldo", cls: "h-num num", width: 160, narrow: 130, cell: (a) => asked?.accounts.some((x) => x.id === a.id) ? <a className="k-link" href="#/">Poner el saldo</a> : <b className={a.balance < 0 && a.type !== "card" ? "k-malo" : "k-t1"}>{formatCents(a.balance, unit(a))}</b> },
         ]} /> : <Empty text="Todavía no hay cuentas" action={<button type="button" className="h-btn" onClick={() => setCreating(true)}>Nueva cuenta</button>} />}
       <div className="k-hoja-n">
         <AccountBalanceSnapshot onClosingSaved={() => setClosingVersion((n) => n + 1)} />

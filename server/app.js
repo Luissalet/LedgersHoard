@@ -26,6 +26,7 @@ import { agendaItems, changeAgenda, upcomingFinances } from "./agenda.js";
 import { mailSource } from "./mail-source.js";
 import { PAYMENT_SUBJECT_TERMS } from "./mail-engine.js";
 import { installCashRoutes, shortfallItems } from "./cash.js";
+import { installKnownRoutes } from "./known.js";
 import { installUndoRoutes, undoable } from "./undo.js";
 import { createLedgerProposals } from "./family-proposals.js";
 import { installProposals } from "./hoard-commons/fam-proposals.js";
@@ -76,6 +77,7 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installFamilyRoutes(app);
   installSavingsRoutes(app);
   installCashRoutes(app);
+  installKnownRoutes(app);
   installPurchaseRoutes(app);
   installChargeRoutes(app);
   installStatementClosingRoutes(app);

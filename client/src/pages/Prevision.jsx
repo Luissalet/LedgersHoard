@@ -1,3 +1,4 @@
+import AskMoney from "../components/AskMoney.jsx";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../context.js";
@@ -127,14 +128,15 @@ export default function Prevision() {
       {failed && <p className="h-error" role="alert">No se pudo calcular: {failed} <button type="button" className="k-link" onClick={() => load()}>Reintentar</button></p>}
       {!cash && !failed && <span className="h-carga" role="status">Calculando</span>}
       {cash && !cash.accounts.length && <Empty text="Hace falta una cuenta" action={<a href="#/cuentas" className="h-btn h-btn-1">Crear cuenta</a>} />}
+      {cash?.accounts.length > 0 && cash.asked && <AskMoney cash={cash} onSaved={() => load()} />}
       {cash?.accounts.length > 0 && <>
-        <div className="k-cifras">
+        {!cash.asked && <><div className="k-cifras">
           <button type="button" onClick={() => setDay(cash.today)}><span>Hoy</span><b>{money(cash.start_cents)}</b></button>
           <button type="button" onClick={() => setDay(cash.lowest.date)}><span>Lo más bajo, el {dateShort(cash.lowest.date)}</span><b className={cash.lowest.cents < cash.cushion_cents ? "k-malo" : ""}>{money(cash.lowest.cents)}</b></button>
           <div><span>El {dateShort(cash.to)}</span><b>{money(cash.end_cents)}</b></div>
           {cash.daily_cents > 0 && <div><span>Gasto de cada día</span><b>{money(cash.daily_cents)}</b></div>}
         </div>
-        <CashChart cash={cash} unit={unit} day={day} onDay={(d) => setDay((now) => (now === d ? "" : d))} />
+        <CashChart cash={cash} unit={unit} day={day} onDay={(d) => setDay((now) => (now === d ? "" : d))} /></>}
         {short && <Section title="Cómo llegar">
           {cash.ways.length ? <ul className="k-lista">{cash.ways.map((w) => (
             <li key={`${w.kind}-${w.label}-${w.path}`} className="k-fila-c"><Icon16 n={w.kind === "claim" ? "factura" : "cambio"} /><span className="h-crece">{w.kind === "claim" ? "Cobrar lo atrasado de " : "Traer de "}<b translate="no">{w.label}</b></span><b className="num">{money(w.amount_cents)}</b>
@@ -145,7 +147,7 @@ export default function Prevision() {
           <li key={p.id} className="k-fila-c"><Icon16 n="documento" /><span className="h-crece"><FamilyAnchor uri={p.uri} className="k-link"><span translate="no">{p.title}</span></FamilyAnchor></span><span className="num">{money(p.amount_cents)}</span>
             <a className="h-btn h-btn-0 h-btn-s" href={`#/movimientos?tx=${encodeURIComponent(p.tx_id)}`}>Ver el pago</a><button type="button" className="h-btn h-btn-s" disabled={busy} onClick={() => closePaper(p)}>Cerrar en Kafka</button></li>))}</ul></Section>}
         <Section title={day ? (day === cash.today ? "Hoy" : `El ${dateShort(day)}`) : "Lo que viene"} aside={day && <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => setDay("")}>Verlo todo</button>}>
-          {events.length ? <table className="h-tabla k-viene"><thead><tr><th style={{ width: 84 }}>Día</th><th>Qué</th><th className="r" style={{ width: 116 }}>Importe</th><th className="r k-dk" style={{ width: 130 }}>Quedan</th></tr></thead>
+          {events.length ? <table className="h-tabla k-viene"><thead><tr><th style={{ width: 84 }}>Día</th><th>Qué</th><th className="r" style={{ width: 116 }}>Importe</th>{!cash.asked && <th className="r k-dk" style={{ width: 130 }}>Quedan</th>}</tr></thead>
             {groups.map(([month, list]) => <tbody key={month}>{!day && groups.length > 1 && <tr className="k-grupo-tr"><td colSpan={2}>{monthLabel(month)}</td><td className="r num">{money(list.reduce((s, e) => s + e.amount_cents, 0))}</td><td className="k-dk" /></tr>}
               {list.map((e, i) => (
                 <tr key={`${e.source}-${e.date}-${i}`} data-hoard-thing={e.uri} data-hoard-type={e.kind === "receivable" ? "expense" : "deadline"} data-hoard-title={e.title || e.label}>
@@ -153,11 +155,11 @@ export default function Prevision() {
                   <td><span className="k-corta k-con-punto"><Icon16 n={ICONS[e.kind]} className="k-t3" />{e.kind === "paper" ? <FamilyAnchor uri={e.uri} className="k-link"><span translate="no">{e.title}</span></FamilyAnchor> : e.path ? <a className="k-link" href={e.path} translate="no">{e.label}</a> : <span translate="no">{e.label}</span>}
                     {e.estimated && <span className="k-t3">más o menos</span>}{e.instead_of_cents && Math.abs(e.instead_of_cents - e.amount_cents) > 99 && <span className="k-t3">se esperaban {money(Math.abs(e.instead_of_cents))}</span>}</span></td>
                   <td className={`r num ${e.amount_cents > 0 ? "income" : ""}`}>{money(e.amount_cents)}</td>
-                  <td className={`r num k-dk ${(balance.get(e.date) ?? 0) < cash.cushion_cents ? "k-malo" : "k-t2"}`}>{list[i + 1]?.date === e.date ? "" : money(balance.get(e.date) ?? 0)}</td>
+                  {!cash.asked && <td className={`r num k-dk ${(balance.get(e.date) ?? 0) < cash.cushion_cents ? "k-malo" : "k-t2"}`}>{list[i + 1]?.date === e.date ? "" : money(balance.get(e.date) ?? 0)}</td>}
                 </tr>))}</tbody>)}
           </table> : <p className="k-t2">{day ? "Nada ese día, salvo el gasto corriente." : "Nada a la vista en estos días."}</p>}
         </Section>
-        <details className="k-bloque"><summary>Mes a mes, por cuenta</summary><div className="mt-3"><MonthTable scenario={scenario?.id || ""} scenarios={scenarios} symbol={symbol} version={version} /></div></details>
+        {!cash.asked && <details className="k-bloque"><summary>Mes a mes, por cuenta</summary><div className="mt-3"><MonthTable scenario={scenario?.id || ""} scenarios={scenarios} symbol={symbol} version={version} /></div></details>}
       </>}
       <Modal open={dialog === "counted" && !!cash} title="Colchón y cuentas" onClose={() => setDialog("")}>{cash && <Counted cash={cash} act={act} busy={busy} onClose={() => setDialog("")} />}</Modal>
       <Modal open={dialog === "new"} title="Nuevo escenario" onClose={() => setDialog("")}><form onSubmit={create}><Datum label="Nombre"><input className="h-campo" value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} placeholder="Mudanza" /></Datum>

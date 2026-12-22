@@ -10,6 +10,7 @@ The [README](../README.md) lists Ledger's tools. The stdio MCP bridge forwards l
 | Agent | `GET /api/agent/tools` for names and input schemas. `POST /api/agent/call` takes `{ "name": "...", "arguments": {} }` and requires Ledger’s bearer token. |
 | Accounts and entries | `GET /api/accounts/balances?at=YYYY-MM-DD` for recorded balances, `GET /api/entries` to list or filter movements, and `GET /api/tx/find` for matching expenses. |
 | Money of each day | `GET /api/cash?days=30..365&scenario_id=` for the balance day by day, `GET`/`PUT /api/cash/settings` for the cushion, the accounts and the daily spending, and `POST /api/cash/papers/close` to close in Kafka a paper already paid. |
+| What is not known | `GET /api/money/asked` for the accounts without a balance and whether the month's income is missing, and `POST /api/money/say` with `account_id` and `balance`, or `income` and `day`. While something is missing, `/api/cash` and the forecast carry `asked` and `told` instead of a shortfall. |
 | Undo | `GET /api/undo` for the last changes and `POST /api/undo` with `{ "step": n }` to take one back. A write that sends `X-Ledger-Step` names its step, and writes with the same `X-Ledger-Group` go back together. |
 | Tags | `GET /api/tags` for the tags in use with their counts. |
 | Proposals | `GET /api/family/proposals` for what waits, `POST /api/family/proposals/:id/decide` with `keep` or `discard`, and `POST /api/family/proposals/:id/undo`. |

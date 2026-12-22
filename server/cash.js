@@ -5,13 +5,14 @@ import { z } from "zod";
 import { db, getSetting, setSetting } from "./db.js";
 import { accountBalances } from "./accounts.js";
 import { RO, fail, tool } from "./agent-helpers.js";
-import { addDays, addMonths, addMonthsToDate, daysBetween, today as todayLocal } from "./dates.js";
+import { addDays, addMonths, addMonthsToDate, daysBetween, monthRange, today as todayLocal } from "./dates.js";
 import { appLink, callApp } from "./family.js";
 import { getScenario } from "./forecast.js";
 import { merchantMatches } from "./mail-match.js";
 import { formatCents } from "./money.js";
 import { averageSpend, incomeLines, mainCurrency, notedLines, occurrences, subscriptionLines, subscriptionsMonthly } from "./outlook.js";
 import { filedAsPaper, unpaidBills } from "./bills.js";
+import { askedMoney, saidIncome } from "./known.js";
 import { outstandingReceivableLines } from "./receivables.js";
 import { merchantKey, recurringCandidates } from "./recurring.js";
 import { listSubscriptions } from "./subscriptions.js";
@@ -108,6 +109,14 @@ function run(start, days, events, daily) {
     return { date, cents };
   });
 }
+/** «600 € gastados este mes, 300 más si sigue como siempre; 90 € en recibos antes del 31». */
+function toldSoFar(currency, today, events, daily, money) {
+  const { from, to } = monthRange(today.slice(0, 7));
+  const spent = db().prepare(`SELECT COALESCE(-SUM(e.amount_cents), 0) AS s FROM entries e JOIN accounts a ON a.id = e.account_id
+    WHERE a.currency = ? AND e.amount_cents < 0 AND e.transfer_id IS NULL AND e.date BETWEEN ? AND ?`).get(currency, from, today).s;
+  const usual = Math.round(daily * daysBetween(today, to)), due = -events.filter((e) => e.amount_cents < 0 && e.date <= to).reduce((s, e) => s + e.amount_cents, 0);
+  return { spent_cents: spent, spent: money(spent), usual_cents: usual, usual: money(usual), due_cents: due, due: money(due), until: to };
+}
 const lowest = (line) => line.reduce((low, d) => (d.cents < low.cents ? d : low), line[0]);
 
 export async function cashLine(input = {}, { today = todayLocal() } = {}) {
@@ -131,6 +140,7 @@ export async function cashLine(input = {}, { today = todayLocal() } = {}) {
   for (let m = today.slice(0, 7); m <= to.slice(0, 7); m = addMonths(m, 1)) {
     income.push(...incomeLines(currency, first, `${m}-31` < to ? `${m}-31` : to, today).filter((l) => l.date.startsWith(m) && l.date <= to && !payers.has(merchantKey(l.label))));
   }
+  income.push(...saidIncome(currency, first, to, today, income));
   let events = [...subs, ...again.lines, ...invoices, ...income];
 
   const papers = how === "off" ? { ok: true, off: true, at: null, items: [] } : await readPapers({ fresh: how === "fresh" });
@@ -174,12 +184,15 @@ export async function cashLine(input = {}, { today = todayLocal() } = {}) {
   const overdue = outstandingReceivableLines({ currency, to: addDays(today, -1) });
   const spare = same.filter((a) => !accounts.includes(a) && a.balance > 0).sort((a, b) => b.balance - a.balance);
   const sym = currency === "EUR" ? "€" : currency, money = (c) => formatCents(c, sym);
-  const missing = short ? cushion - low.cents : 0;
+  // without a balance to start from, or with nothing coming in, how much will be left is not known: what is known is told instead
+  const asked = askedMoney(today), blind = !!asked?.accounts.length;
+  const missing = short && !asked ? cushion - low.cents : 0;
   return {
-    ok: true, currency, today, to, start_cents: start, start: money(start), end_cents: line.at(-1).cents, end: money(line.at(-1).cents),
-    lowest: { ...low, amount: money(low.cents) }, short_from: short?.date || null, missing_cents: missing, missing: missing ? money(missing) : null,
+    ok: true, currency, today, to, ...(asked ? { asked, told: toldSoFar(currency, today, events, daily, money) } : {}),
+    start_cents: blind ? null : start, start: blind ? null : money(start), end_cents: asked ? null : line.at(-1).cents, end: asked ? null : money(line.at(-1).cents),
+    lowest: asked ? null : { ...low, amount: money(low.cents) }, short_from: asked ? null : short?.date || null, missing_cents: missing, missing: missing ? money(missing) : null,
     cushion_cents: cushion, daily_cents: Math.round(daily), accounts: accounts.map((a) => ({ id: a.id, name: a.name, balance_cents: a.balance })), other_accounts: same.filter((a) => !accounts.includes(a)).map((a) => ({ id: a.id, name: a.name, balance_cents: a.balance })),
-    days: line, ...(plan.scenario ? { scenario: { id: plan.scenario.id, name: plan.scenario.name }, without: { days: base, lowest: lowest(base) } } : {}),
+    days: blind ? [] : line, ...(plan.scenario && !asked ? { scenario: { id: plan.scenario.id, name: plan.scenario.name }, without: { days: base, lowest: lowest(base) } } : {}),
     events: all.map((e) => ({ ...e, amount: money(e.amount_cents) })),
     // what could cover the gap, from the ledger itself: invoices already due and money in the accounts left out
     ways: missing ? [...overdue.map((r) => ({ kind: "claim", label: r.label, amount_cents: r.amount_cents, path: r.path })), ...spare.map((a) => ({ kind: "transfer", label: a.name, account_id: a.id, to_account_id: accounts[0]?.id, amount_cents: Math.min(a.balance, missing), path: "" }))] : [],
@@ -218,7 +231,7 @@ export function installCashRoutes(app) {
 }
 
 export const CASH_TOOLS = [
-  tool("cash_line", "Day-by-day money ahead, with the lowest day. ¿Llego a fin de mes, y a febrero?\nStarts from the balance at hand (savings apart) and adds subscriptions, repeating charges and income, invoices, the bills a mail asks to pay, the papers of Kafka with an amount, and the average of the rest. Says the lowest day, the first day under the cushion, how much is missing and what could cover it. scenario_id shows it with a what-if scenario.\nSinónimos: caja, tesorería, me llega el dinero, saldo futuro, números rojos, cuándo me quedo sin dinero",
+  tool("cash_line", "Day-by-day money ahead, with the lowest day. ¿Llego a fin de mes, y a febrero?\nStarts from the balance at hand (savings apart) and adds subscriptions, repeating charges and income, invoices, the bills a mail asks to pay, the papers of Kafka with an amount, and the average of the rest. With `asked`, what is left cannot be said yet: tell the person what `told` holds and ask for what `asked` names (money_say); never say how much is missing. Says the lowest day, the first day under the cushion, how much is missing and what could cover it. scenario_id shows it with a what-if scenario.\nSinónimos: caja, tesorería, me llega el dinero, saldo futuro, números rojos, cuándo me quedo sin dinero",
     cashInput, RO, async (a) => { const { days, without, ...rest } = await cashLine(a); return { ...rest, weekly: days.filter((_, i) => i % 7 === 0), ...(without ? { without_scenario: without.lowest } : {}) }; }),
   tool("cash_settings", "Which accounts the cash line counts and its cushion. Qué cuentas mira la caja y el colchón.\ncushion: amount that should always remain. accounts: account ids (empty: all but savings). daily: whether to spread the average of the rest of the spending.\nSinónimos: colchón, mínimo en la cuenta, avisar si bajo de",
     z.object({ cushion: z.union([z.string(), z.number()]).optional(), accounts: z.array(z.string()).optional(), daily: z.boolean().optional() }), { idempotentHint: true },

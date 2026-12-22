@@ -17,6 +17,7 @@ import { getSetting, setSetting, dataDir } from "./db.js";
 import { manifest, serviceWorker } from "./manifest.js";
 import * as family from "./hoard-link.js";
 import { alertSettings, updateAlertSettings, sweepAll } from "./alerts.js";
+import { askedMoney } from "./known.js";
 import { settleForeign } from "./mail-engine.js";
 
 const notFound = (res) => res.status(404).json({ error: "No existe." });
@@ -47,6 +48,7 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.get("/api/state", (req, res) => {
     res.json({
       accounts: accounts.accountBalances(),
+      asked: askedMoney(),
       categories: categories.listCategories(),
       settings: getSettings(),
       dataDir: dataDir(),

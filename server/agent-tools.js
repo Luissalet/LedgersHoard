@@ -20,6 +20,7 @@ import { FAMILY_TOOLS, FAMILY_INSTRUCTIONS } from "./family-tools.js";
 import { CATEGORY_RULE_TOOLS, CATEGORY_RULE_INSTRUCTIONS } from "./category-rule-tools.js";
 import { MATERIAL_TOOLS } from "./family-materials.js";
 import { CASH_TOOLS } from "./cash.js";
+import { KNOWN_TOOLS } from "./known.js";
 import { UNDO_TOOLS } from "./undo.js";
 import { settleForeign } from "./mail-engine.js";
 
@@ -351,6 +352,7 @@ export const TOOLS = [
   ...CATEGORY_RULE_TOOLS,
   ...MATERIAL_TOOLS,
   ...CASH_TOOLS,
+  ...KNOWN_TOOLS,
   ...UNDO_TOOLS,
 ];
 

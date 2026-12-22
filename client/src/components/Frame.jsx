@@ -46,7 +46,7 @@ function TopBar({ title, side }) {
 }
 
 function StatusBar({ status }) {
-  const { accounts = [], settings, language, setLanguage, mail } = useApp();
+  const { accounts = [], asked, settings, language, setLanguage, mail } = useApp();
   const sums = new Map();
   for (const a of accounts) if (!a.archived) sums.set(a.currency, (sums.get(a.currency) || 0) + a.balance);
   return (
@@ -54,7 +54,7 @@ function StatusBar({ status }) {
       {status && <span className="k-corta" aria-live="polite">{status}</span>}
       <span className="h-crece" />
       {mail?.review_count > 0 && <a href="#/correo">{mail.review_count === 1 ? "1 cobro del correo por revisar" : `${mail.review_count} cobros del correo por revisar`}</a>}
-      {sums.size > 0 && <a className="num" href="#/cuentas">Saldo {[...sums].map(([currency, cents]) => formatCents(cents, currency === "EUR" ? settings?.currency_symbol || "€" : currency)).join(", ")}</a>}
+      {sums.size > 0 && !asked?.accounts.length && <a className="num" href="#/cuentas">Saldo {[...sums].map(([currency, cents]) => formatCents(cents, currency === "EUR" ? settings?.currency_symbol || "€" : currency)).join(", ")}</a>}
       <button type="button" translate="no" onClick={() => setLanguage(language === "es" ? "en" : "es")}>{english() ? "Español" : "English"}</button>
     </footer>
   );

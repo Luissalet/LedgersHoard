@@ -11,6 +11,8 @@ When opened beside a Faustus chat, this page registers `ledger_open`, `ledger_fi
 
 `cash_line` y `GET /api/cash?days=30|90|180|365` dan el saldo día a día desde hoy en la divisa del libro. Cuentan las cuentas que no son de ahorro (o las elegidas), las suscripciones, los cargos e ingresos que se repiten, las facturas por cobrar, los papeles de Kafka con importe y la media diaria de gasto de los últimos tres meses. Un papel que ha llegado sustituye a la estimación del mismo comercio si cae a veinte días o menos. La respuesta trae `lowest` (el día más bajo), `short_from` (el primer día bajo el colchón), `missing_cents`, `ways` (cobrar lo atrasado o traer de otra cuenta), `events` con su `uri` y `paid_papers`, los papeles que ya tienen su pago en el libro. `scenario_id` añade un escenario sobre la misma línea. Para contestar «¿llego a fin de mes?» o «¿puedo permitirme esto?», esta es la herramienta.
 
+Si `cash_line` o `forecast_month` traen `asked`, no se sabe cuánto quedará: falta el saldo de una cuenta (`accounts`) o lo que entra al mes (`income`). No digas lo que falta ni lo calcules; cuenta lo que trae `told` y pregunta. `money_say` (`POST /api/money/say`) guarda la respuesta: `account` con `balance` de hoy, o `income` con su `day` (0 si no entra nada fijo). `money_asked` dice qué queda por saber.
+
 `cash_settings` y `/api/cash/settings` guardan el colchón, las cuentas que se miran y si se cuenta el gasto diario. `POST /api/cash/papers/close` cierra en Kafka un papel ya pagado. Si va a faltar dinero, la agenda de la familia recibe el día y cuánto falta. No hace falta modelo.
 
 ## Facturas por pagar

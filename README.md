@@ -22,7 +22,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 **The money of each day**
 - **Ahead > Forecast** draws the balance day by day, one to twelve months ahead, from what there is today: subscriptions, charges and income that repeat, invoices to collect and the average daily spending, which can be left out.
 - It also counts the papers in Kafka that carry an amount: the bill that has arrived replaces the estimate for the same merchant. Once a paper has been paid, it can be closed in Kafka from here.
-- It says which day is the lowest, whether it falls under the cushion you choose, how much is missing and **how to get there**: which overdue invoices cover it, or how much to bring from another account. If money will be missing, the family agenda knows.
+- It says which day is the lowest, whether it falls under the cushion you choose, how much is missing and **how to get there**: which overdue invoices cover it, or how much to bring from another account. If money will be missing, the family agenda knows. While nobody has said how much there is in the account, or almost nothing comes in, Ledger does not say what is missing: it tells what was spent and what is due this month, and asks for the balance and the month's income right there.
 - Scenarios are compared on the same line: an expense or an income once, every month or every quarter.
 
 **Entries and accounts**
@@ -126,7 +126,7 @@ For a private tunnel, add its host names to `LEDGER_ALLOWED_HOSTS`. Browsers tha
 
 | Area | Tools |
 | --- | --- |
-| Accounts and categories | `list_accounts`, `upsert_account`, `list_categories`, `upsert_category`, `set_budget` |
+| Accounts and categories | `list_accounts`, `upsert_account`, `list_categories`, `upsert_category`, `set_budget`, `money_asked`, `money_say` |
 | Category rules | `category_rules_list`, `category_rule_save`, `category_rule_delete`, `category_rules_apply`, `category_rules_suggest` |
 | Entries | `add_entry`, `list_entries`, `search_entries`, `update_entry`, `delete_entry`, `transfer`, `balance`, `tx_find`, `tx_attach_doc` |
 | Reports | `upcoming_finances`, `summary`, `budget_status`, `months_report`, `report_year`, `month_compare`, `category_trend`, `explain_charge`, `recurring_candidates`, `spending_anomalies`, `mail_spending` |

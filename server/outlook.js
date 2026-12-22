@@ -9,6 +9,7 @@ import { formatCents } from "./money.js";
 import { chargeIn, listSubscriptions, monthlyCents } from "./subscriptions.js";
 import { recurringCandidates, merchantKey } from "./recurring.js";
 import { merchantMatches } from "./mail-match.js";
+import { askedMoney, saidIncome } from "./known.js";
 import { outstandingReceivableLines } from "./receivables.js";
 
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
@@ -161,11 +162,12 @@ function project(month, today) {
   const subscriptions = listSubscriptions();
   const invoices = outstandingReceivableLines({ currency, from: month === current ? today : from, to });
   const billedPayers = new Set(invoices.map((invoice) => merchantKey(invoice.label)));
+  const regular = incomeLines(currency, from, to, today);
   const noted = notedLines(baseAccounts.map((a) => a.id), from, to), told = sameCharge(noted);
   const lines = [
     ...noted,
     ...[...subscriptionLines(currency, from, to), ...recurringLines(currency, from, to, subscriptions, today),
-      ...incomeLines(currency, from, to, today).filter((line) => !billedPayers.has(merchantKey(line.label)))].filter((line) => !told(line)),
+      ...[...regular, ...saidIncome(currency, from, to, today, regular)].filter((line) => !billedPayers.has(merchantKey(line.label)))].filter((line) => !told(line)),
     ...invoices,
   ].sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
   // the rest of the spending: the three-month average, less what the lines above already stand for, over the days left
@@ -191,14 +193,16 @@ export function forecastMonth({ month, today = todayLocal() } = {}) {
   const overdue = m === today.slice(0, 7)
     ? outstandingReceivableLines({ currency: p.currency, to: addDays(today, -1) })
     : [];
+  const asked = p.past ? null : askedMoney(today), blind = !!asked?.accounts.length, end = asked ? null : p.end_cents;
   const overdueCents = overdue.reduce((sum, line) => sum + line.amount_cents, 0);
   return {
     ok: true, month: m, currency: p.currency, past: !!p.past,
-    today_balance: dec(p.today_cents), expected_in: dec(p.expected_in), expected_out: dec(p.expected_out), projected_end: dec(p.end_cents),
-    today_balance_cents: p.today_cents, expected_in_cents: p.expected_in, expected_out_cents: p.expected_out, projected_end_cents: p.end_cents,
-    projected_end_text: fmt(p.end_cents),
+    ...(asked ? { asked } : {}),
+    today_balance: blind ? null : dec(p.today_cents), expected_in: dec(p.expected_in), expected_out: dec(p.expected_out), projected_end: asked ? null : dec(p.end_cents),
+    today_balance_cents: blind ? null : p.today_cents, expected_in_cents: p.expected_in, expected_out_cents: p.expected_out, projected_end_cents: end,
+    projected_end_text: asked ? null : fmt(p.end_cents),
     lines: p.lines.map(presentLine),
-    ...(overdue.length ? { overdue: {
+    ...(overdue.length && !asked ? { overdue: {
       amount_cents: overdueCents, projected_end_cents: p.end_cents + overdueCents, lines: overdue.map(presentLine),
     } } : {}),
     accounts: p.accounts.map((a) => ({ account_id: a.id, name: a.name, balance_cents: a.balance })),

@@ -90,6 +90,7 @@ test("under the cushion it says from when, how much is missing and what could co
 test("the rest of the spending goes day by day and adds up", async (t) => {
   const s = await setup(t);
   for (const m of ["09", "10", "11"]) await s.run("add_entry", { amount: "-365", date: `2026-${m}-${m === "09" ? 4 : 20 + Number(m) - 10}`.replace(/-(\d)$/, "-0$1"), account: "Banco", counterparty: `Tienda ${m}` });
+  await s.run("money_say", { income: 0 });
   const cash = await s.line({ days: 100 });
   assert.equal(cash.daily_cents, 1200);
   assert.equal(cash.start_cents - cash.end_cents, 120000);

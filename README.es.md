@@ -22,7 +22,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 **El dinero de cada día**
 - **Por venir > Previsión** dibuja el saldo día a día, de uno a doce meses, desde lo que hay hoy: suscripciones, cargos e ingresos que se repiten, facturas por cobrar y el gasto diario medio, que se puede quitar.
 - También cuenta los papeles de Kafka que llevan un importe: el recibo que ha llegado sustituye a la estimación del mismo comercio. Cuando un papel ya se ha pagado, se cierra en Kafka desde aquí.
-- Dice qué día se queda más bajo, si baja del colchón que elijas, cuánto falta y **cómo llegar**: qué facturas atrasadas lo cubren o cuánto traer de otra cuenta. Si faltará dinero, la agenda de la familia lo sabe.
+- Dice qué día se queda más bajo, si baja del colchón que elijas, cuánto falta y **cómo llegar**: qué facturas atrasadas lo cubren o cuánto traer de otra cuenta. Si faltará dinero, la agenda de la familia lo sabe. Mientras nadie haya dicho cuánto hay en la cuenta, o casi no entre dinero, Ledger no dice lo que falta: cuenta lo gastado y los recibos del mes, y pregunta ahí mismo el saldo y lo que entra.
 - Los escenarios se comparan sobre la misma línea: un gasto o un ingreso de una vez, cada mes o cada trimestre.
 
 **Movimientos y cuentas**
@@ -126,7 +126,7 @@ Para usar un túnel privado, añade sus nombres de host a `LEDGER_ALLOWED_HOSTS`
 
 | Área | Herramientas |
 | --- | --- |
-| Cuentas y categorías | `list_accounts`, `upsert_account`, `list_categories`, `upsert_category`, `set_budget` |
+| Cuentas y categorías | `list_accounts`, `upsert_account`, `list_categories`, `upsert_category`, `set_budget`, `money_asked`, `money_say` |
 | Reglas de categoría | `category_rules_list`, `category_rule_save`, `category_rule_delete`, `category_rules_apply`, `category_rules_suggest` |
 | Movimientos | `add_entry`, `list_entries`, `search_entries`, `update_entry`, `delete_entry`, `transfer`, `balance`, `tx_find`, `tx_attach_doc` |
 | Informes | `upcoming_finances`, `summary`, `budget_status`, `months_report`, `report_year`, `month_compare`, `category_trend`, `explain_charge`, `recurring_candidates`, `spending_anomalies`, `mail_spending` |
