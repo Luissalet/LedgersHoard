@@ -3,7 +3,7 @@
 // Kafka that say an amount and a day. A paper wins over an estimate of the same charge. Nothing here is written as a movement.
 import { z } from "zod";
 import { db, getSetting, setSetting } from "./db.js";
-import { accountBalances } from "./accounts.js";
+import { accountBalances, atHand } from "./accounts.js";
 import { RO, fail, tool } from "./agent-helpers.js";
 import { addDays, addMonths, addMonthsToDate, daysBetween, monthRange, today as todayLocal } from "./dates.js";
 import { appLink, callApp } from "./family.js";
@@ -128,7 +128,7 @@ export async function cashLine(input = {}, { today = todayLocal() } = {}) {
   // without a choice, the money at hand: savings are what one would rather not touch
   const chosen = same.filter((a) => settings.accounts.includes(a.id));
   const accounts = chosen.length ? chosen : same.filter((a) => a.type !== "savings").length ? same.filter((a) => a.type !== "savings") : same;
-  const start = accounts.reduce((s, a) => s + a.balance, 0);
+  const start = accounts.reduce((s, a) => s + atHand(a), 0);
   const first = addDays(today, 1), to = addDays(today, ahead);
 
   const subscriptions = listSubscriptions();

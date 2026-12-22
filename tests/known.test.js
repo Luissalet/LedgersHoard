@@ -10,6 +10,7 @@ async function onlySpending(t) {
   const run = async (name, args = {}) => { const r = await s.agent(name, args); assert.equal(r.status, 200, `${name} ${JSON.stringify(r.body)}`); return r.body; };
   const card = (await run("upsert_account", { name: "Tarjeta", type: "card" })).account;
   await run("upsert_account", { name: "Efectivo", type: "cash" });
+  await run("add_entry", { amount: "-12", date: `${addMonths(thisMonth(), -1)}-23`, account: "Efectivo", counterparty: "Pan" });
   for (let n = 3; n > 0; n--) for (const [d, amount] of [["04", 900], ["19", 700]]) await run("add_entry", { amount: `-${amount}`, date: `${addMonths(thisMonth(), -n)}-${d}`, account: "Tarjeta", counterparty: `Tienda ${n}${d}` });
   await run("add_entry", { amount: "-600", date: `${thisMonth()}-01`, account: "Tarjeta", counterparty: "Tienda" });
   const cash = async () => (await s.call("GET", "/api/cash?days=30&papers=off")).body;

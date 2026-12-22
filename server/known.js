@@ -29,7 +29,8 @@ export function askedMoney(today = todayLocal()) {
   if (!used.length) return null;                                     // an empty ledger has nothing to foresee nor to alarm about
   const sum = (list) => list.reduce((n, a) => n + a.moves, 0), known = used.filter((a) => a.known), rest = used.filter((a) => !a.known);
   // a small account without its balance does not hide what the main one says
-  const accounts = rest.length && sum(rest) >= sum(known) ? rest.map(({ account }) => ({ id: account.id, name: account.name, type: account.type, currency: account.currency })) : [];
+  const main = rest.filter((a) => a.moves * 5 >= sum(used)).sort((a, b) => b.moves - a.moves);   // and a purse with two movements is not worth a question
+  const accounts = rest.length && sum(rest) >= sum(known) ? (main.length ? main : rest).map(({ account }) => ({ id: account.id, name: account.name, type: account.type, currency: account.currency })) : [];
   const { from, to } = monthsBack(today);
   const flow = db().prepare(`SELECT COALESCE(SUM(CASE WHEN amount_cents > 0 THEN amount_cents END), 0) AS came, COALESCE(-SUM(CASE WHEN amount_cents < 0 THEN amount_cents END), 0) AS went,
     COUNT(DISTINCT substr(date, 1, 7)) AS months FROM entries WHERE transfer_id IS NULL AND date BETWEEN ? AND ?`).get(from, to);

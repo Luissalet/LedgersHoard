@@ -3,7 +3,7 @@
 // and an allowance for the rest of the spending, the average of the last three
 // full months. Every line says where it comes from; nothing is written.
 import { db } from "./db.js";
-import { accountBalances } from "./accounts.js";
+import { accountBalances, atHand } from "./accounts.js";
 import { addDays, addMonths, addMonthsToDate, daysBetween, isMonth, monthRange, today as todayLocal } from "./dates.js";
 import { formatCents } from "./money.js";
 import { chargeIn, listSubscriptions, monthlyCents } from "./subscriptions.js";
@@ -150,7 +150,7 @@ function project(month, today) {
   let baseAccounts;
   if (month === current) {
     baseAccounts = accountBalances(today).filter((a) => !a.archived && a.currency === currency);
-    startBalance = baseAccounts.reduce((s, a) => s + a.balance, 0);
+    startBalance = baseAccounts.reduce((s, a) => s + atHand(a), 0);
     from = addDays(today, 1);
   } else {
     const before = project(addMonths(month, -1), today);

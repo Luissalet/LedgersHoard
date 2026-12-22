@@ -126,6 +126,9 @@ export function accountBalance(id, at = null) {
 }
 
 /** All accounts with their current balance. */
+/** What an account puts in the money at hand: a purse never owes, so one below zero is only missing its starting balance. */
+export const atHand = (a) => (a.type === "cash" ? Math.max(0, a.balance) : a.balance);
+
 export function accountBalances(at = null) {
   return listAccounts().map((a) => ({ ...a, balance: accountBalance(a.id, at) }));
 }
