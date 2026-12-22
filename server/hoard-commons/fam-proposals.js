@@ -22,6 +22,8 @@ import crypto from "node:crypto";
 import { emit as familyEmit, muted, Muted } from "../hoard-link.js";
 import { newUlid, openDatabase, writeFileAtomic } from "./server.js";
 import { locate } from "./proposals.js";
+import * as taste from "./fam-taste.js";
+import { Changes } from "./fam-undo.js";
 
 export const PATH = "/api/family/proposals";
 export const SCRIPT_PATH = "/api/family/proposals.js";
@@ -35,6 +37,7 @@ const BLOBS = "proposals";
 const CONTEXT = 48;
 const SPLIT_FROM = 160;
 const IDLE_READY_MS = 15 * 60 * 1000;
+const FOLLOW_S = 3 * 86400;         // how long after keeping a change what the person does to it by hand is noticed
 const MAX_CHANGES = 2000;
 const NAMED_ID = 8;                 // an id this long inside a value is a reference and not a coincidence
 const [OPEN, READY, CLOSED, WITHDRAWN] = ["open", "ready", "closed", "withdrawn"];
@@ -65,7 +68,10 @@ CREATE TABLE decisions (
   id INTEGER PRIMARY KEY AUTOINCREMENT, proposal_id TEXT NOT NULL REFERENCES proposals(id) ON DELETE CASCADE,
   ts REAL NOT NULL, by TEXT NOT NULL DEFAULT '', kept TEXT NOT NULL DEFAULT '[]', discarded TEXT NOT NULL DEFAULT '[]',
   undone INTEGER NOT NULL DEFAULT 0
-);`];
+);`, `
+ALTER TABLE changes ADD COLUMN corrected TEXT;
+ALTER TABLE decisions ADD COLUMN why TEXT NOT NULL DEFAULT '';`, `
+ALTER TABLE changes ADD COLUMN why TEXT NOT NULL DEFAULT '';`];
 
 const STATUS = { invalid_arguments: 400, not_found: 404, conflict: 409, too_large: 413, unsupported: 415 };
 const fail = (code, message, extra = {}) => Object.assign(new Error(message), { code, expose: true, ...extra, status: extra.status ?? STATUS[code] ?? 400 });
@@ -210,7 +216,7 @@ export function textSteps(before, after) {
 export const makeAnchor = (text, start, end) => ({ quote: text.slice(start, end), prefix: text.slice(Math.max(0, start - CONTEXT), start), suffix: text.slice(end, end + CONTEXT), start });
 
 /** A text with each passage replaced, and where each replacement ended up. */
-function splice(text, spots) {
+export function splice(text, spots) {
   const out = []; const moved = [];
   let at = 0; let length = 0;
   for (const i of spots.map((_s, k) => k).sort((a, b) => spots[a][0].start - spots[b][0].start || spots[a][0].end - spots[b][0].end)) {
@@ -355,7 +361,8 @@ export class Proposals {
     if (!app || !dataDir) throw new Error("createProposals needs app and dataDir");
     Object.assign(this, { app, dataDir, sandbox, emitFn: emit, clock, kinds: new Map(), toolIndex: new Map() });
     this.store = null; this.timer = null; this.queue = Promise.resolve();
-    this.rehearse = () => false; this.things = null; this.translate = null; this.says = null; this.callFn = null;
+    this.briefed = new Set(); this.followed = new Map();
+    this.rehearse = () => false; this.things = null; this.translate = null; this.says = null; this.callFn = null; this.creates = {};
     this.extra = [];                                   // other common tools that come with these (fam-inlays.js)
   }
 
@@ -376,13 +383,17 @@ export class Proposals {
     return this;
   }
 
-  /** The app's tools for the interceptor (see the top of this file). `call(name, args)` runs one; by default, `tool.run(tool.schema.parse(args))`. */
-  tools(list, { call = null, rehearse = [], things = null, propose = null, says = null } = {}) {
+  /** What agents changed in this app, and what the Hub needs to undo it (fam-undo.js). */
+  get changes() { this.record ??= new Changes(this); return this.record; }
+
+  /** The app's tools for the interceptor (see the top of this file). `call(name, args)` runs one; by default, `tool.run(tool.schema.parse(args))`.
+   * `creates` says which tools make a whole thing and of which type (`{ deck_create: "deck" }`). */
+  tools(list, { call = null, rehearse = [], things = null, propose = null, says = null, creates = {} } = {}) {
     this.toolIndex = new Map(list.map((t) => [t.name, t]));
     this.callFn = call ?? ((name, args) => { const t = this.toolIndex.get(name); return t.run(typeof t.schema?.parse === "function" ? t.schema.parse(args) : args); });
     const names = typeof rehearse === "function" ? null : new Set(rehearse);
     this.rehearse = names ? (name) => names.has(name) : rehearse;
-    this.things = things; this.translate = propose; this.says = says;
+    this.things = things; this.translate = propose; this.says = says; this.creates = creates;
     return this;
   }
 
@@ -437,6 +448,9 @@ export class Proposals {
     }
   }
 
+  /** The thing as it is now, or MISSING. */
+  look(uri) { return drive(this.document(uri)); }
+
   ref(uri, where, op, after = null, change = {}) {
     const { kind, id } = this.kindOf(uri);
     return { uri, kind: kind.name, id, path: where, parts: splitPath(where), op, after, change };
@@ -471,14 +485,14 @@ export class Proposals {
     const applied = parse(r.applied);
     return { id: r.id, n: r.n, uri: r.uri, op: r.op, path: r.path, label: r.label, anchor: parse(r.anchor), before: parse(r.before), after: parse(r.after),
       position: parse(r.position), reason: r.reason, depends_on: parse(r.depends_on, []), status: r.status, stale_reason: r.stale_reason, current: parse(r.current),
-      tool: r.tool, arguments: parse(r.arguments), applied, decided_at: iso(r.decided_ts), decided_by: r.decided_by,
+      tool: r.tool, arguments: parse(r.arguments), applied, corrected: parse(r.corrected), why: r.why ?? "", decided_at: iso(r.decided_ts), decided_by: r.decided_by,
       undoable: r.op !== "call" || !applied || !!applied.undo };
   }
 
   changesOf(pid) { return this.db.all("SELECT * FROM changes WHERE proposal_id = ? ORDER BY n", pid).map(Proposals.change); }
 
   save(change, values) {
-    const text = new Set(["path", "uri", "label", "reason", "status", "stale_reason", "tool", "decided_by", "decided_ts"]);
+    const text = new Set(["path", "uri", "label", "reason", "status", "stale_reason", "tool", "why", "decided_by", "decided_ts"]);
     const keys = Object.keys(values);
     Object.assign(change, values);
     this.db.run(`UPDATE changes SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`, ...keys.map((k) => (text.has(k) ? values[k] ?? null : dump(values[k]))), change.id);
@@ -522,6 +536,7 @@ export class Proposals {
     const doc = yield* this.document(uri);
     if (doc === MISSING) throw fail("not_found", `${uri} does not exist.`);
     const name = title || (kind.title ? yield kind.title(id) : "") || doc.title || doc.name || "";
+    yield* this.follow(this.uri(kind.name, id), new Map([[this.uri(kind.name, id), doc]]));
     const pid = newUlid(); const now = this.clock();
     this.db.tx(() => {
       if (bind && session) this.db.run("UPDATE proposals SET bound = 0 WHERE session = ? AND bound = 1", session);
@@ -721,7 +736,7 @@ export class Proposals {
       this.showIdle();
       const rows = this.db.all(`SELECT * FROM proposals WHERE status IN (${wanted.map(() => "?").join(",")})${uri ? " AND (uri = ? OR id IN (SELECT proposal_id FROM changes WHERE uri = ?))" : ""}
         ORDER BY COALESCE(ready_ts, updated_ts) DESC LIMIT ?`, ...wanted, ...(uri ? [uri, uri] : []), Math.max(1, Math.min(Number(limit) || 50, 500)));
-      if (check) for (const row of rows) yield* this.refresh(row.id);
+      if (check) { for (const row of rows) yield* this.refresh(row.id); if (uri) yield* this.follow(uri); }
       const items = rows.map((r) => this.summary(r));
       return { ok: true, app: this.app, proposals: items, counts: { proposals: items.length, pending: items.reduce((n, i) => n + i.counts.pending, 0) } };
     }.bind(this));
@@ -775,7 +790,7 @@ export class Proposals {
   }
 
   /** Keep and discard changes. A kept change is written with the app's own function; a discarded one touches nothing. */
-  decide(pid, { keep = null, discard = null, by = "person" } = {}) {
+  decide(pid, { keep = null, discard = null, by = "person", why = "" } = {}) {
     return this.run(function* work() {
       this.row(pid);
       const changes = yield* this.refresh(pid);
@@ -793,11 +808,65 @@ export class Proposals {
       result.also_kept = result.kept.filter((i) => !picked.has(i));
       result.kept = result.kept.filter((i) => picked.has(i));
       const kept = [...result.kept, ...result.also_kept]; const dropped = [...result.discarded, ...result.also_discarded];
-      if (kept.length || dropped.length) this.db.run("INSERT INTO decisions(proposal_id, ts, by, kept, discarded) VALUES (?, ?, ?, ?, ?)", pid, this.clock(), by, dump(kept), dump(dropped));
+      if (kept.length || dropped.length) this.db.run("INSERT INTO decisions(proposal_id, ts, by, kept, discarded, why) VALUES (?, ?, ?, ?, ?, ?)", pid, this.clock(), by, dump(kept), dump(dropped), oneLine(why));
       yield* this.refresh(pid);
       result.proposal = this.settle(pid);
       return result;
     }.bind(this));
+  }
+
+  /** The reason of what is already decided: that of `changes`, each one its own, or that of the whole last decision. */
+  sayWhy(pid, why, changes = null) {
+    return this.run(function* work() {
+      this.row(pid);
+      const all = gone(changes) || changes === "" || (Array.isArray(changes) && !changes.length);
+      const chosen = all ? [] : this.pick(this.changesOf(pid), changes, [KEPT, DISCARDED]);
+      const last = all ? this.db.get("SELECT id FROM decisions WHERE proposal_id = ? AND undone = 0 ORDER BY id DESC LIMIT 1", pid) : null;
+      if (!chosen.length && !last) throw fail("not_found", "There is no such decision.");
+      for (const change of chosen) this.save(change, { why: oneLine(why) });
+      if (last) this.db.run("UPDATE decisions SET why = ? WHERE id = ?", oneLine(why), last.id);
+      return { ok: true, proposal: this.settle(pid) };
+    }.bind(this));
+  }
+
+  /** Notice what the person did by hand to a change they had just kept: the corrected value goes with the change (`corrected`),
+   * and says as much about what they want as keeping it. */
+  * follow(uri, docs = new Map()) {
+    const now = this.clock();
+    if (!uri || now - (this.followed.get(uri) ?? 0) < 5) return;
+    this.followed.set(uri, now);
+    const rows = this.db.all("SELECT * FROM changes WHERE uri = ? AND op = 'set' AND status = ? AND decided_ts > ? ORDER BY decided_ts", uri, KEPT, now - FOLLOW_S);
+    const all = rows.map((r) => ({ pid: r.proposal_id, at: r.decided_ts, change: Proposals.change(r) }));
+    const touched = new Set();
+    for (const { pid, at, change } of all) {
+      const applied = change.applied ?? {};
+      if (change.path.endsWith(`/${AFTER}`) || all.some((o) => o.at > at && o.change.path === change.path && (!change.anchor || over(change.after, o.change.before)))) continue;
+      let value;
+      try { value = yield* this.value(uri, change.path, docs); } catch { continue; }
+      let corrected = null;
+      if (change.anchor) {
+        if (!applied.anchor || typeof value !== "string") continue;
+        corrected = locate(value, applied.anchor).why === "changed" ? between(value, applied.anchor) : null;
+      } else if (value !== MISSING && !same(value, "value" in applied ? applied.value : change.after)) corrected = value;
+      if (!same(corrected, change.corrected)) { this.save(change, { corrected }); touched.add(pid); }
+    }
+    for (const pid of touched) this.settle(pid);
+  }
+
+  /** For the agent that is proposing, from the Hub: what the person keeps and discards in this place (once), and which of its
+   * new changes go against it. Nothing without a Hub. */
+  async advice(pid, numbers = []) {
+    const out = {}; const { uri } = this.row(pid);
+    if (!this.briefed.has(pid)) {
+      this.briefed.add(pid);
+      const said = await taste.brief(uri, { proposal: pid });
+      if (said) out.preferences = said.text;
+    }
+    if (numbers.length) {
+      const notes = await taste.look(uri, this.changesOf(pid).filter((c) => numbers.includes(c.n)), { proposal: pid });
+      if (notes.length) out.reconsider = notes.map((n) => n.text);
+    }
+    return out;
   }
 
   * keep(group, changes, byId, by, result) {
@@ -951,7 +1020,7 @@ export class Proposals {
               continue;
             }
           }
-          this.save(change, { status: PENDING, stale_reason: null, current: null, applied: undefined, decided_ts: null, decided_by: null });
+          this.save(change, { status: PENDING, stale_reason: null, current: null, applied: undefined, why: "", decided_ts: null, decided_by: null });
           result[more.includes(change) ? "also_undone" : "undone"].push(change.id);
         }
         left = again;
@@ -1028,7 +1097,10 @@ export class Proposals {
     else if (session) bound = this.db.get("SELECT * FROM proposals WHERE session = ? AND bound = 1 AND status IN (?, ?, ?) ORDER BY created_ts DESC LIMIT 1", session, OPEN, READY, CLOSED) ?? null;
     if (!write) return bound && this.sandbox && this.rehearse(name) && this.counts(bound.id).pending ? () => this.run(() => this.branchRead(bound.id, name, args)) : null;
     if (!bound && how !== "propose") return null;
-    return () => this.run(() => this.proposing(bound, name, args, { agent, session, reason }));
+    return async () => {
+      const result = await this.run(() => this.proposing(bound, name, args, { agent, session, reason }));
+      return { ...result, proposal: { ...result.proposal, ...await this.advice(result.proposal.id, result.proposal.changes) } };
+    };
   }
 
   touched(name, args, result, extra = []) {
@@ -1058,10 +1130,23 @@ export class Proposals {
     if (!uris.length) {                                                // maybe it makes something new: seen once it is rehearsed
       const pid = newUlid(); const now = this.clock();
       this.db.run("INSERT INTO proposals(id, uri, request, agent, session, bound, created_ts, updated_ts) VALUES (?, '', ?, ?, ?, ?, ?, ?)",
-        pid, reason || name.replaceAll("_", " "), agent, session, session ? 1 : 0, now, now);
+        pid, this.asked(name, args, reason), agent, session, session ? 1 : 0, now, now);
       return this.row(pid);
     }
-    return this.row((yield* this.opening(uris[0], reason || name.replaceAll("_", " "), { agent, session })).id);
+    return this.row((yield* this.opening(uris[0], this.asked(name, args, reason), { agent, session })).id);
+  }
+
+  /** What a proposal opened by a call says it is for: its reason, or the app's own words for that call. Never the tool's name;
+   *  with neither, "" and `proposing` names what changes. */
+  asked(name, args, reason) {
+    if (reason) return reason;
+    try { return String(this.says?.(name, { ...args }) || "").trim(); } catch { return ""; }
+  }
+
+  /** The places a proposal changes, for one that was opened without saying what for (`proposals.js` has the same). */
+  named(pid) {
+    const labels = [...new Set(this.changesOf(pid).map((c) => c.label).filter(Boolean))];
+    return labels.slice(0, 3).join(", ") + (labels.length > 3 ? ` (+${labels.length - 3})` : "");
   }
 
   * proposing(bound, name, args, who) {
@@ -1072,6 +1157,7 @@ export class Proposals {
     if (isObject(said)) { about = String(said.uri || ""); said = said.changes ?? []; }
     const row = yield* this.target(bound, name, args, who, about);
     const pid = row.id; let result = { ok: true, proposed: true }; let made;
+    const unsaid = row.request === this.named(pid);
     if (said) made = said.length ? (yield* this.adding(pid, said.map((c) => ({ reason: who.reason, ...(about ? { uri: about } : {}), ...c })))).added : [];
     else {
       const tool = this.toolIndex.get(name);
@@ -1088,7 +1174,7 @@ export class Proposals {
         this.touch(pid, { uri, title: String(doc.title || doc.name || "").slice(0, 200), url: String(kind.url?.(id, "") ?? "").slice(0, 500) });
       }
     }
-    this.touch(pid, row.status === CLOSED ? { status: OPEN, ready_ts: null } : {});
+    this.touch(pid, { ...(row.status === CLOSED ? { status: OPEN, ready_ts: null } : {}), ...(unsaid ? { request: this.named(pid) } : {}) });
     this.schedule();
     return { ...(isObject(result) ? result : { result: result ?? null }), proposal: { id: pid, changes: made.map((c) => c.n), pending: this.counts(pid).pending, applied: false } };
   }
@@ -1249,16 +1335,40 @@ export class Proposals {
     if (name === "proposal_document") return this.read(args.uri, args.path ?? "", { offset: args.offset ?? 0, limit: args.limit ?? 200 });
     if (!["proposal_open", "proposal_list"].includes(name) && !pid) throw fail("invalid_arguments", "Say which proposal.", { hint: "proposal_list gives the ids." });
     switch (name) {
-      case "proposal_open": return this.open(args.uri, args.request, { title: args.title ?? "", agent, session, changes: args.changes });
-      case "proposal_add": return this.add(pid, args.changes);
+      case "proposal_open": {
+        const made = await this.open(args.uri, args.request, { title: args.title ?? "", agent, session, changes: args.changes });
+        return { ...made, ...await this.advice(made.id, made.changes.map((c) => c.n)) };
+      }
+      case "proposal_add": {
+        const added = await this.add(pid, args.changes);
+        return { ...added, ...await this.advice(pid, added.changes.map((c) => c.n)) };
+      }
       case "proposal_ready": return this.ready(pid, args.summary ?? "");
       case "proposal_list": return this.list({ uri: args.uri ?? "", status: args.status ?? "", limit: args.limit ?? 50 });
       case "proposal_get": return this.get(pid);
-      case "proposal_decide": return this.decide(pid, { keep: args.keep, discard: args.discard, by: agent || "agent" });
+      case "proposal_decide":
+        if (args.why && !args.keep && !args.discard) return this.sayWhy(pid, args.why, args.changes);
+        return this.decide(pid, { keep: args.keep, discard: args.discard, by: agent || "agent", why: args.why });
       case "proposal_undo": return this.undo(pid, args.changes);
       default: throw fail("not_found", `Unknown tool: ${name}`);
     }
   }
+}
+
+const oneLine = (text) => String(text ?? "").split(/\s+/).filter(Boolean).join(" ").slice(0, 400);
+const over = (text, passage) => typeof text === "string" && typeof passage === "string" && !!text && !!passage && (text.includes(passage) || passage.includes(text));
+
+/** What there is now between the words that surrounded a passage; null when it cannot be told. */
+function between(text, { prefix = "", suffix = "", quote = "", start = 0 }) {
+  const head = prefix.slice(-24); const tail = suffix.slice(0, 24);
+  const starts = [];
+  if (!prefix) starts.push(0);
+  else if (head.trim()) for (let at = text.indexOf(head); at >= 0; at = text.indexOf(head, at + 1)) starts.push(at + head.length);
+  for (const from of starts.sort((a, b) => Math.abs(a - start) - Math.abs(b - start))) {
+    const end = !suffix ? text.length : tail.trim() ? text.indexOf(tail, from) : -1;
+    if (end >= from && end <= from + 3 * quote.length + 200) return text.slice(from, end);
+  }
+  return null;
 }
 
 const brief = (c) => Object.fromEntries(["id", "n", "op", "path", "label", "before", "after", "status"].filter((k) => !gone(c[k])).map((k) => [k, c[k]]));
@@ -1336,7 +1446,8 @@ export function installProposals(app, proposals, { path: base = PATH, script = t
   const act = (verb, work) => app.post(`${base}/:pid/${verb}`, answer((req, b) => work(req.params.pid, b)));
   act("changes", (pid, b) => proposals.add(pid, b.changes));
   act("ready", (pid, b) => proposals.ready(pid, b.summary ?? ""));
-  act("decide", (pid, b) => proposals.decide(pid, { keep: b.keep, discard: b.discard }));
+  act("decide", (pid, b) => proposals.decide(pid, { keep: b.keep, discard: b.discard, why: b.why }));
+  act("why", (pid, b) => proposals.sayWhy(pid, b.why, b.changes));
   act("undo", (pid, b) => proposals.undo(pid, b.changes));
   act("withdraw", (pid) => proposals.withdraw(pid));
   if (script) app.get(SCRIPT_PATH, (_req, res) => { res.set("Cache-Control", "no-cache").type("application/javascript").send(proposalsScript()); });

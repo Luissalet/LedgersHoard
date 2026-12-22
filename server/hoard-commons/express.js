@@ -17,8 +17,10 @@ import path from "node:path";
 import { status as familyStatus } from "../hoard-link.js";
 import { checkBearer } from "./server.js";
 import { autoCopilot, injectLauncher, resolveFaustus } from "./copilot.js";
+import { sawError } from "./fam-faults.js";
 import { injectGestures, installGestures } from "./fam-gestures.js";
 import { installShrink } from "./shrink.js";
+import { installChanges, journalOnly } from "./fam-undo.js";
 
 // ------------------------------------------------------------------------------------------------ guard
 
@@ -372,11 +374,14 @@ export function errorBody(error) {
  * `proposals` (fam-proposals.js createProposals) adds the common proposal_* tools, and a write can then be made «as a
  * proposal»: `X-Hoard-Mode: propose` / `X-Hoard-Proposal: <id>`, `mode` / `proposal` in the body, the arguments `_mode` /
  * `_proposal`, or a session (`X-Agent-Session`) that opened one. Without it such a write is refused (`proposals_unsupported`)
- * instead of applied. See docs/commons/proposals.md. */
+ * instead of applied. See docs/commons/proposals.md. With it, each write is also recorded place by place, so that the person can
+ * see it and take it back from the Hub (fam-undo.js, docs/commons/undo.md); an app without proposals keeps who wrote and why. */
 export function makeAgentRoutes({ app = "", tools = [], callTool = null, z = null, toJsonSchema = null, token = "", tokenGetter = null,
   instructions = "", capLimit = 20000, uncappedTools = [], recordCall = null, proposals = null } = {}) {
   const index = new Map(tools.map((t) => [t.name, t]));
   const uncapped = new Set(uncappedTools);
+  let kept;
+  const changes = () => { if (kept === undefined) { try { kept = proposals?.changes ?? journalOnly(); } catch { kept = null; } } return kept; };
   const catalog = () => tools.map((t) => {
     let schema = { type: "object", properties: {} };
     if (toJsonSchema) schema = toJsonSchema(t);
@@ -384,20 +389,23 @@ export function makeAgentRoutes({ app = "", tools = [], callTool = null, z = nul
     else if (t.inputSchema) schema = t.inputSchema;
     const entry = { name: t.name, description: t.description, annotations: t.annotations ?? {}, inputSchema: schema };
     if (t.timeoutMs) entry["x-timeout-s"] = t.timeoutMs / 1000;
+    if (proposals && !t.annotations?.readOnlyHint) entry["x-undo"] = proposals.changes.promise(t.name, t.annotations);
     return entry;
   }).concat(proposals ? proposals.catalog().filter((t) => !index.has(t.name)) : []);
   if (proposals) {
     instructions = [instructions, "To change something without touching it until the person decides, call proposal_open first: your next writes are "
-      + "kept apart as changes, reads show them, and proposal_ready hands them over."].filter(Boolean).join("\n\n");
+      + "kept apart as changes, reads show them, and proposal_ready hands them over.",
+      "Tools marked x-undo: no cannot be taken back afterwards: tell the person before you use one."].filter(Boolean).join("\n\n");
   }
   const clean = (value, limit = 80) => String(value ?? "").replace(/[\x00-\x1f\x7f]/g, "").trim().slice(0, limit);
+  const header = (req, key) => { const v = req.headers[key]; return Array.isArray(v) ? v[0] : v; };
+  const whoOf = (req) => { const b = req.body || {}; return { agent: clean(header(req, "x-agent-id") || b.agent || b.caller), session: clean(header(req, "x-agent-session") || b._session || b.session, 120) }; };
   /** How to run a call that belongs to a proposal (null: as always). */
   const apart = (req, name, args) => {
     const body = req.body || {};
-    const header = (key) => { const v = req.headers[key]; return Array.isArray(v) ? v[0] : v; };
-    const mode = clean(args._mode || body.mode || header("x-hoard-mode"), 20).toLowerCase();
-    const proposal = clean(args._proposal || body.proposal || header("x-hoard-proposal"));
-    const who = { agent: clean(header("x-agent-id") || body.agent || body.caller), session: clean(header("x-agent-session") || body._session || body.session, 120) };
+    const mode = clean(args._mode || body.mode || header(req, "x-hoard-mode"), 20).toLowerCase();
+    const proposal = clean(args._proposal || body.proposal || header(req, "x-hoard-proposal"));
+    const who = whoOf(req);
     if (proposals && !index.has(name) && proposals.hasTool(name)) return () => proposals.callTool(name, args, who);
     const tool = index.get(name);
     if (!tool) return null;
@@ -431,7 +439,9 @@ export function makeAgentRoutes({ app = "", tools = [], callTool = null, z = nul
     try {
       const given = { ...(args && typeof args === "object" ? args : {}) };
       const own = apart(req, name, given);
-      let result = own ? await own() : await run(name, given);
+      const tool = index.get(name); const record = own || !tool ? null : changes();
+      let result = own ? await own() : record
+        ? await record.around(name, given, { ...whoOf(req), reason: clean(req.body.reason || given.reason, 300) }, tool.annotations ?? {}, () => run(name, given)) : await run(name, given);
       if (result === undefined || result === null || typeof result !== "object" || Array.isArray(result)) result = { result: result ?? null };
       const limit = uncapped.has(name) ? Infinity : capLimit;
       const fit = fitOptions(index.get(name)?.fitItems);
@@ -453,6 +463,7 @@ export function makeAgentRoutes({ app = "", tools = [], callTool = null, z = nul
     install(target) {
       target.get("/api/agent/tools", toolsRoute);
       target.post("/api/agent/call", callRoute);
+      if (proposals) installChanges(target, proposals.changes, { token: currentToken });
     },
   };
 }
@@ -462,9 +473,19 @@ export function makeAgentRoutes({ app = "", tools = [], callTool = null, z = nul
 const STATIC_EXTENSIONS = new Set([".js", ".mjs", ".css", ".json", ".map", ".svg", ".webmanifest", ".wasm", ".woff", ".woff2", ".ttf", ".png",
   ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".txt", ".mp3", ".mp4", ".webm", ".pdf", ".xml", ".avif"]);
 
+/** What a person sees when they start an app from its source and its interface was never built (twin of service.not_built_page). */
+export function notBuiltPage(acceptLanguage = "") {
+  const es = String(acceptLanguage || "").trim().toLowerCase().startsWith("es");
+  const [title, text, after] = es
+    ? ["Falta compilar la interfaz", "La app está en marcha, pero su interfaz no está compilada. En la carpeta de la app:", "El README dice los pasos exactos. Después, recarga esta página."]
+    : ["The interface is not built", "The app is running, but its interface has not been built. In the app's folder:", "The README has the exact steps. Then reload this page."];
+  return `<!doctype html><html lang="${es ? "es" : "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:18vh auto 0;padding:0 1.5rem}h1{font-size:1.25rem}pre{font:14px/1.6 ui-monospace,monospace;padding:.75rem 1rem;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:6px}</style></head><body><h1>${title}</h1><p>${text}</p><pre>npm install\nnpm run build</pre><p>${after}</p></body></html>`;
+}
+
 /** Serve a built single-page app (the Vite `dist`): `express` is the app's own `express` import. /api/* that nothing matched is a
  * JSON 404; hashed /assets/ files are immutable, everything else no-cache (no stale index.html); a missing asset is a 404, not an
- * HTML page; client-side routes get index.html; an unbuilt folder answers 503. Call it after the API routes.
+ * HTML page; client-side routes get index.html; an unbuilt folder answers 503, and to a browser a page that says which commands
+ * are missing. Call it after the API routes.
  *
  * It also gives the app the Faustus copilot (copilot.js: /api/copilot/* and the launcher in index.html) when the app
  * called `family.configure({ app, dataDir })`; `copilot: false` or `HOARD_COPILOT=0` turns that off, `copilot: true`
@@ -492,7 +513,11 @@ export function installSpa(app, distDir, { express = null, apiPrefix = "/api", c
   app.get(/^\/assets\/.*/, (req, res) => res.status(404).json({ error: "Not found.", code: "not_found" }));
   app.get(/.*/, (req, res) => {
     if (STATIC_EXTENSIONS.has(path.extname(req.path).toLowerCase())) return res.status(404).json({ error: "Not found.", code: "not_found" });
-    if (!fs.existsSync(index)) return res.status(503).json({ error: "The client is not built yet: run `npm install && npm run build`.", code: "not_built" });
+    if (!fs.existsSync(index)) {
+      res.status(503);
+      if (String(req.headers?.accept || "").includes("text/html")) return res.setHeader("Cache-Control", "no-store").type("html").send(notBuiltPage(req.headers?.["accept-language"]));
+      return res.json({ error: "The client is not built yet: run `npm install && npm run build`.", code: "not_built" });
+    }
     res.setHeader("Cache-Control", "no-cache");
     const ready = app.locals?.hoardCopilotReady;
     if (typeof ready !== "function" && !moves?.installed) return res.sendFile(path.resolve(index));
@@ -512,7 +537,7 @@ export function installErrorHandlers(app, { log = console } = {}) {
     if (err?.type === "entity.parse.failed") return res.status(400).json({ error: "Invalid JSON.", code: "invalid_json" });
     if (err?.type === "entity.too.large") return res.status(413).json({ error: "The request is too large.", code: "too_large" });
     const { status, body } = errorBody(err);
-    if (status >= 500) log.error?.(`Unhandled error on ${req.method} ${req.path}:`, err);
+    if (status >= 500) { sawError(err, req); log.error?.(`Unhandled error on ${req.method} ${req.path}:`, err); }
     return res.status(status).json(body);
   });
 }

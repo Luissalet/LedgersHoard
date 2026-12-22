@@ -9,30 +9,43 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { status as familyStatus } from "../hoard-link.js";
+import { FAULTS_PUBLIC_PATHS, injectWatch, installFaults } from "./fam-faults.js";
 
 export const SCRIPT_PATH = "/api/family/gestures.js";
 export const WORLD_PATH = "/api/family/world.js";
 export const FAST_PATH = "/api/family/fast.js";
+export const MOTION_PATH = "/api/family/motion.js";
+export const PLAYER_PATH = "/api/family/player.js";
 export const THEME_PATH = "/api/family/theme.css";
+export const PLACE_PATH = "/api/family/place.js";
 export const INFO_PATH = "/api/family/gestures/info";
 /** Two versions of a thing, one against the other: what changed and <hoard-compare> (docs/commons/compare.md). */
-export const COMPARE_PATHS = Object.freeze({ "/api/family/compare.js": "compare.js", "/api/family/compare-view.js": "compare-view.js", "/api/family/embed.js": "embed.js" });
+export const COMPARE_PATHS = Object.freeze(Object.fromEntries(["compare.js", "compare-view.js", "compare-mesh.js", "compare-solid.js", "embed.js"].map((name) => ["/api/family/" + name, name])));
+/** Hold and talk (docs/commons/talk.md): the window and the part that runs in the audio thread. */
+export const VOICE_PATHS = Object.freeze({ "/api/family/voice.js": "voice.js", "/api/family/voice-mic.js": "voice-mic.js", "/api/family/offline.js": "offline.js" });
 export const FONTS_PATH = "/api/family/fonts/";
 export const HUB_PATH = "/api/family/hub";
 export const FONTS = Object.freeze(["radio-canada.woff2", "literata.woff2", "literata-italic.woff2"]);
 /** What a session guard may let through before the page has its cookie: files that say nothing about the person. */
-export const GESTURES_PUBLIC_PATHS = Object.freeze([SCRIPT_PATH, FAST_PATH, WORLD_PATH, ...Object.keys(COMPARE_PATHS), THEME_PATH, INFO_PATH, ...FONTS.map((name) => FONTS_PATH + name)]);
+export const GESTURES_PUBLIC_PATHS = Object.freeze([SCRIPT_PATH, MOTION_PATH, FAST_PATH, PLAYER_PATH, WORLD_PATH, PLACE_PATH, ...Object.keys(COMPARE_PATHS), ...Object.keys(VOICE_PATHS), THEME_PATH, INFO_PATH, ...FONTS.map((name) => FONTS_PATH + name), ...FAULTS_PUBLIC_PATHS]);
 /** The Hub's routes the page may reach through the app (the same ones as the Python twin). */
-export const GET_ALLOWED = /^\/api\/(apps|open|find|(things|materials|embeds|tray|night|proposals|world|capture)(\/.*)?)$/;
-export const POST_ALLOWED = /^\/api\/(search|find|find\/(picked|which)|open|compare|apps\/[^/]+\/open|things\/refresh|materials\/(convert|convert\/resume|redo)|tray\/.*|night\/.*|proposals\/.*|capture\/.*|world\/.*)$/;
+export const GET_ALLOWED = /^\/api\/(apps|open|arrival|find|(can|things|materials|embeds|tray|night|proposals|world|places|matters|capture|listen|shortcuts|talk|prose)(\/.*)?)$/;
+export const POST_ALLOWED = /^\/api\/(can|can\/.*|search|find|find\/(picked|which)|open|arrival\/back|compare|apps\/[^/]+\/open|things\/refresh|materials\/(convert|convert\/resume|redo)|shortcuts\/(run|decide)|tray\/.*|night\/.*|proposals\/.*|capture\/.*|prose\/.*|world\/.*|listen(\/.*)?|talk\/.*|places(\/open)?)$/;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TAG = `<script type="module" src="${SCRIPT_PATH}"></script>`;
 /** Routes that answer bytes (an image, a sound), where only the status can say that there are none. */
-export const FILES = /\/(asset|thumb|material|file|preview\.png)(\/|$)/;
+export const FILES = /\/(asset|thumb|material|file|preview\.png|later)(\/|$)/;
 const MAX_BODY = 90 * 1024 * 1024;
 const PASS = ["content-type", "content-length", "content-range", "accept-ranges", "content-disposition", "cache-control", "etag", "last-modified"];
 
 const read = (name, encoding = "utf8") => { try { return fs.readFileSync(path.join(HERE, name), encoding); } catch { return null; } };
+
+/** The folder of `findManifest`; `start` itself without one. */
+export function manifestFolder(start) {
+  let dir = path.resolve(start || ".");
+  for (let i = 0; i < 6; i += 1) { if (fs.existsSync(path.join(dir, "faustus-plugin.json"))) return dir; if (path.dirname(dir) === dir) break; dir = path.dirname(dir); }
+  return path.resolve(start || ".");
+}
 
 export function findManifest(start) {
   let dir = path.resolve(start || ".");
@@ -51,9 +64,10 @@ export function describe(manifest = {}, { app = "", name = "", things = false, h
   return { ok: true, app: app || String(manifest.id || ""), name: String(manifest.name || name || app), hub, things, open };
 }
 
-/** `html` (string or Buffer) with the module before `</body>` (or at the end); unchanged when it is already there. */
+/** `html` (string or Buffer) with the watcher of faults first in its head and the module before `</body>` (or at the end);
+ * a page that already loads one of them keeps it where it is. */
 export function injectGestures(html) {
-  const text = Buffer.isBuffer(html) ? html.toString("utf8") : String(html);
+  const text = injectWatch(html);
   if (text.includes(SCRIPT_PATH)) return text;
   const at = text.toLowerCase().lastIndexOf("</body>");
   return at < 0 ? text + TAG : text.slice(0, at) + TAG + text.slice(at);
@@ -97,9 +111,12 @@ export function installGestures(app, { root = process.cwd(), app: appId = "", na
   };
   app.get(SCRIPT_PATH, (req, res) => marked(req, res, read("gestures.js"), "application/javascript; charset=utf-8"));
   app.get(WORLD_PATH, (req, res) => marked(req, res, read("world.js") || "", "application/javascript; charset=utf-8"));
+  app.get(PLAYER_PATH, (req, res) => marked(req, res, read("player.js") || "", "application/javascript; charset=utf-8"));
   app.get(FAST_PATH, (req, res) => marked(req, res, read("fast.js") || "", "application/javascript; charset=utf-8"));
+  app.get(MOTION_PATH, (req, res) => marked(req, res, read("motion.js") || "", "application/javascript; charset=utf-8"));
+  app.get(PLACE_PATH, (req, res) => marked(req, res, read("place.js") || "", "application/javascript; charset=utf-8"));
   app.get(THEME_PATH, (req, res) => marked(req, res, read("hoard-theme.css") || "", "text/css; charset=utf-8"));
-  for (const [at, file] of Object.entries(COMPARE_PATHS)) app.get(at, (req, res) => marked(req, res, read(file) || "", "application/javascript; charset=utf-8"));
+  for (const [at, file] of Object.entries({ ...COMPARE_PATHS, ...VOICE_PATHS })) app.get(at, (req, res) => marked(req, res, read(file) || "", "application/javascript; charset=utf-8"));
   app.get(INFO_PATH, (req, res) => send(res, JSON.stringify(describe(manifest, { app: appId || familyStatus().app || "", name, things: hasRoute(app, "/api/family/things/preview") })), "application/json", "no-store"));
   for (const file of FONTS) {
     app.get(FONTS_PATH + file, (req, res) => {
@@ -115,7 +132,7 @@ export function installGestures(app, { root = process.cwd(), app: appId = "", na
     const headers = { "User-Agent": "hoard-link", ...token() };
     for (const h of ["range", "if-none-match", "accept-language"]) if (req.headers[h]) headers[h] = req.headers[h];
     try {
-      const init = { method: req.method, headers, redirect: "manual", signal: AbortSignal.timeout(where.endsWith("/open") || where === "/api/search" ? 90000 : 30000) };
+      const init = { method: req.method, headers, redirect: "manual", signal: AbortSignal.timeout(where.endsWith("/open") || where === "/api/search" || where.startsWith("/api/talk/") ? 90000 : 30000) };
       if (req.method === "POST") { init.body = await bodyOf(req); headers["Content-Type"] = req.headers["content-type"] || "application/json"; }
       const answer = await transport(familyStatus().hub + target, init);
       res.status(answer.status);
@@ -130,6 +147,7 @@ export function installGestures(app, { root = process.cwd(), app: appId = "", na
       return res.status(error?.status || (FILES.test(where) ? 503 : 200)).json({ ok: false, reason: error?.status === 413 ? "too_large" : "hub_unavailable" });
     }
   };
+  installFaults(app, { app: appId, folder: manifestFolder(root), manifest, fetch: transport });
   const under = new RegExp(`^${HUB_PATH}/`);
   app.get(under, relay); app.post(under, relay);
   app.locals.hoardGestures = { installed: true, script: SCRIPT_PATH, inject: true };

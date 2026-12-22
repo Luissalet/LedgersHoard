@@ -47,7 +47,7 @@ const same = (have, want) => {
 /** Whether a material `have` can go where `want` is asked, as it is or by kinship. */
 export function fits(have, want) {
   if (same(have, want)) return true;
-  const ways = [...(KIN[have] ?? []), ...(String(have).includes("/") ? KIN[String(have).split("/")[0]] ?? [] : [])];
+  const ways = [...(KIN[have] ?? []), ...(/\/(?!zip$)/.test(String(have)) ? KIN[String(have).split("/")[0]] ?? [] : [])];   // a folder of code is not a text
   return ways.some((w) => same(w, want));
 }
 export const typeOfFile = (name) => EXTENSIONS[path.extname(String(name)).toLowerCase().slice(1)] ?? "data";
@@ -56,7 +56,7 @@ export const suffixOf = (type) => { const fmt = splitType(type)?.[1] ?? ""; retu
 
 // ---- the manifest ---------------------------------------------------------------------------------------------------
 const CONTENT_MARKS = ["path", "text", "url", "json"];
-const MARKS = new Set([...CONTENT_MARKS, "uri", "origin", "id", "revision", "title", "name", "type", "format", "into", "project", "lang", "job"]);
+const MARKS = new Set([...CONTENT_MARKS, "uri", "origin", "source", "source_url", "author", "license", "id", "revision", "title", "name", "type", "format", "into", "project", "lang", "folder", "job"]);
 /** The names of the marks anywhere in `value`. */
 export function marksIn(value) {
   if (typeof value === "string") {
@@ -116,6 +116,7 @@ export function readDeclaration(manifest) {
         if (g?.kind) {
           if (!kinds.has(g.kind)) bad.push(`gives: kind ${JSON.stringify(g.kind)} is not one of things`);
           else if (!places.includes("id") && !places.includes("uri")) bad.push("gives: a thing needs id or uri (where they are in the answer)");
+          else if (list(g.formats).some((f) => !isType(f) || !String(f).includes("/"))) bad.push("gives: formats is a list of type/format");
         } else if (g?.type) {
           if (!isType(g.type) || !String(g.type).includes("/")) bad.push(`gives: type ${JSON.stringify(g.type)} must be type/format`);
           else if (!CONTENT_MARKS.some((p) => places.includes(p))) bad.push("gives: a material needs path, text, url or json (where it is in the answer)");
@@ -189,10 +190,15 @@ export function gallery(images, { total } = {}) {
   const rows = images.filter(Boolean).map((i) => (typeof i === "object" ? i : image(i)));
   return { as: "gallery", images: rows.slice(0, MAX_IMAGES).map(({ as, ...rest }) => rest), total: total ?? rows.length };
 }
-export const text = (value, { format = "plain" } = {}) => ({ as: "text", text: String(value ?? "").slice(0, MAX_TEXT), format: format === "markdown" ? "markdown" : "plain", truncated: String(value ?? "").length > MAX_TEXT });
-export const code = (value, language = "") => ({ as: "code", text: String(value ?? "").slice(0, MAX_TEXT), language, truncated: String(value ?? "").length > MAX_TEXT });
+/** What a cut block leaves out, kept out of sight beside it for whoever asks for it whole (`?full=1`, to compare it). */
+const WHOLE = Symbol.for("hoard.whole");
+const withRest = (block, rest) => (rest ? Object.defineProperty(block, WHOLE, { value: rest, enumerable: false }) : block);
+const uncut = (block) => (block[WHOLE] ? { ...block, ...block[WHOLE], ...("truncated" in block ? { truncated: false } : {}) } : block);
+export const text = (value, { format = "plain" } = {}) => { const body = String(value ?? ""), long = body.length > MAX_TEXT; return withRest({ as: "text", text: body.slice(0, MAX_TEXT), format: format === "markdown" ? "markdown" : "plain", truncated: long }, long && { text: body.slice(0, 2e6) }); };
+export const code = (value, language = "") => { const body = String(value ?? ""), long = body.length > MAX_TEXT; return withRest({ as: "code", text: body.slice(0, MAX_TEXT), language, truncated: long }, long && { text: body.slice(0, 2e6) }); };
 const cell = (v) => (v === null || v === undefined ? null : typeof v === "number" || typeof v === "boolean" ? v : String(v).slice(0, 300));
-export const table = (columns, rows, { total } = {}) => ({ as: "table", columns: columns.map(String), rows: rows.slice(0, MAX_ROWS).map((r) => r.map(cell)), total: total ?? rows.length });
+export const table = (columns, rows, { total } = {}) => withRest({ as: "table", columns: columns.map(String), rows: rows.slice(0, MAX_ROWS).map((r) => r.map(cell)), total: total ?? rows.length },
+  rows.length > MAX_ROWS && { rows: rows.slice(0, 20000).map((r) => r.map(cell)) });
 /** Sound: the waveform and the length are worked out from a local file when they are not given (may return a promise). */
 export function audio(source, { seconds, peaks } = {}) {
   const block = { as: "audio", ...src(source) };
@@ -300,7 +306,7 @@ export function stlSize(full) {
 const fold = (v) => String(v ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const hash = (v) => crypto.createHash("sha1").update(v).digest("hex").slice(0, 16);
 /** The app's faustus-plugin.json: the nearest one above this (vendored) copy, or above `start`. */
-export function findManifest(start = HERE) {
+export function findManifest(start = globalThis[Symbol.for("hoard.installed")] || HERE) {        // the app, also when the Hub hosts it
   for (let dir = path.resolve(start), i = 0; i < 7; i++, dir = path.dirname(dir)) {
     const candidate = path.join(dir, "faustus-plugin.json");
     if (fs.existsSync(candidate)) return candidate;
@@ -314,7 +320,7 @@ export function rawBytes(m) {
 }
 
 /** Adds the four routes of the contract to an Express app; call it before installSpa. The functions may be async. */
-export function installMaterials(app, { app: appId, things, preview = null, material = null, manifest = null, log = console } = {}) {
+export function installMaterials(app, { app: appId, things, preview = null, material = null, manifest = null, past = null, log = console } = {}) {
   if (!appId || typeof things !== "function") throw new Error("installMaterials(app, { app, things, preview, material }): app and things are required");
   const where = manifest ?? findManifest();
   let known = new Map(), readAt = 0;
@@ -332,7 +338,7 @@ export function installMaterials(app, { app: appId, things, preview = null, mate
     const { id, file: _file, ...rest } = raw;
     return { ...rest, uri: raw.uri ?? uriOf(appId, raw.kind, id), type: raw.type ?? decl.type ?? "data", title: title || String(id), updated: iso(raw.updated) ?? iso(raw.created),
       created: iso(raw.created), revision: raw.revision ? String(raw.revision) : `r-${hash(`${raw.updated}|${title}`)}`, summary: String(raw.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 160),
-      project: typeof raw.project === "string" ? { uri: raw.project, title: "" } : raw.project ?? null, formats: raw.formats ?? decl.formats ?? [] };
+      project: typeof raw.project === "string" ? { uri: raw.project, title: "" } : raw.project ?? null, formats: raw.formats ? list(raw.formats).filter(isType) : decl.formats ?? [] };
   };
   const rows = async (q) => [...((await things({ text: "", since: null, limit: DEFAULT_THINGS, kinds: null, id: null, wants: (k) => !q.kinds || q.kinds.includes(k), ...q })) ?? [])].map(row).filter(Boolean);
   const one = async (ref) => (await rows({ limit: MAX_THINGS, kinds: [ref.kind], id: ref.id })).find((r) => sameThing(r.uri, ref.uri)) ?? null;
@@ -346,21 +352,25 @@ export function installMaterials(app, { app: appId, things, preview = null, mate
         assets.delete(`${uri} ${at}`);
         assets.set(`${uri} ${at}`, value);
         if (assets.size > 4000) assets.delete(assets.keys().next().value);
-        out.src = `${ASSET_PATH}?uri=${encodeURIComponent(uri)}&n=${at}`;
+        out.src = `${ASSET_PATH}?uri=${encodeURIComponent(uri)}&n=${encodeURIComponent(at)}`;
       } else if ((key === "poster" || key === "image") && value && typeof value === "object") out[key] = served(value, uri, `${at}.${key}`).src;
       else out[key] = key === "images" ? served(value, uri, at) : value;
     }
     return out;
   };
   const ownRef = (uri) => { const ref = parseUri(uri); return ref && ref.app === appId ? ref : null; };
-  const view = async (ref) => {
-    const got = preview ? await preview(ref) : null;
+  /** What a thing looks like; with `revision` or `at`, what it looked like then, if the app keeps it (`past(ref, {revision, at})`). */
+  const view = async (ref, { revision = "", at = "", full = false } = {}) => {
+    if (revision && !at && (await one(ref))?.revision === revision) revision = "";      // the one of now
+    const old = revision || at;
+    const got = old ? (past ? await past(ref, { revision, at }) : null) : preview ? await preview(ref) : null;
     if (!got) return null;
+    const mark = !old ? "" : revision ? `r~${revision}!` : `a~${at}!`;                     // its files have their own addresses: today's are others
     const blocks = await Promise.all(Array.isArray(got) ? got : got.blocks ?? [got]);
     const info = (await one(ref)) ?? {}, uri = info.uri ?? ref.uri;
-    return { ok: true, v: VERSION, uri, title: got.title ?? info.title ?? ref.id, type: info.type ?? kinds().get(ref.kind)?.type ?? "data", revision: info.revision ?? null,
-      summary: info.summary ?? "", updated: info.updated ?? null,
-      blocks: blocks.filter((b) => b && VOCABULARY.blocks.includes(b.as)).map((b, i) => served(b, uri, String(i))) };
+    return { ok: true, v: VERSION, uri, title: got.title ?? info.title ?? ref.id, type: info.type ?? kinds().get(ref.kind)?.type ?? "data",
+      ...(old ? { revision: String(got.revision ?? revision), summary: String(got.summary ?? ""), updated: iso(got.updated), asked: old } : { revision: info.revision ?? null, summary: info.summary ?? "", updated: info.updated ?? null }),
+      blocks: blocks.filter((b) => b && VOCABULARY.blocks.includes(b.as)).map((b, i) => served(full ? uncut(b) : b, uri, `${mark}${i}`)) };
   };
   const first = (v) => String((Array.isArray(v) ? v[0] : v) ?? "");
   const send = (res, status, body) => res.set("Cache-Control", "no-store").status(status).json(body);
@@ -384,12 +394,16 @@ export function installMaterials(app, { app: appId, things, preview = null, mate
     let wanted = first(q.kind).split(",").filter(Boolean);
     wanted = wanted.length ? wanted : null;
     const asked = first(q.type).split(",").filter(isType);
-    if (asked.length) {
-      wanted = [...kinds().values()].filter((k) => asked.some((t) => same(k.type, t))).map((k) => k.kind).filter((k) => !wanted || wanted.includes(k));
-      if (!wanted.length) return send(res, 200, { ...head, things: [], more: false });
-    }
     const words = fold(first(q.q)).split(/\s+/).filter(Boolean);
-    let found = await rows({ text: first(q.q).trim().slice(0, 200), since: since ? new Date(since) : null, limit: limit + 1, kinds: wanted });
+    const ask = (some, most) => rows({ text: first(q.q).trim().slice(0, 200), since: since ? new Date(since) : null, limit: most, kinds: some });
+    let found = [];
+    if (asked.length) {                                                                    // a row may say another type than its kind: those are looked at too
+      const named = [...kinds().values()].filter((k) => !wanted || wanted.includes(k.kind)), fit = (type) => asked.some((t) => same(type, t));
+      const [yes, no] = [named.filter((k) => fit(k.type)), named.filter((k) => !fit(k.type))].map((some) => some.map((k) => k.kind));
+      if (yes.length) found.push(...await ask(yes, limit + 1));
+      if (no.length) found.push(...await ask(no, MAX_THINGS));
+      found = found.filter((r) => fit(r.type));
+    } else found = await ask(wanted, limit + 1);
     found = found.filter((r) => (!wanted || wanted.includes(r.kind)) && (!since || (r.updated ?? "") >= since)
       && (!words.length || r.matched || words.every((w) => fold(`${r.title} ${r.summary}`).includes(w))));
     found.sort((a, b) => String(b.updated ?? "").localeCompare(String(a.updated ?? "")));
@@ -398,14 +412,16 @@ export function installMaterials(app, { app: appId, things, preview = null, mate
   app.get(PREVIEW_PATH, guarded(async (req, res) => {
     const ref = ownRef(first(req.query?.uri));
     if (!ref) return send(res, 400, { ok: false, reason: "bad_uri" });
-    const body = await view(ref);
-    return body ? send(res, 200, body) : send(res, 404, { ok: false, reason: "not_found" });
+    const want = { revision: first(req.query?.revision), at: first(req.query?.at), full: first(req.query?.full) === "1" };
+    const body = await view(ref, want);
+    return body ? send(res, 200, body) : send(res, 404, { ok: false, reason: want.revision || want.at ? "no_version" : "not_found" });
   }));
   app.get(ASSET_PATH, guarded(async (req, res) => {
     const ref = ownRef(first(req.query?.uri));
     if (!ref) return send(res, 400, { ok: false, reason: "bad_uri" });
     const key = `${ref.uri} ${first(req.query?.n) || "0"}`;
-    if (!assets.has(key) || !fs.existsSync(assets.get(key))) await view(ref);
+    const [, kind, old] = /^([ra])~(.*)!/.exec(first(req.query?.n)) ?? [];                // a file of an earlier version
+    if (!assets.has(key) || !fs.existsSync(assets.get(key))) await view(ref, kind === "r" ? { revision: old } : kind ? { at: old } : {});
     const full = assets.get(key);
     if (!full || !fs.existsSync(full)) return send(res, 404, { ok: false, reason: "not_found" });
     return res.set("Cache-Control", "private, max-age=60").type(mimeOf(typeOfFile(full))).sendFile(full, { dotfiles: "allow", cacheControl: false });
@@ -413,7 +429,8 @@ export function installMaterials(app, { app: appId, things, preview = null, mate
   app.get(MATERIAL_PATH, guarded(async (req, res) => {
     const ref = ownRef(first(req.query?.uri));
     if (!ref) return send(res, 400, { ok: false, reason: "bad_uri" });
-    const formats = kinds().get(ref.kind)?.formats ?? [], wanted = first(req.query?.type), asked = wanted.split(",").filter(isType);
+    const info = await one(ref);                                                           // what this very thing comes in, when its row says it
+    const formats = info?.formats ?? kinds().get(ref.kind)?.formats ?? [], wanted = first(req.query?.type), asked = wanted.split(",").filter(isType);
     if (wanted && !asked.length) return send(res, 400, { ok: false, reason: "bad_type", formats });
     const pick = (test) => { for (const t of asked) for (const f of formats) if (test(f, t)) return f; return null; };
     const chosen = asked.length ? pick(same) ?? pick(fits) : formats[0];
@@ -421,8 +438,8 @@ export function installMaterials(app, { app: appId, things, preview = null, mate
     let got = material ? await material(ref, chosen) : null;
     if (got === null || got === undefined || got === false) return send(res, 404, { ok: false, reason: "not_found" });
     if (typeof got === "string") got = chosen === "link/url" ? url(got) : content(got);
-    const info = (await one(ref)) ?? {}, type = got.type ?? chosen, title = got.title ?? info.title ?? ref.id;
-    const body = { ok: true, v: VERSION, uri: ref.uri, revision: got.revision ?? info.revision ?? null, type, title,
+    const type = got.type ?? chosen, title = got.title ?? info?.title ?? ref.id;
+    const body = { ok: true, v: VERSION, uri: ref.uri, revision: got.revision ?? info?.revision ?? null, type, title,
       name: got.name ?? `${title.replace(/[<>:|?*/\\"\u0000-\u001f]+/g, " ").trim().slice(0, 120) || "material"}.${suffixOf(type)}`,
       src: `${MATERIAL_PATH}?uri=${encodeURIComponent(ref.uri)}&type=${encodeURIComponent(chosen)}&raw=1` };
     if (got.path) {
