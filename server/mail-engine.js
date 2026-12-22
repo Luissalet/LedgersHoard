@@ -24,7 +24,8 @@ import { runtime } from "./mail-runtime.js";
 import { beginBatch, flushBatch, notify, setHistory, HISTORY_AFTER_MS } from "./notifications.js";
 import * as subs from "./subscriptions.js";
 import { sweepAll } from "./alerts.js";
-import { txRef } from "./family.js";
+import { callApp, txRef } from "./family.js";
+import { attachDoc } from "./tx-links.js";
 import { proposeForEntry, announceProposals } from "./receivables.js";
 
 export const PAYMENT_GMAIL_QUERY = '(recibo OR factura OR "has pagado" OR "pago realizado" OR "pago recibido" OR cargo OR "se ha cargado" OR "compra realizada" OR "tu pedido" OR "total del pedido" OR suscripción OR renovación OR membresía OR "próximo cobro" OR "prueba gratuita" OR reembolso OR receipt OR invoice OR "your payment" OR "payment received" OR "payment confirmation" OR subscription OR renewal OR "your order" OR refund OR "trial ends") -category:promotions -category:social -category:forums';
@@ -329,6 +330,45 @@ async function handleSameOrder(base, facts, prior, settings) {
   }
   if (entry_id) await claimMail(facts.hub_id, txRef(entry_id));
   return { state: "duplicate", kind, message_id, entry_id, reasons: facts.reasons };
+}
+
+const PAPERS_FOR_DAYS = 45;              // how long a payment waits for Kafka to file its attachment
+const COSTS_MONEY = new Set(["invoice", "receipt", "bill", "insurance", "subscription", "fine", "tax"]);
+
+/** Payments whose mail only says «te adjuntamos el recibo»: the amount is in the attachment, and Kafka, which files the same mail,
+ *  has read it. Only the paper of that very mail counts, and only when it tells one amount. Returns the movements recorded. */
+export async function completeFromPapers({ settings = mailSettings(), today = todayLocal() } = {}) {
+  const waiting = db().prepare("SELECT * FROM mail_messages WHERE state = 'review' AND kind = 'charge' AND json_extract(facts, '$.amount_cents') IS NULL AND ts >= ? ORDER BY ts DESC LIMIT 40")
+    .all(addDays(today, -PAPERS_FOR_DAYS)).map(mailRow);
+  if (!waiting.length) return [];
+  const list = await callApp("kafka", "mail_list", { kind: "doc", limit: 300 });
+  const filed = new Map((list.ok ? list.result?.mails || [] : []).map((m) => [m.message_id, m.doc_ids || []]));
+  const made = [];
+  for (const mail of waiting) {
+    const papers = [];
+    for (const id of (filed.get(mail.message_id) || []).slice(0, 6)) {
+      const doc = (await callApp("kafka", "doc_get", { doc: id, include_text: false })).result?.document;
+      const cents = Number(doc?.amount) > 0 ? Math.round(Number(doc.amount) * 100) : null;
+      if (cents && COSTS_MONEY.has(doc.kind)) papers.push({ ref: `hoard://kafka/document/${id}`, title: doc.title || "", cents, currency: doc.currency || "EUR", date: parseDate(String(doc.issue_date || "")), issuer: doc.issuer || "" });
+    }
+    const [paper] = papers;
+    if (!paper || papers.some((p) => p.cents !== paper.cents || p.currency !== paper.currency)) continue;
+    const merchant = mail.facts.merchant || paper.issuer || null;
+    const facts = { ...mail.facts, merchant, merchant_key: mail.facts.merchant_key || (merchant ? merchantKey(merchant) : null), amount_cents: paper.cents, currency: paper.currency,
+      charge_date: mail.facts.charge_date || paper.date, amount_source: "kafka", confidence: Math.max(mail.facts.confidence || 0, 90), paper: paper.ref };      // the mail says it was paid and its own paper says how much
+    const known = facts.charge_date && merchant ? findMatchingEntry({ amount_cents: -paper.cents, date: facts.charge_date, merchant }) : null;
+    if (known) {                                          // the bank brought it first
+      updateMail(mail.message_id, { state: "duplicate", entry_id: known.id, facts: { ...facts, review_reasons: [], duplicate_of: known.id, duplicate_reason: "movimiento existente" } });
+      attachDoc(known.id, paper.ref, paper.title);
+      continue;
+    }
+    const { reasons, chosen } = reviewReasonsFor(facts, settings);
+    if (reasons.length) { updateMail(mail.message_id, { facts: { ...facts, review_reasons: reasons } }); continue; }
+    const entry = await recordNow({ base: { message_id: mail.message_id, subject: mail.subject }, facts: { ...facts, kind: "charge" }, chosen, existing: true });
+    attachDoc(entry.id, paper.ref, paper.title);
+    made.push(getEntry(entry.id));
+  }
+  return made;
 }
 
 /** A bill to pay by a day: it waits, and a reminder of it only completes it. */
@@ -702,6 +742,9 @@ export async function scanMail({ since_days = null, query = "", trigger = "manua
       const joined = (await settleForeign()).length;      // the bank's line may have come first
       run.review = Math.max(0, run.review - joined);
       run.recorded += joined;
+      const read = (await completeFromPapers({ settings, today: localDate(new Date(nowMs)) })).length;
+      run.review = Math.max(0, run.review - read);
+      run.recorded += read;
       await source.commit?.(answer);
       // reminders and budgets; a quiet first read leaves them to the hourly check so the history is not rung at once
       if (last || !settings.quiet_history) run.alerts += await sweepAll(localDate(new Date(nowMs)));
