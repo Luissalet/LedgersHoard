@@ -64,10 +64,10 @@ test("the declared pattern is valid for the Hub and opens the movement's own vie
 
 test("the interface knows the route the pattern uses and mounts the element only on one movement", () => {
   const page = fs.readFileSync(path.join(ROOT, "client", "src", "pages", "Movimientos.jsx"), "utf8");
-  assert.ok(page.includes('params.get("tx")') && page.includes("<EntryDetail"));
-  assert.ok(!page.includes("<FamilyRelated"), "the list never asks the memory");
-  const detail = fs.readFileSync(path.join(ROOT, "client", "src", "components", "EntryDetail.jsx"), "utf8");
-  assert.ok(detail.includes("<FamilyRelated txId={entry.id}"));
+  assert.ok(page.includes('new URLSearchParams(window.location.hash.split("?")[1] || "").get("tx")'));
+  const row = fs.readFileSync(path.join(ROOT, "client", "src", "components", "EntryRow.jsx"), "utf8");
+  assert.ok(page.includes("{tx && result.items.map"));
+  assert.ok(row.indexOf("<FamilyRelated") < row.indexOf("data-entry={entry.id}"));
   const element = fs.readFileSync(path.join(ROOT, "client", "src", "components", "FamilyRelated.jsx"), "utf8");
   assert.ok(element.includes("hoard://ledger/tx/${encodeURIComponent(txId)}"));
   assert.ok(!/item-title|text-from|title=/.test(element), "the page sends nothing but the movement's address");
@@ -178,6 +178,6 @@ test("the shared scripts and the family-links routes are served by the app", asy
     assert.ok((await res.text()).includes(mark), url);
   }
   assert.equal((await s.call("GET", "/api/family/open?uri=nonsense")).status, 400);
-  const row = fs.readFileSync(path.join(ROOT, "client", "src", "components", "EntryDetail.jsx"), "utf8");
-  assert.ok(row.includes("hasFamilyUri(entry.note)") && row.includes("<FamilyLinks as=\"span\" key={entry.note}"));
+  const row = fs.readFileSync(path.join(ROOT, "client", "src", "components", "EntryRow.jsx"), "utf8");
+  assert.ok(row.includes("hasFamilyUri(entry.note)") && row.includes("<FamilyLinks as=\"td\" key={entry.note}"));
 });
