@@ -1,6 +1,8 @@
 // What an agent proposes over the ledger waits until the person decides, field by field.
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { bootServer } from "./helpers.js";
 
 async function setup(t) {
@@ -68,6 +70,46 @@ test("a movement proposed with a category that is new can be kept, and the erran
   const [entry] = (await s.run("list_entries", { text: "Clínica" })).items;
   assert.deepEqual([entry.category_name, (await s.get(s.entry.id)).category_name], ["Veterinario", "Juguetes"]);
   assert.equal((await s.run("list_categories")).categories.find((c) => c.name === "Veterinario").kind, "expense");
+});
+
+test("what an agent records goes away whole, and what was already in the ledger only loses its paper", async (t) => {
+  const s = await setup(t);
+  const last = () => JSON.parse(fs.readFileSync(path.join(s.dataDir, "agent_journal.jsonl"), "utf8").trim().split("\n").at(-1));
+  const put = async (body) => (await (await fetch(`${s.base}/api/agent/changes/put`, { method: "POST", headers: { "Content-Type": "application/json", authorization: `Bearer ${s.token}` }, body: JSON.stringify(body) })).json());
+  const steps = () => (last().changes ?? []).map((c) => [c.uri.split("/")[3], c.op, c.path.split("/")[0]]);
+  const paper = (n) => ({ uri: `hoard://kafka/document/d_${n}`, title: `Factura ${n}` });
+
+  const made = await s.run("expense_record", { expense: { merchant: "Talleres Roble", amount: 121, date: "2026-12-18", document: paper(1) }, account: "Banco" });
+  assert.deepEqual([made.action, last().seen, steps()], ["created", "all", [["tx", "insert", ""]]]);
+  await s.run("expense_record", { expense: { merchant: "Talleres Roble", amount: 121, date: "2026-12-18", document: paper(1) } });
+  assert.deepEqual([last().seen, steps()], ["all", []], "it was there and nothing was written");
+  const linked = await s.run("expense_record", { expense: { merchant: "Bazar Oriente", amount: 42, date: "2026-12-17", document: paper(2) } });
+  assert.deepEqual([linked.action, linked.tx_id, steps()], ["linked", s.entry.id, [["tx", "insert", "documents"]]]);
+  assert.equal((await put({ uri: `hoard://ledger/tx/${s.entry.id}`, path: last().changes[0].path, op: "delete" })).ok, true);
+  assert.deepEqual((await s.get(s.entry.id)).docs, []);
+  assert.equal((await put({ uri: `hoard://ledger/tx/${made.tx_id}`, op: "delete" })).ok, true);
+  assert.equal((await s.call("GET", `/api/entries/${made.tx_id}`)).status, 404);
+
+  const { out, in: into } = await s.run("transfer", { from: "Banco", to: "Tarjeta", amount: "50", date: "2026-12-19", from_account: "Banco", to_account: "Tarjeta" }).catch(() => ({}));
+  if (out) assert.deepEqual([out.id, into.id].length, steps().length);
+
+  await s.run("upsert_category", { name: "Tebeos", kind: "expense" });
+  assert.deepEqual(steps(), [["category", "insert", ""]]);
+  await s.run("upsert_category", { name: "Tebeos", kind: "expense", color: "#335577" });
+  assert.deepEqual(steps(), [["category", "set", "color"]]);
+});
+
+test("a pasted receipt goes away whole and can be pasted again", async (t) => {
+  const s = await bootServer(); t.after(s.stop);
+  const run = async (name, args) => { const r = await s.agent(name, args); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+  await run("upsert_account", { name: "Banco", opening_balance: "1000" });
+  const receipt = { subject: "Factura de Neumáticos Haya", text: "Factura de Neumáticos Haya\nCambio de ruedas\nTotal: 210,00 €\nFecha: 18/12/2026" };
+  const read = await run("mail_paste", receipt);
+  const [step] = JSON.parse(fs.readFileSync(path.join(s.dataDir, "agent_journal.jsonl"), "utf8").trim().split("\n").at(-1)).changes;
+  assert.deepEqual([read.state, step.uri, step.op, step.path], ["recorded", `hoard://ledger/tx/${read.entry.id}`, "insert", ""]);
+  const gone = await s.call("POST", "/api/agent/changes/put", { uri: step.uri, op: "delete" }, { authorization: `Bearer ${s.token}` });
+  assert.equal(gone.body.ok, true, JSON.stringify(gone.body));
+  assert.equal((await run("mail_paste", receipt)).state, "recorded");
 });
 
 test("the lines of a scenario are changes of the scenario", async (t) => {

@@ -4,6 +4,7 @@ import { db, transaction, dataDir } from "./db.js";
 import { getAccount, listAccounts, resolveAccountFuzzy } from "./accounts.js";
 import { createCategory, deleteCategory, getCategory, resolveCategory, updateCategory } from "./categories.js";
 import { createEntry, deleteEntry, getEntry, updateEntry } from "./entries.js";
+import { onFound } from "./family-materials.js";
 import { attachDoc, detachDoc } from "./tx-links.js";
 import { addScenarioLine, createScenario, deleteScenario, deleteScenarioLine, getScenario, updateScenario, updateScenarioLine } from "./forecast.js";
 import { createReceivable, deleteReceivable, getReceivable, updateReceivable } from "./receivables.js";
@@ -61,7 +62,11 @@ const txPatch = {
 function applyTx({ id, parts, op }, value) {
   const [head, ref] = parts;
   if (head === undefined) {
-    if (op === "delete" || value === undefined) { deleteEntry(id); return null; }
+    if (op === "delete" || value === undefined) {
+      db().prepare("DELETE FROM mail_messages WHERE entry_id = ? AND message_id LIKE 'paste:%'").run(id);        // a receipt that was pasted can be pasted again
+      deleteEntry(id);
+      return null;
+    }
     const patch = Object.assign({}, ...Object.entries(value).filter(([k]) => txPatch[k]).map(([k, v]) => txPatch[k](v, cents(value.amount))));
     const made = createEntry({ ...patch, account_id: patch.account_id ?? listAccounts({ includeArchived: false })[0]?.id, source: "agent" });
     rename("entries", made.id, id);
@@ -137,8 +142,11 @@ function applyScenario({ id, parts }, value) {
 // ------------------------------------------------------------------ which thing each tool writes
 const uri = (kind, id) => (id ? [`hoard://ledger/${kind}/${encodeURIComponent(id)}`] : []);
 const named = (list, ref, name) => list.find((x) => x.id === ref || String(x[name]).toLowerCase() === String(ref).toLowerCase())?.id;
+/** A pasted receipt made a movement of its own: it did not join one that the bank had brought. */
+const pasted = (result) => result?.state === "recorded" && !result.already && !result.mail?.matched_bank && !!result.entry?.id;
 function things(name, args, result) {
   if (["add_entry", "update_entry", "expense_record"].includes(name)) return uri("tx", args.id || result?.entry?.id || result?.tx_id);
+  if (name === "mail_paste") return pasted(result) ? uri("tx", result.entry.id) : [];
   if (name === "delete_entry") { const e = getEntry(args.id); return [...uri("tx", args.id), ...(e?.transfer_id ? db().prepare("SELECT id FROM entries WHERE transfer_id = ? AND id != ?").all(e.transfer_id, args.id).flatMap((r) => uri("tx", r.id)) : [])]; }
   if (name === "transfer") return [...uri("tx", result?.out?.id), ...uri("tx", result?.in?.id)];
   if (name === "tx_attach_doc") return uri("tx", args.tx_id);
@@ -156,6 +164,10 @@ export const REHEARSE = ["add_entry", "update_entry", "delete_entry", "transfer"
   "delete_scenario_line", "subscription_create", "subscription_update", "subscription_delete", "receivable_add", "receivable_update",
   "list_entries", "search_entries", "summary", "budget_status", "balance", "cash_forecast", "forecast_month"];
 
+/** The tools that make a whole thing: undoing one takes it away. An expense may be in the ledger already ("": nothing was written). */
+const CREATES = { add_entry: "tx", mail_paste: "tx", transfer: "tx", create_scenario: "scenario", subscription_create: "subscription", receivable_add: "receivable",
+  expense_record: (r) => ({ created: "tx", already: "" })[r.action] ?? null, upsert_category: (r) => (r.created ? "category" : null) };
+
 export function createLedgerProposals(tools) {
   const proposals = createProposals({ app: "ledger", dataDir: dataDir(), sandbox: (fn) => transaction(fn) });
   const at = (hash) => (id) => `/#/${hash}${encodeURIComponent(id)}`;
@@ -165,6 +177,8 @@ export function createLedgerProposals(tools) {
   kind("subscription", loadSubscription, applySubscription, "suscripciones?subscription=");
   kind("receivable", loadReceivable, applyReceivable, "cobros?receivable=");
   kind("scenario", loadScenario, applyScenario, "prevision?scenario=");
-  proposals.tools(tools, { rehearse: REHEARSE, things });
+  proposals.tools(tools, { rehearse: REHEARSE, things, creates: CREATES });
+  // An expense that was already in the ledger only gets its paper: which movement it is, is known when it is written.
+  onFound((id) => proposals.changes.was(uri("tx", id)[0], loadTx(id)));
   return proposals;
 }

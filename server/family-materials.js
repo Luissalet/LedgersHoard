@@ -217,6 +217,10 @@ function usualAccount(merchant) {
     .find((r) => merchantMatches(merchant, r.name) || merchantMatches(r.name, merchant)) ?? null;
 }
 
+let found = () => {};
+/** `fn(txId)` hears which movement an expense is about to be joined to: the record of what agents change needs it as it was. */
+export const onFound = (fn) => { found = fn; };
+
 /**
  * Record an expense that another app describes. It is written once: an expense already in the ledger (same paper, or same amount,
  * date and merchant, as the bank brings it) is linked to its paper instead of being repeated.
@@ -239,7 +243,7 @@ export function recordExpense({ expense, account = "", category = "", source = "
   if (!income) {
     const near = [date, issued].filter(Boolean).flatMap((d) => txFind({ amount: euros(cents), date: d, merchant, days: 5, currency: item.currency ?? "" }).matches);
     const strong = [...new Map(near.filter((m) => m.score >= 0.8).map((m) => [m.tx_id, m])).values()];
-    if (strong.length === 1) { link(strong[0].tx_id); return { action: "linked", tx_id: strong[0].tx_id, entry: present(getEntry(strong[0].tx_id)) }; }
+    if (strong.length === 1) { found(strong[0].tx_id); link(strong[0].tx_id); return { action: "linked", tx_id: strong[0].tx_id, entry: present(getEntry(strong[0].tx_id)) }; }
   }
   const usual = usualAccount(merchant);
   const into = account ? resolveAccountOrFail(account) : usual ? getAccount(usual.id) : resolveAccountOrFail("");

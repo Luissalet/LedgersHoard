@@ -17,6 +17,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 - `Ctrl K` busca un movimiento por comercio o importe y hace cualquier cosa de la app, `Espacio` echa un vistazo a la fila elegida y el botón derecho enseña lo que se puede hacer con ella, también llevarla a otra app de la familia. Las filas se pueden arrastrar.
 - **Deshacer** (`Ctrl Z`) devuelve el último cambio, sea editar, borrar, importar un extracto o un cambio en varios movimientos a la vez. Si alguien ha tocado lo mismo después, lo dice y no lo pisa. Un asistente también puede deshacer lo suyo.
 - **Propuestas**: un asistente puede proponer en vez de escribir. Cada cambio espera sobre su campo, con lo que había y lo que habría, y se aplica o se descarta de uno en uno o todo junto. Lo que quiere crear espera en la barra de arriba.
+- Lo que apunta un asistente se deshace desde **Cambios**, en el Hub. Un movimiento, una suscripción o un cobro que haya creado se va entero; un gasto que se unió a un movimiento del banco solo pierde su papel.
 
 **El dinero de cada día**
 - **Por venir > Previsión** dibuja el saldo día a día, de uno a doce meses, desde lo que hay hoy: suscripciones, cargos e ingresos que se repiten, facturas por cobrar y el gasto diario medio, que se puede quitar.

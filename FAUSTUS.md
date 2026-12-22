@@ -21,6 +21,8 @@ Una factura que llega por correo con un día para pagarla no es un gasto todaví
 
 Cada cambio, venga de la página o de un asistente, se puede devolver: `undo_list` enseña los últimos y `undo_change` devuelve uno. Si lo mismo ha cambiado después, contesta con un conflicto y no toca nada. Lo que sale de Ledger (un correo enviado, una lectura del buzón, un papel cerrado en Kafka) no entra. `GET /api/undo` y `POST /api/undo` hacen lo mismo desde la página, en Ctrl Z.
 
+Cada escritura de un agente queda además en `agent_journal.jsonl` con su antes y su después (`GET /api/agent/changes`), y la persona la deshace desde Cambios, en el Hub. `x-undo`, en el catálogo, dice antes de llamar si una herramienta tiene vuelta atrás.
+
 ## Propuestas
 
 Con `_mode: "propose"`, las herramientas que crean, cambian o borran movimientos, categorías y presupuestos, suscripciones, cobros y escenarios no escriben: dejan una propuesta que la persona decide campo a campo donde lo lee, o en la barra de arriba si es algo nuevo. `proposal_open`, `proposal_add` y `proposal_ready` sirven para una propuesta con varios cambios y su porqué; `proposal_get` dice en qué quedó.
