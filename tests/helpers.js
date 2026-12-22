@@ -11,7 +11,7 @@ export function tempDir() {
 
 export async function bootServer(options = {}) {
   const dataDir = tempDir();
-  const { app, token } = createApp({ dataDir, dataDirConfigured: true, serveStatic: false, ...options });
+  const { app, token, proposals } = createApp({ dataDir, dataDirConfigured: true, serveStatic: false, ...options });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, "127.0.0.1", () => resolve(s));
   });
@@ -27,6 +27,7 @@ export async function bootServer(options = {}) {
   const agent = (name, args) => call("POST", "/api/agent/call", { name, arguments: args }, { Authorization: `Bearer ${token}` });
   const stop = async () => {
     await new Promise((resolve) => server.close(resolve));
+    proposals.close();
     close();
     fs.rmSync(dataDir, { recursive: true, force: true });
   };
