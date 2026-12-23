@@ -122,7 +122,7 @@ export default function Importar() {
       {!active.length ? (
         <Empty text="Necesitas una cuenta a la que importar." action={<a href="#/cuentas" className="btn btn-primary">Crear cuenta</a>} />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <Section title="1. Archivo">
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr]">
               <Field label="Archivo CSV u OFX"><input type="file" accept=".csv,.txt,.ofx,.qfx,text/csv,application/x-ofx" className="field" onChange={onFile} /></Field>
