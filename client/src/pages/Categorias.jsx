@@ -208,7 +208,7 @@ export default function Categorias() {
   const addressed = useAddressParam("category");
   const target = categories.find((item) => item.id === addressed);
   const row = (c) => (
-    <tr key={c.id} {...addressTarget(c.id)} style={c.archived ? { opacity: 0.55 } : undefined}>
+    <tr data-hoard-thing={`hoard://ledger/category/${c.id}`} data-hoard-type="data" data-hoard-title={c.name} key={c.id} {...addressTarget(c.id)} style={c.archived ? { opacity: 0.55 } : undefined}>
       <td>
         <span className="inline-flex items-center gap-2" style={{ paddingLeft: c.depth ? 18 : 0 }}>
           <input type="color" value={c.color || "#7a7a7a"} aria-label={`Color de ${c.name}`} className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0" onChange={(e) => update(c.id, { color: e.target.value }, null)} />

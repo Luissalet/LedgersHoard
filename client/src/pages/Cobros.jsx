@@ -427,7 +427,7 @@ export default function Cobros() {
       <FamilyArrival id={addressed} title={target?.client} ready={!!data && !loadError} list={backToList}
         uri={"hoard://ledger/receivable/" + encodeURIComponent(addressed)} />
       {loadError && <p role="alert" className="help">No se pudieron cargar las facturas. <button type="button" className="btn-link" onClick={load}>Reintentar</button></p>}
-      {target && <div {...addressTarget(target.id)} className="panel mb-4">{invoiceDetail(target)}</div>}
+      {target && <div data-hoard-thing={`hoard://ledger/receivable/${target.id}`} data-hoard-type="expense" data-hoard-title={target.client} {...addressTarget(target.id)} className="panel mb-4">{invoiceDetail(target)}</div>}
       {!addressed && (!data ? !loadError && <p className="help">Cargando…</p> : (
         <div className="space-y-4">
           {adding && <NewForm busy={busy} onCreate={create} onCancel={() => setAdding(false)} />}
@@ -473,7 +473,7 @@ export default function Cobros() {
                   <tbody>
                     {sorted.map((r) => (
                       <React.Fragment key={r.id}>
-                        <tr className="border-b align-top" style={{ borderColor: "var(--line)" }}>
+                        <tr data-hoard-thing={`hoard://ledger/receivable/${r.id}`} data-hoard-type="expense" data-hoard-title={r.client} className="border-b align-top" style={{ borderColor: "var(--line)" }}>
                           <td className="px-2 py-2">
                             {search ? <a className="btn-link text-left font-semibold" href={`${r.path}&${context}`}>{r.client}</a>
                               : <button type="button" className="btn-link text-left font-semibold"

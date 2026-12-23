@@ -64,7 +64,7 @@ export default function Compartidos() {
               </p>
               <ul className="mt-2 divide-y text-[13px]" style={{ borderColor: "var(--line)" }}>
                 {r.expenses.map((x) => (
-                  <li key={`${x.tx_id}`} className="flex items-center justify-between gap-2 py-1.5">
+                  <li data-hoard-thing={`hoard://ledger/tx/${x.tx_id}`} data-hoard-type="expense" data-hoard-title={x.counterparty || x.concept || "Movimiento"} key={`${x.tx_id}`} className="flex items-center justify-between gap-2 py-1.5">
                     <a href={`#/movimientos?tx=${x.tx_id}`} className="btn-link">{dateLabel(x.date)} · {x.merchant || "Sin concepto"}</a>
                     <span className="num">{formatCents(x.share_cents, symbol)}</span>
                   </li>

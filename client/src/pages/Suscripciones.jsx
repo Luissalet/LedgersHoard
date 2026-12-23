@@ -111,7 +111,7 @@ function Card({ sub, categories, accounts, onPatch, onDelete, busy }) {
   const category = categories.find((c) => c.id === sub.category_id);
   const dim = sub.status === "cancelled" || sub.status === "paused";
   return (
-    <article {...addressTarget(sub.id)} className="panel min-w-0 [overflow-wrap:anywhere]" style={dim ? { opacity: 0.72 } : undefined}>
+    <article data-hoard-thing={`hoard://ledger/subscription/${sub.id}`} data-hoard-type="expense" data-hoard-title={sub.merchant} {...addressTarget(sub.id)} className="panel min-w-0 [overflow-wrap:anywhere]" style={dim ? { opacity: 0.72 } : undefined}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-[16px] font-semibold"><a className="btn-link" href={"#/suscripciones?subscription=" + encodeURIComponent(sub.id)}>{sub.merchant}</a></h3>

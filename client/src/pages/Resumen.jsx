@@ -83,7 +83,7 @@ function ForecastCard({ forecast, symbol }) {
               <thead><tr><th>{en ? "Date" : "Fecha"}</th><th>{en ? "Description" : "Concepto"}</th><th className="r">{en ? "Amount" : "Importe"}</th></tr></thead>
               <tbody>
                 {forecast.lines.map((l, i) => (
-                  <tr key={`${l.source}-${l.date}-${i}`}>
+                  <tr data-hoard-thing={l.uri} data-hoard-type="deadline" data-hoard-title={l.title || l.label} key={`${l.source}-${l.date}-${i}`}>
                     <td className="num whitespace-nowrap">{dateLabel(l.date)}</td>
                     <td>
                       {l.path ? <a href={l.path} className="btn-link font-semibold">
@@ -285,7 +285,7 @@ export default function Resumen() {
                     <thead><tr><th>Fecha</th><th>Concepto</th><th className="hidden sm:table-cell">Categoría</th><th className="r">Importe</th></tr></thead>
                     <tbody>
                       {recent.map((e) => (
-                        <tr key={e.id}>
+                        <tr data-hoard-thing={`hoard://ledger/tx/${e.id}`} data-hoard-type="expense" data-hoard-title={e.counterparty || e.note || "Movimiento"} key={e.id}>
                           <td className="num whitespace-nowrap">{dateLabel(e.date)}</td>
                           <td>{e.counterparty || e.note || <span className="help">(sin concepto)</span>}<div className="help text-[11px] sm:hidden">{e.category_name || ""}</div></td>
                           <td className="hidden sm:table-cell">{e.category_name || <span className="help">—</span>}</td>

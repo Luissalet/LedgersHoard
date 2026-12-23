@@ -129,7 +129,7 @@ export default function Prevision() {
       </div>
     </Section>
     {comparison && <ForecastComparison comparison={comparison} accounts={accounts || []} symbol={symbol} />}
-    {scenario && <div {...addressTarget(scenario.id)}><Section title={`Supuestos · ${scenario.name}`} className="mt-4">
+    {scenario && <div {...addressTarget(scenario.id)}><Section title={<span data-hoard-thing={`hoard://ledger/scenario/${scenario.id}`} data-hoard-type="data" data-hoard-title={scenario.name}>Supuestos · {scenario.name}</span>} className="mt-4">
       <form onSubmit={addLine} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 items-end">
         <Field label="Concepto"><input className="field" required value={line.label} onChange={(e) => setLine({ ...line, label: e.target.value })} placeholder="Alquiler" /></Field>
         <Field label="Cuenta"><select className="field" required value={line.account_id || accounts?.[0]?.id || ""} onChange={(e) => setLine({ ...line, account_id: e.target.value })}>{(accounts || []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>

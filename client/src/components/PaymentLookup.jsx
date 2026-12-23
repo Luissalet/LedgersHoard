@@ -91,7 +91,7 @@ export default function PaymentLookup({ accounts, onLinked }) {
             ? (en ? "Choose the movement for this document." : "Elige el movimiento al que corresponde el justificante.")
             : (en ? `${current.data.count} matches, best scores first.` : `${current.data.count} coincidencias, ordenadas por puntuación.`)}</p>}
           {current.data.matches.length ? <ul className="divide-y border-y" style={{ borderColor: "var(--line)" }} aria-label={en ? "Matching payments" : "Pagos candidatos"}>
-            {current.data.matches.map((match) => <li className="grid gap-x-4 gap-y-2 py-3 text-[13px] lg:grid-cols-[minmax(0,1fr)_auto_auto]" key={match.tx_id}>
+            {current.data.matches.map((match) => <li data-hoard-thing={`hoard://ledger/tx/${match.tx_id}`} data-hoard-type="expense" data-hoard-title={match.counterparty || "Movimiento"} className="grid gap-x-4 gap-y-2 py-3 text-[13px] lg:grid-cols-[minmax(0,1fr)_auto_auto]" key={match.tx_id}>
               <div className="min-w-0">
                 <strong className="break-words">{match.merchant || (en ? "No description" : "Sin concepto")}</strong>
                 <div className="help break-words"><time dateTime={match.date}>{dateLabel(match.date)}</time> · {match.account}</div>

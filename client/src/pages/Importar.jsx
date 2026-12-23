@@ -218,7 +218,7 @@ export default function Importar() {
                 <thead><tr><th>Fecha</th><th>Archivo</th><th className="r">Filas</th><th className="r">Añadidas</th><th className="r">Omitidas</th></tr></thead>
                 <tbody>
                   {history.map((h) => (
-                    <tr key={h.id}><td className="num">{h.created_at.slice(0, 16).replace("T", " ")}</td><td><a href={h.path} className="btn-link">{h.filename || "Extracto pegado"}</a></td><td className="r num">{h.rows_total}</td><td className="r num">{h.rows_added}</td><td className="r num">{h.rows_skipped}</td></tr>
+                    <tr data-hoard-thing={`hoard://ledger/import/${h.id}`} data-hoard-type="data" data-hoard-title={h.filename || "Extracto pegado"} key={h.id}><td className="num">{h.created_at.slice(0, 16).replace("T", " ")}</td><td><a href={h.path} className="btn-link">{h.filename || "Extracto pegado"}</a></td><td className="r num">{h.rows_total}</td><td className="r num">{h.rows_added}</td><td className="r num">{h.rows_skipped}</td></tr>
                   ))}
                 </tbody>
               </table></div>

@@ -138,7 +138,7 @@ export default function CashLine({ scenarioId, version }) {
           {shown.length ? <div className="overflow-x-auto"><table className="table">
             <thead><tr><th>{t("Día", "Day")}</th><th>{t("Qué", "What")}</th><th className="r">{t("Importe", "Amount")}</th>{!cash.asked && <th className="r hidden sm:table-cell">{t("Quedan", "Left")}</th>}</tr></thead>
             <tbody>{shown.map((e, i) => (
-              <tr key={`${e.source}-${e.date}-${i}`}>
+              <tr data-hoard-thing={e.uri} data-hoard-type="deadline" data-hoard-title={e.title || e.label} key={`${e.source}-${e.date}-${i}`}>
                 <td className="num whitespace-nowrap">{dateLabel(e.date)}</td>
                 <td className="[overflow-wrap:anywhere]">{e.kind === "paper" ? <FamilyAnchor uri={e.uri} className="btn-link">{e.title}</FamilyAnchor> : e.path ? <a className="btn-link" href={e.path}>{e.label}</a> : e.label}
                   <span className="chip ml-1">{KINDS[e.kind]?.[en ? 1 : 0] || e.kind}</span>

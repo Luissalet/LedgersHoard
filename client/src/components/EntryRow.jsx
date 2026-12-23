@@ -130,7 +130,7 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
   };
   if (detail) return (
     <article tabIndex={-1} onKeyDown={onKey} {...addressTarget(entry.id)} className="panel min-w-0 space-y-4 [overflow-wrap:anywhere]">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div data-hoard-thing={`hoard://ledger/tx/${entry.id}`} data-hoard-type="expense" data-hoard-title={entry.counterparty || "Movimiento"} className="flex flex-wrap items-baseline justify-between gap-2">
         <FamilyLinks as="h2" key={entry.counterparty} className="text-xl font-semibold">{entry.counterparty || (isTransfer ? "Traspaso" : "Movimiento")}</FamilyLinks>
         <strong className={entry.amount_cents < 0 ? "num expense" : "num income"}>{formatCents(entry.amount_cents, symbol)}</strong>
       </div>
@@ -173,7 +173,7 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
     </article>
   );
   return (
-    <tr data-entry={entry.id} tabIndex={0} onKeyDown={onKey}>
+    <tr data-hoard-thing={`hoard://ledger/tx/${entry.id}`} data-hoard-type="expense" data-hoard-title={entry.counterparty || "Movimiento"} data-entry={entry.id} tabIndex={0} onKeyDown={onKey}>
       <td className="num whitespace-nowrap">{dateLabel(entry.date)}</td>
       <td className={`num whitespace-nowrap font-semibold ${entry.amount_cents < 0 ? "expense" : "income"}`}>{formatCents(entry.amount_cents, symbol)}</td>
       <td>{entry.account_name}</td>

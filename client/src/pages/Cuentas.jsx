@@ -83,7 +83,7 @@ export default function Cuentas() {
   const addressed = useAddressParam("account");
   const target = accounts.find((item) => item.id === addressed);
   const row = (a) => (
-    <li key={a.id} {...addressTarget(a.id)} className="py-3">
+    <li data-hoard-thing={`hoard://ledger/account/${a.id}`} data-hoard-type="data" data-hoard-title={a.name} key={a.id} {...addressTarget(a.id)} className="py-3">
       {editing === a.id ? (
         <AccountForm id={a.id} initial={{ name: a.name, type: a.type, currency: a.currency, opening_balance: centsToText(a.opening_balance) }} onSubmit={(d) => update(a.id, d)} onCancel={() => setEditing(null)} busy={busy} submitLabel="Guardar" />
       ) : (
