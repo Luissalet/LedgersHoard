@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { Page, Section, Empty, Field, ConfirmDialog, MonthPicker, useAction } from "../components/ui.jsx";
-import { centsToText, dateLabel, monthLabel, thisMonth } from "../format.js";
+import { centsToText, dateLabel, monthLabel, thisMonth, today } from "../format.js";
+import { isEnglish } from "../product-api.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 import ChargeExplanation from "../components/ChargeExplanation.jsx";
 
@@ -175,6 +176,35 @@ function ReviewItem({ item, accounts, categories, onAccept, onIgnore, onRemove, 
   );
 }
 
+/** A bill a mail asks to pay and no movement has paid yet. */
+function Bill({ item, accounts, onPaid, onIgnore, busy }) {
+  const [amount, setAmount] = useState("");
+  const [account, setAccount] = useState("");
+  const en = isEnglish();
+  const late = item.due_date < today();
+  const open = accounts.filter((a) => !a.archived);
+  const paid = (e) => { e.preventDefault(); onPaid(item, { ...(item.amount_cents == null ? { amount } : {}), ...(account ? { account } : {}) }); };
+  return (
+    <li className="py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-[14px] font-semibold">{item.merchant || (en ? "No name" : "Sin nombre")}{item.order_ref && <span className="chip ml-1">{item.order_ref}</span>}</div>
+          <div className="help truncate" title={item.subject}>{item.subject}</div>
+        </div>
+        <div className="num text-[14px] font-semibold">{item.amount || ""} <span className={`text-[12px] font-normal ${late ? "expense" : "help"}`}>{late ? (en ? "Was due on " : "Venció el ") : (en ? "Due by " : "Hasta el ")}{dateLabel(item.due_date)}</span></div>
+      </div>
+      <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={paid}>
+        {item.amount_cents == null && <input className="field field-sm num !w-[100px]" inputMode="decimal" placeholder="12,50" aria-label={en ? "Amount" : "Importe"} value={amount} onChange={(e) => setAmount(e.target.value)} required />}
+        {open.length > 1 && <select className="field field-sm !w-auto" aria-label={en ? "Paid from" : "Pagada desde"} value={account} onChange={(e) => setAccount(e.target.value)}>
+          <option value="">{en ? "The mail account" : "La cuenta de los cobros"}</option>{open.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>}
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{en ? "Already paid" : "Ya está pagada"}</button>
+        <button type="button" className="btn btn-sm" onClick={() => onIgnore(item)} disabled={busy}>{en ? "Ignore" : "Ignorar"}</button>
+      </form>
+    </li>
+  );
+}
+
 function PasteBox({ onPaste, busy }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ from: "", subject: "", text: "" });
@@ -207,6 +237,7 @@ export default function Correo() {
   const [status, setStatus] = useState(null);
   const [source, setSource] = useState(null);
   const [review, setReview] = useState([]);
+  const [bills, setBills] = useState([]);
   const [recorded, setRecorded] = useState([]);
   const [duplicates, setDuplicates] = useState([]);
   const [notes, setNotes] = useState([]);
@@ -215,10 +246,10 @@ export default function Correo() {
 
   const load = useCallback(async () => {
     try {
-      const [st, rv, rc, du, nt] = await Promise.all([
-        api.mail.status(), api.mail.review(), api.mail.recorded(month), api.mail.messages({ state: "duplicate", limit: 20 }), api.mail.notifications(20),
+      const [st, rv, bl, rc, du, nt] = await Promise.all([
+        api.mail.status(), api.mail.review(), api.mail.bills(), api.mail.recorded(month), api.mail.messages({ state: "duplicate", limit: 20 }), api.mail.notifications(20),
       ]);
-      setStatus(st); setReview(rv.messages); setRecorded(rc.messages); setDuplicates(du.messages); setNotes(nt.notifications);
+      setStatus(st); setReview(rv.messages); setBills(bl.bills); setRecorded(rc.messages); setDuplicates(du.messages.filter((m) => m.kind !== "bill")); setNotes(nt.notifications);
     } catch (e) {
       notify({ kind: "error", text: e.message });
     }
@@ -243,7 +274,7 @@ export default function Correo() {
     const out = await run(() => api.mail.scan({}));
     if (!out) return;
     if (!out.ok) notify({ kind: "error", text: out.error || "La lectura ha fallado." });
-    else notify({ kind: "ok", text: `Leídos ${out.scanned} correos: ${out.recorded} apuntados, ${out.review} por revisar, ${out.duplicates} duplicados.` });
+    else notify({ kind: "ok", text: `Leídos ${out.scanned} correos: ${out.recorded} apuntados, ${out.review} por revisar${out.bills ? `, ${out.bills} por pagar` : ""}, ${out.duplicates} duplicados.` });
     await after();
   };
   const accept = async (item, overrides) => { const out = await run(() => api.mail.accept({ message_id: item.message_id, ...overrides }), "Apuntado."); if (out) await after(); };
@@ -257,7 +288,7 @@ export default function Correo() {
   const paste = async (form) => {
     const out = await run(() => api.mail.paste({ ...form, from: form.from || "" }));
     if (!out) return false;
-    notify({ kind: "ok", text: out.mail?.state === "recorded" ? "Recibo apuntado." : out.mail?.state === "review" ? "Recibo añadido a «Por revisar»." : "Recibo procesado." });
+    notify({ kind: "ok", text: out.mail?.state === "recorded" ? "Recibo apuntado." : out.mail?.state === "review" ? "Recibo añadido a «Por revisar»." : out.mail?.state === "unpaid" ? "Factura añadida a «Por pagar»." : "Recibo procesado." });
     await after();
     return true;
   };
@@ -274,6 +305,10 @@ export default function Correo() {
         <div className="space-y-4">
           <StatusCard status={status} source={source} onScan={scan} onSettings={settings} scanning={busy} accounts={accounts} />
           {status.account_problem && <p className="rounded-md border p-3 text-[13px]" style={{ background: "var(--warn-bg)", color: "var(--warn-ink)", borderColor: "var(--line)" }} role="status">{status.account_problem}</p>}
+
+          {bills.length > 0 && <Section title={isEnglish() ? "To pay" : "Por pagar"} aside={<span className="help num">{bills.length}</span>}>
+            <ul className="divide-y">{bills.map((b) => <Bill key={b.message_id} item={b} accounts={accounts} onPaid={accept} onIgnore={ignore} busy={busy} />)}</ul>
+          </Section>}
 
           <Section title={`Apuntado desde el correo en ${monthLabel(month)}`} aside={<span className="help num">{recorded.length} {recorded.length === 1 ? "movimiento" : "movimientos"}</span>}>
             {recorded.length ? (

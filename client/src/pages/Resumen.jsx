@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { Page, Section, MonthPicker, Empty } from "../components/ui.jsx";
 import UpcomingFinances from "../components/UpcomingFinances.jsx";
+import AskMoney from "../components/AskMoney.jsx";
 import { familyLanguage } from "../components/FamilyArrival.jsx";
 import { formatCents, dateLabel, monthLabel, monthEnd, thisMonth, ACCOUNT_TYPES } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
@@ -224,6 +225,14 @@ export default function Resumen() {
     return () => { alive = false; };
   }, [month, tick]);
 
+  const [cash, setCash] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    setCash(null);
+    if (month === thisMonth()) api.cash.line({ days: 30 }).then((c) => alive && setCash(c)).catch(() => {});
+    return () => { alive = false; };
+  }, [month, tick]);
+
   const active = (summary?.accounts || []).filter((a) => !a.archived);
   const total = active.reduce((s, a) => s + a.balance, 0);
 
@@ -240,6 +249,12 @@ export default function Resumen() {
           </div>
         </>
       )}
+      {cash?.asked && <AskMoney cash={cash} onSaved={() => setTick((n) => n + 1)} className="mb-5" />}
+      {cash?.missing_cents > 0 && <p className="panel mb-5 num" style={{ background: "var(--warn-bg)", color: "var(--warn-ink)" }} role="status">
+        {cash.short_from === cash.today ? (en ? "Already short by" : "Ya faltan") : (en ? `On ${dateLabel(cash.short_from)} short by` : `El ${dateLabel(cash.short_from)} faltan`)}{" "}
+        <strong>{formatCents(cash.missing_cents, cash.currency === "EUR" ? symbol : cash.currency)}</strong>{" "}
+        <a className="btn-link ml-2" href="#/prevision">{en ? "See how to get there" : "Ver cómo llegar"}</a>
+      </p>}
       <UpcomingFinances refreshToken={tick} />
       {forecast?.value ? <ForecastCard forecast={forecast.value} symbol={symbol} />
         : <div className="panel mb-5">

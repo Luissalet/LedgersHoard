@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { api } from "./api.js";
+import { api, takeStep } from "./api.js";
 import { installAppDock } from "./app-dock.js";
 import { Toast } from "./components/ui.jsx";
 import { useCopilotRefresh } from "./copilot-hooks.js";
+import { onTurnEnd } from "./copilot-context.js";
 import Resumen from "./pages/Resumen.jsx";
 import Movimientos from "./pages/Movimientos.jsx";
 import Cuentas from "./pages/Cuentas.jsx";
@@ -74,7 +75,22 @@ export default function App() {
   useEffect(() => installAppDock({ api, refresh, pages: PAGES.map((p) => p.path) }), [refresh]);
   useCopilotRefresh(refresh);   // the assistant finished a turn: accounts, categories and settings may have changed
 
-  const notify = useCallback((message) => setToast(message), []);
+  // Done, with its way back: the server numbers what each request wrote and the notice offers to undo it.
+  const notify = useCallback((message) => {
+    const step = message?.kind === "error" ? null : takeStep();
+    setToast(message && { ...message, undo: step });
+  }, []);
+  const undo = useCallback(async (step) => {
+    setToast(null);
+    try {
+      await api.undo(step);
+      takeStep();
+      onTurnEnd();      // every open view reads itself again
+      setToast({ kind: "ok", text: isEnglish() ? "Undone." : "Deshecho." });
+    } catch (e) {
+      setToast({ kind: "error", text: e.message });
+    }
+  }, [refresh]);
   const value = useMemo(() => ({ ...(state || {}), ready: !!state, refresh, notify }), [state, refresh, notify]);
 
   const page = PAGES.find((p) => p.path === route) || PAGES[0];
@@ -109,7 +125,7 @@ export default function App() {
           {state ? <Component key={page.path} /> : !error && <p className="help p-8">Cargando…</p>}
         </main>
       </div>
-      <Toast message={toast} onClose={() => setToast(null)} />
+      <Toast message={toast} onClose={() => setToast(null)} onUndo={undo} undoLabel={isEnglish() ? "Undo" : "Deshacer"} />
     </AppContext.Provider>
   );
 }

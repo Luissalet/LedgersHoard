@@ -1,10 +1,20 @@
 // Thin fetch wrapper. Every error surfaces as an Error with the server message.
+let step = null;       // the last change this window wrote: { id, at }
+/** The number of the change just made, once: whoever tells the user offers to undo it. */
+export function takeStep() {
+  const mine = step && Date.now() - step.at < 4000 ? step.id : null;
+  step = null;
+  return mine;
+}
+
 async function request(method, url, body, headers = {}) {
   const response = await fetch(url, {
     method,
     headers: body ? { "Content-Type": "application/json", ...headers } : headers,
     body: body ? JSON.stringify(body) : undefined,
   });
+  const written = Number(response.headers?.get?.("X-Ledger-Step"));
+  if (written) step = { id: written, at: Date.now() };
   let data = null;
   try { data = await response.json(); } catch { data = null; }
   if (!response.ok) throw Object.assign(new Error(data?.error || `Error ${response.status}`), { status: response.status });
@@ -19,6 +29,14 @@ const qs = (params) => {
 export const api = {
   paymentLookup: (criteria) => request("GET", `/api/tx/find${qs(criteria)}`),
   state: () => request("GET", "/api/state"),
+  undo: (id) => request("POST", "/api/undo", { step: id }),
+  cash: {
+    line: (options) => request("GET", `/api/cash${qs(options)}`),
+    settings: () => request("GET", "/api/cash/settings"),
+    save: (patch) => request("PUT", "/api/cash/settings", patch),
+    closePaper: (data) => request("POST", "/api/cash/papers/close", data),
+  },
+  money: { say: (data) => request("POST", "/api/money/say", data) },
   settings: (patch) => request("PUT", "/api/settings", patch),
   accounts: {
     balances: (at) => request("GET", `/api/accounts/balances${qs({ at })}`),
@@ -41,6 +59,7 @@ export const api = {
   },
   entries: {
     list: (filter) => request("GET", `/api/entries${qs(filter)}`),
+    tags: () => request("GET", "/api/tags"),
     create: (data) => request("POST", "/api/entries", data),
     update: (id, data) => request("PATCH", `/api/entries/${id}`, data),
     remove: (id) => request("DELETE", `/api/entries/${id}`),
@@ -92,6 +111,7 @@ export const api = {
     saveSettings: (patch) => request("PUT", "/api/mail/settings", patch),
     scan: (data) => request("POST", "/api/mail/scan", data || {}),
     review: () => request("GET", "/api/mail/review"),
+    bills: () => request("GET", "/api/mail/bills"),
     recorded: (month) => request("GET", `/api/mail/recorded${qs({ month })}`),
     spending: (month) => request("GET", `/api/mail/spending${qs({ month })}`),
     messages: (filter) => request("GET", `/api/mail/messages${qs(filter)}`),

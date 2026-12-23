@@ -12,8 +12,14 @@ import FamilyArrival from "../components/FamilyArrival.jsx";
 import { formatCents, today, thisMonth } from "../format.js";
 import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 
-function TransferForm({ accounts, onDone, run, busy }) {
-  const [form, setForm] = useState({ from: "", to: "", amount: "", date: today(), note: "" });
+/** #/movimientos?nuevo=traspaso&de=&a=&importe=: the transfer Previsión proposes, written and waiting. */
+function hashTransfer() {
+  const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+  return params.get("nuevo") === "traspaso" ? { from: params.get("de") || "", to: params.get("a") || "", amount: params.get("importe") || "" } : null;
+}
+
+function TransferForm({ accounts, initial, onDone, run, busy }) {
+  const [form, setForm] = useState({ from: "", to: "", amount: "", date: today(), note: "", ...initial });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const submit = async (e) => {
     e.preventDefault();
@@ -52,13 +58,16 @@ const appliedFilters = (filter) => Object.fromEntries(Object.entries(filter)
 export default function Movimientos() {
   const [repeating, setRepeating] = useState(null);
   const { accounts, categories, refresh, notify } = useApp();
+  const proposed = useRef(hashTransfer());
   const [filter, setFilter] = useState(() => ({ from: `${thisMonth()}-01`, to: "", account: "", category: "", text: "", tag: "", ...(hashFilter() || {}) }));
   const [storedResult, setResult] = useState(EMPTY_RESULT);
   const [request, setRequest] = useState(null);
   const generation = useRef(0);
   const [draft, setDraft] = useState(() => emptyDraft({ date: today(), account_id: accounts.find((a) => !a.archived)?.id || "" }));
   const [pendingDelete, setPendingDelete] = useState(null);
-  const [showTransfer, setShowTransfer] = useState(false);
+  const [showTransfer, setShowTransfer] = useState(() => !!hashTransfer());
+  const [tags, setTags] = useState([]);
+  const [allTags, setAllTags] = useState(false);
   const [tx, setTx] = useState(hashTx);
   const [splitting, setSplitting] = useState(null);
   const [tagging, setTagging] = useState(null);
@@ -99,11 +108,15 @@ export default function Movimientos() {
   const repeatRefresh = useRef(load);
   repeatRefresh.current = load;
   useEffect(() => { load(); return () => { generation.current++; }; }, [load]);
+  // The labels that exist, read again whenever the list is.
+  useEffect(() => { api.entries.tags().then((r) => setTags(r.tags)).catch(() => {}); }, [result]);
   useEffect(() => {
     const onHash = () => {
       setTx(hashTx());
       const f = hashFilter();
       if (f) setFilter((cur) => ({ ...cur, to: "", text: "", tag: "", ...f }));
+      const transfer = hashTransfer();
+      if (transfer) { proposed.current = transfer; setShowTransfer(true); }
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -165,7 +178,7 @@ export default function Movimientos() {
     >
       {tx && <FamilyArrival id={tx} title={result.items[0]?.counterparty || (result.items.length ? "Movimiento" : null)}
         ready={storedResult.key === queryKey && !currentRequest} list={listAddress} uri={"hoard://ledger/tx/" + encodeURIComponent(tx)} />}
-      {!tx && showTransfer && <div className="mb-4"><TransferForm accounts={activeAccounts} run={run} busy={busy} onDone={() => { setShowTransfer(false); load(); refresh(); }} /></div>}
+      {!tx && showTransfer && <div className="mb-4"><TransferForm accounts={activeAccounts} initial={proposed.current} run={run} busy={busy} onDone={() => { proposed.current = null; setShowTransfer(false); load(); refresh(); }} /></div>}
       {!tx && <PaymentLookup accounts={accounts} onLinked={load} />}
       {!tx && <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-[150px_150px_1fr_1fr_1fr]">
         <input type="date" className="field field-sm" value={filter.from} onChange={setF("from")} aria-label="Desde" />
@@ -189,6 +202,11 @@ export default function Movimientos() {
             </label>
             {filter.tag && <button type="button" className="btn btn-sm" onClick={() => setFilter((f) => ({ ...f, tag: "" }))}>Quitar filtro de etiquetas</button>}
           </div>
+          {tags.length > 0 && <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Etiquetas usadas">
+            {(allTags ? tags : tags.slice(0, 12)).map((t) => <button type="button" key={t.tag} className={`btn btn-sm ${filter.tag === t.tag ? "btn-active" : ""}`} aria-pressed={filter.tag === t.tag}
+              onClick={() => setFilter((f) => ({ ...f, tag: f.tag === t.tag ? "" : t.tag }))}>{t.tag} <span className="help num">{t.count}</span></button>)}
+            {tags.length > 12 && <button type="button" className="btn-link text-[13px]" onClick={() => setAllTags((v) => !v)}>{allTags ? "Ver menos" : `Ver las ${tags.length}`}</button>}
+          </div>}
           <p id="entries-tag-help" className="help mt-1">Busca sólo dentro de las etiquetas guardadas, no en notas o conceptos. Es parcial: % admite varios caracteres y _ uno. Se combina con los demás filtros.</p>
         </div>
       </div>}
@@ -252,7 +270,7 @@ export default function Movimientos() {
       <ConfirmDialog
         open={!!pendingDelete}
         title="Borrar movimiento"
-        text={pendingDelete ? `${pendingDelete.counterparty || "Sin concepto"} · ${formatCents(pendingDelete.amount_cents, currencyOf(pendingDelete))}${pendingDelete.transfer_id ? " (se borran las dos mitades del traspaso)" : ""}. Esta acción no se puede deshacer.` : ""}
+        text={pendingDelete ? `${pendingDelete.counterparty || "Sin concepto"} · ${formatCents(pendingDelete.amount_cents, currencyOf(pendingDelete))}${pendingDelete.transfer_id ? " (se borran las dos mitades del traspaso)" : ""}. Podrás deshacerlo desde el aviso.` : ""}
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
       />

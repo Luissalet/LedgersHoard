@@ -8,6 +8,7 @@ import { useCopilotContext, useCopilotRefresh } from "../copilot-hooks.js";
 import FamilyArrival, { addressTarget, useAddressParam } from "../components/FamilyArrival.jsx";
 import FamilyLinks from "../components/FamilyLinks.jsx";
 import ForecastComparison from "../components/ForecastComparison.jsx";
+import CashLine from "../components/CashLine.jsx";
 
 export default function Prevision() {
   const { accounts, settings, notify } = useApp();
@@ -109,6 +110,7 @@ export default function Prevision() {
     <FamilyArrival id={addressedLine || addressed} title={arrival} ready={loadedScenario === addressed && !loadError} list="#/prevision"
       uri={"hoard://ledger/scenario/" + encodeURIComponent(addressed) + (addressedLine ? "/line/" + encodeURIComponent(addressedLine) : "")} />
     {loadError && <p className="help" role="alert">No se pudo cargar la previsión. <button className="btn-link" type="button" onClick={load}>Reintentar</button></p>}
+    <CashLine scenarioId={scenario?.id} version={scenario} />
     <Section title="Escenarios">
       <div className="flex flex-wrap gap-3 items-end">
         <Field label="Escenario"><select className="field" value={selected} onChange={(e) => selectScenario(e.target.value)}>

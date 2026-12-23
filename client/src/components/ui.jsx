@@ -65,16 +65,17 @@ export function MonthPicker({ value, onChange }) {
   );
 }
 
-export function Toast({ message, onClose }) {
+export function Toast({ message, onClose, onUndo, undoLabel = "Deshacer" }) {
   useEffect(() => {
     if (!message) return undefined;
-    const t = setTimeout(onClose, 4000);
+    const t = setTimeout(onClose, message.undo ? 10000 : 4000);
     return () => clearTimeout(t);
   }, [message, onClose]);
   if (!message) return null;
   return (
     <div className="toast" role={message.kind === "error" ? "alert" : "status"}>
       {message.text}
+      {message.undo && <button type="button" className="btn btn-sm ml-3" onClick={() => onUndo(message.undo)}>{undoLabel}</button>}
       <button type="button" className="ml-3 underline" onClick={onClose} aria-label="Cerrar aviso">Cerrar</button>
     </div>
   );
