@@ -1,6 +1,6 @@
 import { familyLanguage, useAddressParam } from "../components/FamilyArrival.jsx";
 import ImportBatch from "../components/ImportBatch.jsx";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { Page, Section, Field, Empty, useAction } from "../components/ui.jsx";
@@ -64,13 +64,45 @@ export default function Importar() {
     await doPreview(next);
   };
 
-  const onFile = async (e) => {
-    const file = e.target.files?.[0];
+  const useFile = async (file) => {
     if (!file) return;
     setFilename(file.name);
     setCsv(await file.text());
     setPreview(null);
   };
+  const onFile = (e) => useFile(e.target.files?.[0]);
+
+  // A statement dropped anywhere on this page is taken as if it had been chosen.
+  const [over, setOver] = useState(false);
+  const take = useRef(useFile);
+  take.current = useFile;
+  const canTake = !addressed && active.length > 0;
+  useEffect(() => {
+    if (!canTake) return;
+    let depth = 0;
+    const carries = (e) => Array.from(e.dataTransfer?.types || []).includes("Files");
+    const enter = (e) => { if (carries(e)) { e.preventDefault(); depth += 1; setOver(true); } };
+    const move = (e) => { if (carries(e)) e.preventDefault(); };
+    const leave = (e) => { if (carries(e)) { depth = Math.max(0, depth - 1); if (!depth) setOver(false); } };
+    const drop = (e) => {
+      if (!carries(e)) return;
+      e.preventDefault(); depth = 0; setOver(false);
+      const file = Array.from(e.dataTransfer.files).find((f) => /\.(csv|txt|ofx|qfx)$/i.test(f.name));
+      if (file) take.current(file);
+      else notify({ kind: "error", text: en ? "Only CSV or OFX/QFX statements." : "Solo extractos CSV u OFX/QFX." });
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragover", move);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragover", move);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+      setOver(false);
+    };
+  }, [canTake, en, notify]);
 
   const commit = async () => {
     if (!accountId) return notify({ kind: "error", text: "Elige la cuenta de destino." });
@@ -85,6 +117,7 @@ export default function Importar() {
 
   return (
     <Page title="Importar extracto" description="Pega el CSV del banco o elige el archivo CSV u OFX/QFX. Se detectan separador, cabecera, fechas y decimales; ajusta el mapeo si hace falta. Las filas ya importadas se omiten y los pagos que ya tenías apuntados (del correo o a mano) se casan con su fila del banco en vez de duplicarse.">
+      {over && <div className="panel-white" role="status" style={{ position: "fixed", left: "50%", bottom: 84, transform: "translateX(-50%)", zIndex: 60, pointerEvents: "none", border: "1px dashed var(--accent)", whiteSpace: "nowrap" }}>{en ? "Drop the statement" : "Suelta el extracto"}</div>}
       {historyError && <p role="alert" className="help">No se pudo cargar el historial. <button className="btn-link" type="button" onClick={() => setTick((value) => value + 1)}>Reintentar</button></p>}
       {!active.length ? (
         <Empty text="Necesitas una cuenta a la que importar." action={<a href="#/cuentas" className="btn btn-primary">Crear cuenta</a>} />

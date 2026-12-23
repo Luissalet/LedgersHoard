@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api, takeStep } from "./api.js";
 import { installAppDock } from "./app-dock.js";
 import { Toast } from "./components/ui.jsx";
@@ -75,13 +75,16 @@ export default function App() {
   useEffect(() => installAppDock({ api, refresh, pages: PAGES.map((p) => p.path) }), [refresh]);
   useCopilotRefresh(refresh);   // the assistant finished a turn: accounts, categories and settings may have changed
 
+  const steps = useRef([]);
   // Done, with its way back: the server numbers what each request wrote and the notice offers to undo it.
   const notify = useCallback((message) => {
     const step = message?.kind === "error" ? null : takeStep();
+    if (step) steps.current = [...steps.current.filter((s) => s !== step).slice(-19), step];
     setToast(message && { ...message, undo: step });
   }, []);
   const undo = useCallback(async (step) => {
     setToast(null);
+    steps.current = steps.current.filter((s) => s !== step);
     try {
       await api.undo(step);
       takeStep();
@@ -91,6 +94,19 @@ export default function App() {
       setToast({ kind: "error", text: e.message });
     }
   }, [refresh]);
+  // Ctrl+Z outside a field takes back the last change made in this window, one at a time.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z" || e.defaultPrevented) return;
+      if (e.target.closest?.("input, textarea, select, [contenteditable=true], [role=dialog], [role=alertdialog]")) return;
+      const last = steps.current[steps.current.length - 1];
+      if (!last) return;
+      e.preventDefault();
+      undo(last);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo]);
   const value = useMemo(() => ({ ...(state || {}), ready: !!state, refresh, notify }), [state, refresh, notify]);
 
   const page = PAGES.find((p) => p.path === route) || PAGES[0];

@@ -122,8 +122,14 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
   const remove = (<button type="button" className="btn btn-danger btn-sm" onClick={() => onDelete(entry)}>Borrar</button>);
   const docs = (entry.docs || []).map((doc) =>
     <FamilyAnchor key={doc.ref} uri={doc.ref} className="chip chip-income">{doc.label || "Documento"}</FamilyAnchor>);
+  // With the focus on the row (or on one of its buttons): Delete asks to remove it; Enter on the row itself edits it.
+  const onKey = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select")) return;
+    if (e.key === "Delete") { e.preventDefault(); onDelete(entry); }
+    else if (e.key === "Enter" && e.target === e.currentTarget && !isTransfer) { e.preventDefault(); start(); }
+  };
   if (detail) return (
-    <article {...addressTarget(entry.id)} className="panel min-w-0 space-y-4 [overflow-wrap:anywhere]">
+    <article tabIndex={-1} onKeyDown={onKey} {...addressTarget(entry.id)} className="panel min-w-0 space-y-4 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <FamilyLinks as="h2" key={entry.counterparty} className="text-xl font-semibold">{entry.counterparty || (isTransfer ? "Traspaso" : "Movimiento")}</FamilyLinks>
         <strong className={entry.amount_cents < 0 ? "num expense" : "num income"}>{formatCents(entry.amount_cents, symbol)}</strong>
@@ -167,7 +173,7 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
     </article>
   );
   return (
-    <tr data-entry={entry.id}>
+    <tr data-entry={entry.id} tabIndex={0} onKeyDown={onKey}>
       <td className="num whitespace-nowrap">{dateLabel(entry.date)}</td>
       <td className={`num whitespace-nowrap font-semibold ${entry.amount_cents < 0 ? "expense" : "income"}`}>{formatCents(entry.amount_cents, symbol)}</td>
       <td>{entry.account_name}</td>

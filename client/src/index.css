@@ -190,3 +190,4 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
   margin-bottom: 72px;
   overflow-wrap: anywhere;
 }
+.table tr[data-entry]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }

@@ -12,7 +12,7 @@ It is one app of the Hoard family and works on its own. Through family services 
 
 ## What it does
 
-- **Undo**, on the notice shown after each change, takes that change back, be it a new movement, an edit, a deletion or an imported statement. When someone has touched the same thing since, it says so and does not overwrite it. An assistant can undo its own work too.
+- **Undo**, on the notice shown after each change, takes that change back, be it a new movement, an edit, a deletion or an imported statement. When someone has touched the same thing since, it says so and does not overwrite it. An assistant can undo its own work too. Ctrl+Z outside a field does the same, one change at a time. On a movement, Delete asks to remove it and Enter edits it; a CSV or OFX/QFX file dropped on the import page is loaded as if chosen.
 - **Proposals**: an assistant can propose instead of writing. Each change waits over its field, with the value before and after, and is applied or discarded one by one or all together. What it wants to create waits in the top bar.
 - What an assistant writes down can be taken back from **Changes** in the Hub. A movement, a subscription or an invoice it made goes away whole; an expense that joined a movement of the bank only loses its paper.
 
