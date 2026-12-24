@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { onTurnEnd } from "../copilot-context.js";
 import { dateLabel, formatCents, monthLabel } from "../format.js";
+import { english, translate } from "../i18n.js";
 import { Section } from "./ui.jsx";
 
 const SCRIPT = "/api/family/proposals.js";
@@ -18,8 +19,8 @@ function describe(value, change) {
   if (/^(amount|budget)$/.test(field) && typeof value === "number") return cents(value);
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return dateLabel(value);
   if (/^\d{4}-\d{2}$/.test(value)) return monthLabel(value);
-  if (typeof value === "boolean") return value ? "Sí" : "No";
-  return WORDS[value] || null;
+  if (typeof value === "boolean") return english() ? (value ? "Yes" : "No") : value ? "Sí" : "No";
+  return WORDS[value] ? (english() ? translate(WORDS[value]) : WORDS[value]) : null;
 }
 
 /** `kind`: tx, category, subscription, receivable or scenario. Nothing while there is nothing waiting. */
@@ -42,5 +43,5 @@ export default function Proposals({ kind }) {
     return () => { live = false; clearInterval(timer); document.removeEventListener("hoard-proposal-applied", applied); };
   }, [kind]);
   if (!uris.length) return null;
-  return <div className="mb-4" data-testid="proposals"><Section title="Propuestas"><div className="grid gap-4">{uris.map((uri) => <hoard-proposal key={uri} uri={uri} lang="es" />)}</div></Section></div>;
+  return <div className="mb-4" data-testid="proposals"><Section title="Propuestas"><div className="grid gap-4">{uris.map((uri) => <hoard-proposal key={uri} uri={uri} lang={english() ? "en" : "es"} />)}</div></Section></div>;
 }
