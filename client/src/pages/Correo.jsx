@@ -69,7 +69,7 @@ function StatusCard({ status, source, onScan, onSettings, scanning, accounts }) 
           <dd>{!s.enabled ? <span className="help">Desactivada</span> : status.scheduler_running && status.next_scan_ts ? clock(status.next_scan_ts) : <span className="help">Sin programar (arranca con el servidor)</span>}</dd>
           <dt className="help">Cuenta de los cobros</dt>
           <dd>
-            {status.account_problem ? <span className="expense">{status.account_problem}</span> : <span>{status.effective_account?.name}</span>}
+            {status.account_problem ? <span className="expense">{status.account_problem}</span> : <span translate="no">{status.effective_account?.name}</span>}
           </dd>
         </dl>
         <div className="space-y-3">
@@ -88,7 +88,7 @@ function StatusCard({ status, source, onScan, onSettings, scanning, accounts }) 
             <Field label="Cuenta para los cobros" help="Si hay una sola cuenta activa, se usa sin elegir.">
               <select className="field field-sm" value={s.account} onChange={(e) => onSettings({ account: e.target.value })}>
                 <option value="">Automática</option>
-                {activeAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                {activeAccounts.map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}
               </select>
             </Field>
             <Field label="Cada cuántos minutos">
@@ -123,7 +123,7 @@ function ReviewItem({ item, accounts, categories, onAccept, onIgnore, onRemove, 
             {item.merchant || "Comercio sin identificar"} <span className="chip ml-1">{item.order_cancel ? "Pedido cancelado" : KIND_LABEL[item.kind] || item.kind}</span>
             {item.subscription && <span className="chip ml-1">Suscripción</span>}
           </div>
-          <div className="help truncate text-[12px]" title={item.subject}>{item.subject}</div>
+          <div className="help truncate text-[12px]" title={item.subject} translate="no">{item.subject}</div>
         </div>
         <div className="num text-[14px] font-semibold">{item.kind === "cancel" ? (item.entry?.amount || "—") : (item.amount || "—")} <span className="help text-[12px] font-normal">{(item.kind === "cancel" ? item.entry?.date : item.date) ? dateLabel(item.kind === "cancel" ? item.entry.date : item.date) : "sin fecha"}</span></div>
       </div>
@@ -161,13 +161,13 @@ function ReviewItem({ item, accounts, categories, onAccept, onIgnore, onRemove, 
           <Field label="Cuenta">
             <select className="field field-sm" value={form.account} onChange={set("account")}>
               <option value="">La de los cobros</option>
-              {accounts.filter((a) => !a.archived).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {accounts.filter((a) => !a.archived).map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}
             </select>
           </Field>
           <Field label="Categoría">
             <select className="field field-sm" value={form.category} onChange={set("category")}>
               <option value="">Automática</option>
-              {categories.filter((c) => c.kind === "expense" && !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {categories.filter((c) => c.kind === "expense" && !c.archived).map((c) => <option key={c.id} value={c.id} translate="no">{c.name}</option>)}
             </select>
           </Field>
         </div>
@@ -189,14 +189,14 @@ function Bill({ item, accounts, onPaid, onIgnore, busy }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="min-w-0">
           <div className="text-[14px] font-semibold">{item.merchant || (en ? "No name" : "Sin nombre")}{item.order_ref && <span className="chip ml-1">{item.order_ref}</span>}</div>
-          <div className="help truncate" title={item.subject}>{item.subject}</div>
+          <div className="help truncate" title={item.subject} translate="no">{item.subject}</div>
         </div>
         <div className="num text-[14px] font-semibold">{item.amount || ""} <span className={`text-[12px] font-normal ${late ? "expense" : "help"}`}>{late ? (en ? "Was due on " : "Venció el ") : (en ? "Due by " : "Hasta el ")}{dateLabel(item.due_date)}</span></div>
       </div>
       <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={paid}>
         {item.amount_cents == null && <input className="field field-sm num !w-[100px]" inputMode="decimal" placeholder="12,50" aria-label={en ? "Amount" : "Importe"} value={amount} onChange={(e) => setAmount(e.target.value)} required />}
         {open.length > 1 && <select className="field field-sm !w-auto" aria-label={en ? "Paid from" : "Pagada desde"} value={account} onChange={(e) => setAccount(e.target.value)}>
-          <option value="">{en ? "The mail account" : "La cuenta de los cobros"}</option>{open.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          <option value="">{en ? "The mail account" : "La cuenta de los cobros"}</option>{open.map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}
         </select>}
         <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{en ? "Already paid" : "Ya está pagada"}</button>
         <button type="button" className="btn btn-sm" onClick={() => onIgnore(item)} disabled={busy}>{en ? "Ignore" : "Ignorar"}</button>
@@ -363,7 +363,7 @@ export default function Correo() {
                   {notes.map((n) => (
                     <li key={n.id} className="py-2">
                       <div className="flex items-baseline justify-between gap-2">
-                        <span><span className={SEVERITY_CHIP[n.severity] || "chip"}>{SEVERITY_LABEL[n.severity] || n.severity}</span> <span className="ml-1 font-semibold">{n.title}</span></span>
+                        <span><span className={SEVERITY_CHIP[n.severity] || "chip"}>{SEVERITY_LABEL[n.severity] || n.severity}</span> <span className="ml-1 font-semibold" translate="no">{n.title}</span></span>
                         <span className="help whitespace-nowrap text-[11px]">{clock(n.ts)}</span>
                       </div>
                       {n.body && <div className="help text-[12px]">{n.body}</div>}

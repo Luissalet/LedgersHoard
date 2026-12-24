@@ -1,3 +1,4 @@
+import { english, saveLanguage } from "../i18n.js";
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -107,6 +108,11 @@ export default function Ajustes() {
           <Field label="Símbolo" help="Se muestra junto a los importes; cada cuenta guarda su propia divisa.">
             <input className="field w-[120px]" value={symbol} maxLength={5} onChange={(e) => setSymbol(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} disabled={busy} />
           </Field>
+        </Section>
+        <Section title="Idioma">
+          <select className="field w-[180px]" aria-label="Idioma" value={english() ? "en" : "es"} onChange={(e) => { saveLanguage(e.target.value); window.location.reload(); }}>
+            <option value="es" translate="no">Español</option><option value="en" translate="no">English</option>
+          </select>
         </Section>
         <AlertSettings notify={notify} />
         <MailSettings notify={notify} />

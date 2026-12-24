@@ -54,7 +54,7 @@ export default function AccountBalanceSnapshot({ onClosingSaved }) {
           <h2 className="text-[17px] font-semibold">Saldos registrados al {dateLabel(result.at)}</h2>
           {!result.accounts.length ? <p className="help">No hay cuentas registradas.</p> : <div className="overflow-x-auto" role="region" aria-label="Saldos por cuenta a la fecha aplicada" tabIndex={0}>
             <table className="table"><thead><tr><th scope="col">Cuenta</th><th scope="col">Moneda</th><th scope="col">Estado actual</th><th scope="col" className="r">Saldo</th></tr></thead><tbody>
-              {result.accounts.map((account) => <tr key={account.id}><th scope="row">{account.name}</th><td>{account.currency}</td><td>{account.archived ? "Archivada" : "Activa"}</td><td className="r num">{formatCents(account.balance, account.currency === "EUR" ? settings?.currency_symbol || "€" : account.currency)}</td></tr>)}
+              {result.accounts.map((account) => <tr key={account.id}><th scope="row" translate="no">{account.name}</th><td>{account.currency}</td><td>{account.archived ? "Archivada" : "Activa"}</td><td className="r num">{formatCents(account.balance, account.currency === "EUR" ? settings?.currency_symbol || "€" : account.currency)}</td></tr>)}
             </tbody></table>
           </div>}
           {result.accounts.length > 0 && <BalanceCheck key={result.at} accounts={result.accounts} at={result.at} onClosingSaved={onClosingSaved} />}

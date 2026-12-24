@@ -73,7 +73,7 @@ export default function IncomeAllocation({ entry, onChanged }) {
                 <a className="btn-link font-semibold text-left" href={invoice.path}>
                   {invoice.client}{invoice.reference && ` · ${invoice.reference}`}
                 </a>
-                {invoice.concept && <div className="help">{invoice.concept}</div>}
+                {invoice.concept && <div className="help" translate="no">{invoice.concept}</div>}
                 <div className="help">{invoice.remaining_amount} {en ? "outstanding" : "por cobrar"} · {dateLabel(invoice.due_date)}</div>
               </div>
             </ApplyPaymentAmount>)}

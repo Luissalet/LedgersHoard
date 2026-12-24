@@ -85,13 +85,13 @@ function EditForm({ sub, categories, accounts, onSave, onCancel, onDelete, busy 
       <Field label="Categoría">
         <select className="field field-sm" value={form.category_id} onChange={set("category_id")}>
           <option value="">Sin categoría</option>
-          {categories.filter((c) => c.kind === "expense" && !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {categories.filter((c) => c.kind === "expense" && !c.archived).map((c) => <option key={c.id} value={c.id} translate="no">{c.name}</option>)}
         </select>
       </Field>
       <Field label="Cuenta del cobro">
         <select className="field field-sm" value={form.account_id} onChange={set("account_id")}>
           <option value="">Sin indicar</option>
-          {accounts.filter((a) => !a.archived || a.id === form.account_id).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          {accounts.filter((a) => !a.archived || a.id === form.account_id).map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}
         </select>
       </Field>
       <Field label="Notas" className="sm:col-span-2"><input className="field field-sm" value={form.notes} onChange={set("notes")} maxLength={300} /></Field>
@@ -115,10 +115,10 @@ function Card({ sub, categories, accounts, onPatch, onDelete, busy }) {
     <article data-hoard-thing={`hoard://ledger/subscription/${sub.id}`} data-hoard-type="expense" data-hoard-title={sub.merchant} {...addressTarget(sub.id)} className="panel min-w-0 [overflow-wrap:anywhere]" style={dim ? { opacity: 0.72 } : undefined}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-[16px] font-semibold"><a className="btn-link" href={"#/suscripciones?subscription=" + encodeURIComponent(sub.id)}>{sub.merchant}</a></h3>
+          <h3 className="text-[16px] font-semibold"><a className="btn-link" href={"#/suscripciones?subscription=" + encodeURIComponent(sub.id)} translate="no">{sub.merchant}</a></h3>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
             <span className={STATUS_CHIP[sub.status] || "chip"}>{STATUS[sub.status] || sub.status}</span>
-            {category && <span className="chip">{category.name}</span>}
+            {category && <span className="chip" translate="no">{category.name}</span>}
             {sub.source === "mail" && <span className="chip">del correo</span>}
           </div>
         </div>
@@ -173,7 +173,7 @@ function NewForm({ categories, accounts, onCreate, onCancel, busy }) {
       <Field label="Categoría">
         <select className="field field-sm" value={form.category_id} onChange={set("category_id")}>
           <option value="">Sin categoría</option>
-          {categories.filter((c) => c.kind === "expense" && !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {categories.filter((c) => c.kind === "expense" && !c.archived).map((c) => <option key={c.id} value={c.id} translate="no">{c.name}</option>)}
         </select>
       </Field>
       <Field label="Divisa"><input className="field field-sm w-[90px] uppercase" value={form.currency} onChange={set("currency")} maxLength={3} minLength={3} required /></Field>
@@ -291,7 +291,7 @@ export default function Suscripciones() {
                   <ul className="divide-y text-[13px]" style={{ borderColor: "var(--line)" }}>
                     {alerts.map((n) => (
                       <li key={n.id} className="py-2">
-                        <div className="font-semibold">{n.title}</div>
+                        <div className="font-semibold" translate="no">{n.title}</div>
                         {n.body && <div className="help text-[12px]">{n.body}</div>}
                       </li>
                     ))}

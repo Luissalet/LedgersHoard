@@ -116,10 +116,10 @@ export default function Prevision() {
     <Section title="Escenarios">
       <div className="flex flex-wrap gap-3 items-end">
         <Field label="Escenario"><select className="field" value={selected} onChange={(e) => selectScenario(e.target.value)}>
-          <option value="">Solo saldo registrado</option>{scenarios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          <option value="">Solo saldo registrado</option>{scenarios.map((s) => <option key={s.id} value={s.id} translate="no">{s.name}</option>)}
         </select></Field>
         <Field label="Comparar con (B)"><select className="field" value={comparisonId} onChange={(e) => setComparisonId(e.target.value)}>
-          <option value="off">Sin comparar</option><option value="">Solo saldo registrado</option>{scenarios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          <option value="off">Sin comparar</option><option value="">Solo saldo registrado</option>{scenarios.map((s) => <option key={s.id} value={s.id} translate="no">{s.name}</option>)}
         </select></Field>
         <form onSubmit={create} className="flex gap-2 items-end"><Field label="Nuevo escenario"><input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Mudanza" required /></Field><button className="btn" type="submit">Crear</button></form>
         {scenario && <button className="btn" type="button" onClick={async () => { if (!window.confirm(`¿Eliminar el escenario ${scenario.name}?`)) return; try { await api.scenarios.remove(scenario.id); if (comparisonId === scenario.id) setComparisonId("off"); selectScenario(""); notify({ kind: "ok", text: "Escenario eliminado." }); } catch (e) { notify({ kind: "error", text: e.message }); } }}>Eliminar escenario</button>}
@@ -134,7 +134,7 @@ export default function Prevision() {
     {scenario && <div {...addressTarget(scenario.id)}><Section title={<span data-hoard-thing={`hoard://ledger/scenario/${scenario.id}`} data-hoard-type="data" data-hoard-title={scenario.name}>Supuestos · {scenario.name}</span>} className="mt-4">
       <form onSubmit={addLine} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 items-end">
         <Field label="Concepto"><input className="field" required value={line.label} onChange={(e) => setLine({ ...line, label: e.target.value })} placeholder="Alquiler" /></Field>
-        <Field label="Cuenta"><select className="field" required value={line.account_id || accounts?.[0]?.id || ""} onChange={(e) => setLine({ ...line, account_id: e.target.value })}>{(accounts || []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+        <Field label="Cuenta"><select className="field" required value={line.account_id || accounts?.[0]?.id || ""} onChange={(e) => setLine({ ...line, account_id: e.target.value })}>{(accounts || []).map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}</select></Field>
         <Field label="Importe (+ ingreso, − gasto)"><input className="field" required value={line.amount} onChange={(e) => setLine({ ...line, amount: e.target.value })} placeholder="-650,00" /></Field>
         <Field label="Desde"><input className="field" type="month" required value={line.start_month} onChange={(e) => setLine({ ...line, start_month: e.target.value })} /></Field>
         <Field label="Frecuencia"><select className="field" value={line.cadence} onChange={(e) => setLine({ ...line, cadence: e.target.value })}><option value="once">Una vez</option><option value="monthly">Cada mes</option><option value="quarterly">Cada 3 meses</option></select></Field>

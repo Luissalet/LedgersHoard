@@ -34,7 +34,7 @@ export default function UpcomingFinances({ refreshToken }) {
     {agenda && !items.length && status !== "error" && <p className="help">{en ? "No due dates in this period." : "No hay vencimientos en este periodo."}</p>}
     {visible.length > 0 && <ul className="divide-y" style={{ borderColor: "var(--line)" }}>
       {visible.map((item) => <li className="grid gap-1 py-2 text-[13px] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] sm:items-baseline sm:gap-3" key={item.id}>
-        <a className="btn-link min-w-0 break-words font-semibold" href={item.path}>{item.title}</a>
+        <a className="btn-link min-w-0 break-words font-semibold" href={item.path} translate="no">{item.title}</a>
         <span className="help min-w-0 break-words">{item.detail}</span>
         <time className="help num" dateTime={item.start}>{item.start === agenda.from ? (en ? "Today" : "Hoy") : showDate(item.start)}</time>
       </li>)}

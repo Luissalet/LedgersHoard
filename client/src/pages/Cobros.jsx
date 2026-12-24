@@ -122,7 +122,7 @@ function NoticeCard({ notice, onSave, onSend, onDiscard, busy }) {
         </div>
       ) : (
         <div className="mt-1">
-          <div className="text-[13px]">{notice.subject}</div>
+          <div className="text-[13px]" translate="no">{notice.subject}</div>
           <pre className="help mt-1 whitespace-pre-wrap text-[12px]">{notice.body}</pre>
         </div>
       )}
@@ -237,7 +237,7 @@ function Detail({ id, updatedAt, onChanged, busy, run }) {
     <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <div className="text-[15px] font-semibold">{r.client}</div>
+          <div className="text-[15px] font-semibold" translate="no">{r.client}</div>
           <div className="help text-[12px]">{r.concept || "Sin concepto"}{r.reference ? ` · ${r.reference}` : ""}</div>
         </div>
         <div className="text-right">
@@ -477,7 +477,7 @@ export default function Cobros() {
                       <React.Fragment key={r.id}>
                         <tr data-hoard-thing={`hoard://ledger/receivable/${r.id}`} data-hoard-type="expense" data-hoard-title={r.client} className="border-b align-top" style={{ borderColor: "var(--line)" }}>
                           <td className="px-2 py-2">
-                            {search ? <a className="btn-link text-left font-semibold" href={`${r.path}&${context}`}>{r.client}</a>
+                            {search ? <a className="btn-link text-left font-semibold" href={`${r.path}&${context}`} translate="no">{r.client}</a>
                               : <button type="button" className="btn-link text-left font-semibold"
                                 onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>{r.client}</button>}
                             <div className="help text-[11px]">{r.concept || "—"}{r.reference ? ` · ${r.reference}` : ""}</div>
@@ -525,7 +525,7 @@ export default function Cobros() {
                         <span className="font-semibold">{d.client} · {d.amount}</span>
                         <span className="help text-[12px]">{d.step_label}</span>
                       </div>
-                      <div className="help text-[12px]">{d.subject}</div>
+                      <div className="help text-[12px]" translate="no">{d.subject}</div>
                       <div className="mt-1 flex flex-wrap gap-2">
                         <button type="button" className="btn btn-sm" onClick={() => { setOpen(d.receivable_id); setFilter(""); }}>Ver factura</button>
                         <button type="button" className="btn btn-sm" disabled={busy}
@@ -551,7 +551,7 @@ export default function Cobros() {
                   {proposals.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                       <span>
-                        <span className="font-semibold">{p.client}</span> · {p.amount}
+                        <span className="font-semibold" translate="no">{p.client}</span> · {p.amount}
                         <div className="help text-[12px]">{dateLabel(p.entry_date)} · {p.counterparty || "sin contraparte"} · {p.incompatibility_reason || p.reason}</div>
                       </span>
                       <span className="flex gap-2">

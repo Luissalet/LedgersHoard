@@ -2,8 +2,10 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./index.css";
+import { startLanguage } from "./i18n.js";
 import { installCopilot } from "./copilot-context.js";
 
+startLanguage();
 installCopilot();   // window.hoardCopilot: what the Faustus panel reads from this app
 
 createRoot(document.getElementById("root")).render(

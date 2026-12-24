@@ -14,10 +14,10 @@ export const CategorySelect = ({ value, onChange, categories, className = "", la
   <select className={`field field-sm ${className}`} value={value || ""} onChange={(e) => onChange(e.target.value || null)} aria-label={label || "Categoría"}>
     <option value="">{label || "Sin categoría"}</option>
     <optgroup label="Gastos">
-      {categories.filter((c) => c.kind === "expense" && !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      {categories.filter((c) => c.kind === "expense" && !c.archived).map((c) => <option key={c.id} value={c.id} translate="no">{c.name}</option>)}
     </optgroup>
     <optgroup label="Ingresos">
-      {categories.filter((c) => c.kind === "income" && !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      {categories.filter((c) => c.kind === "income" && !c.archived).map((c) => <option key={c.id} value={c.id} translate="no">{c.name}</option>)}
     </optgroup>
   </select>
 );
@@ -25,7 +25,7 @@ export const CategorySelect = ({ value, onChange, categories, className = "", la
 const AccountSelect = ({ value, onChange, accounts, className = "" }) => (
   <select className={`field field-sm ${className}`} value={value || ""} onChange={(e) => onChange(e.target.value)} aria-label="Cuenta">
     {!value && <option value="">Cuenta…</option>}
-    {accounts.filter((a) => !a.archived || a.id === value).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+    {accounts.filter((a) => !a.archived || a.id === value).map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}
   </select>
 );
 
@@ -187,7 +187,7 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
       </td>
       {hasFamilyUri(entry.note)
         ? <FamilyLinks as="td" key={entry.note} className="hidden lg:table-cell" style={{ overflowWrap: "anywhere" }}>{entry.note}</FamilyLinks>
-        : <td className="hidden truncate lg:table-cell" title={entry.note}>{entry.note}</td>}
+        : <td className="hidden truncate lg:table-cell" title={entry.note} translate="no">{entry.note}</td>}
       <td>{actions}<div className="mt-1">{remove}</div></td>
     </tr>
   );

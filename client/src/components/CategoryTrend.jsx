@@ -43,7 +43,7 @@ export default function CategoryTrend({ month, lines, tick, symbol }) {
   return (
     <Section title={en ? "One category, twelve months" : "Una categoría en doce meses"} className="mt-4" aside={
       <select className="field field-sm" style={{ maxWidth: 220 }} aria-label={en ? "Category" : "Categoría"} value={chosen} onChange={(event) => pick(event.target.value)}>
-        {options.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+        {options.map((category) => <option key={category.id} value={category.id} translate="no">{category.name}</option>)}
       </select>}>
       {failed && <p className="expense" role="alert">{en ? "Could not load this category." : "No se pudo cargar esta categoría."}</p>}
       {trend && <>

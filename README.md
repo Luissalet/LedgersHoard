@@ -8,7 +8,7 @@ Spanish version: [`README.es.md`](README.es.md).
 
 Ledger's Hoard is a small web app (Express + React) that keeps your household ledger in a local SQLite database. Ledger amounts are stored as integer cents. You can work with the same records in the interface or through MCP, including from Faustus.
 
-It is one app of the Hoard family and works on its own. Through family services it reads payment mail, sends collection notices, notifies you and appears on the family agenda. The interface is in Spanish and in English: switch at the foot of the window or in **Settings**.
+It is one app of the Hoard family and works on its own. Through family services it reads payment mail, sends collection notices, notifies you and appears on the family agenda. The interface is in Spanish and in English: switch in **Settings**.
 
 ## What it does
 

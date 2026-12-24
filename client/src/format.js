@@ -1,6 +1,7 @@
 // Formatting helpers for the UI (Spanish conventions). The amount parser and
 // formatter are the server's own, so text like "1.234,56" means the same everywhere.
 import { parseAmount, formatCents } from "../../shared/money.js";
+import { english } from "./i18n.js";
 
 export { parseAmount, formatCents };
 
@@ -10,17 +11,18 @@ export function centsToText(cents) {
 }
 
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MONTHS_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 export function monthLabel(month) {
   if (!month) return "";
   const [y, m] = month.split("-").map(Number);
-  return `${MONTHS[m - 1]} ${y}`;
+  return `${(english() ? MONTHS_EN : MONTHS)[m - 1]} ${y}`;
 }
 
 export function monthShort(month) {
   const [y, m] = month.split("-").map(Number);
-  return `${MONTHS_SHORT[m - 1]} ${String(y).slice(2)}`;
+  return `${english() ? MONTHS_EN[m - 1].slice(0, 3) : MONTHS_SHORT[m - 1]} ${String(y).slice(2)}`;
 }
 
 export function dateLabel(date) {

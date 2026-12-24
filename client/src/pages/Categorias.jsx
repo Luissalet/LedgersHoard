@@ -63,7 +63,7 @@ function NewCategoryForm({ categories, onCreate, onDraft, busy }) {
       <Field label="Dentro de">
         <select className="field" value={form.parent_id} onChange={set("parent_id")}>
           <option value="">(ninguna)</option>
-          {categories.filter((c) => c.kind === form.kind && !c.parent_id && !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {categories.filter((c) => c.kind === form.kind && !c.parent_id && !c.archived).map((c) => <option key={c.id} value={c.id} translate="no">{c.name}</option>)}
         </select>
       </Field>
       <Field label="Presupuesto/mes"><input className="field num" inputMode="decimal" value={form.monthly_budget} onChange={set("monthly_budget")} disabled={form.kind !== "expense"} placeholder="250" /></Field>
@@ -117,7 +117,7 @@ function CategoryRules({ categories, notify, refresh }) {
         <Field label="Categoría">
           <select className="field" value={form.category_id} onChange={set("category_id")} required>
             <option value="">Elige…</option>
-            {active.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {active.map((c) => <option key={c.id} value={c.id} translate="no">{c.name}</option>)}
           </select>
         </Field>
         <Field label="Mirar en"><select className="field" value={form.field} onChange={set("field")}>{Object.entries(FIELD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>

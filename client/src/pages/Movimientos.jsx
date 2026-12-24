@@ -29,8 +29,8 @@ function TransferForm({ accounts, initial, onDone, run, busy }) {
   };
   return (
     <form onSubmit={submit} className="panel grid gap-3 sm:grid-cols-[1fr_1fr_120px_150px_1fr_auto] sm:items-end">
-      <Field label="Desde"><select className="field field-sm" value={form.from} onChange={set("from")} required><option value="">Cuenta…</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
-      <Field label="Hasta"><select className="field field-sm" value={form.to} onChange={set("to")} required><option value="">Cuenta…</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+      <Field label="Desde"><select className="field field-sm" value={form.from} onChange={set("from")} required><option value="">Cuenta…</option>{accounts.map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}</select></Field>
+      <Field label="Hasta"><select className="field field-sm" value={form.to} onChange={set("to")} required><option value="">Cuenta…</option>{accounts.map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}</select></Field>
       <Field label="Importe"><input className="field field-sm num" inputMode="decimal" placeholder="200" value={form.amount} onChange={set("amount")} required /></Field>
       <Field label="Fecha"><input type="date" className="field field-sm" value={form.date} onChange={set("date")} required /></Field>
       <Field label="Nota"><input className="field field-sm" value={form.note} onChange={set("note")} /></Field>
@@ -213,12 +213,12 @@ export default function Movimientos() {
         <input type="date" className="field field-sm" value={filter.to} onChange={setF("to")} aria-label="Hasta" />
         <select className="field field-sm" value={filter.account} onChange={setF("account")} aria-label="Filtrar por cuenta">
           <option value="">Todas las cuentas</option>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          {accounts.map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}
         </select>
         <select className="field field-sm" value={filter.category} onChange={setF("category")} aria-label="Filtrar por categoría">
           <option value="">Todas las categorías</option>
           <option value="none">Sin categoría</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {categories.map((c) => <option key={c.id} value={c.id} translate="no">{c.name}</option>)}
         </select>
         <input className="field field-sm col-span-2 md:col-span-1" placeholder="Buscar concepto, nota o etiqueta" value={filter.text} onChange={setF("text")} aria-label="Buscar" />
         <div className="col-span-2 md:col-span-5">

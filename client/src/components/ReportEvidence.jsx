@@ -24,7 +24,7 @@ export function EvidenceLinks({ item, symbol }) {
 export function AnomalyRows({ items, symbol }) {
   return items.map(item => <tr key={`${item.kind}-${item.entry_id}`}>
     <td className="num">{item.date}</td>
-    <td><strong>{item.counterparty}</strong><div className="help">{item.account}</div></td>
+    <td><strong translate="no">{item.counterparty}</strong><div className="help">{item.account}</div></td>
     <td className="r num expense">{money(item.amount_cents,item.currency,symbol)}</td>
     <td><span className={`chip ${item.severity === "high" ? "chip-danger" : item.severity === "medium" ? "chip-warn" : ""}`}>{ANOMALY_LABELS[item.kind]}</span><div className="help">{item.reason}</div>
       <a className="btn-link my-2 inline-block text-[13px]" href={entryLink(item.entry_id)} aria-label={`Abrir cobro señalado de ${item.counterparty}, ${item.date}, ${item.account}`}>Abrir cobro señalado</a>
@@ -64,7 +64,7 @@ export default function ReportEvidence({ month, tick, symbol }) {
       {loading?<p className="help" role="status">Cargando candidatos…</p>:error?<p className="help">No hay evidencia disponible para este periodo. Reintenta la consulta.</p>:recurring.candidates.length?<div className="overflow-x-auto"><table className="table min-w-[640px]">
         <thead><tr><th>Concepto y movimientos</th><th>Frecuencia</th><th className="r">Importe habitual</th><th className="r">Último cobro</th><th>Lectura</th></tr></thead>
         <tbody>{recurring.candidates.map((item,index)=><tr key={`${item.account}-${item.counterparty}-${index}`}>
-          <td><strong>{item.counterparty}</strong><div className="help">{item.account} · {item.occurrences} cobros</div><EvidenceLinks item={item} symbol={symbol} /></td>
+          <td><strong translate="no">{item.counterparty}</strong><div className="help">{item.account} · {item.occurrences} cobros</div><EvidenceLinks item={item} symbol={symbol} /></td>
           <td>{item.frequency==="monthly"?"Mensual":"Trimestral"}</td>
           <td className="r num">{money(item.typical_amount_cents,item.currency,symbol)}</td>
           <td className="r num">{money(item.latest_amount_cents,item.currency,symbol)}<div className="help">{item.last_date}</div></td>

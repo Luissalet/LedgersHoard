@@ -40,7 +40,7 @@ function Counted({ cash, run, busy, onSaved, onClose, t }) {
         <legend className="label">{t("Cuentas que se miran", "Accounts counted")}</legend>
         {same.map((a) => <label key={a.id} className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" checked={picked.includes(a.id)} onChange={() => setPicked((p) => (p.includes(a.id) ? p.filter((x) => x !== a.id) : [...p, a.id]))} />
-          <span className="min-w-0 grow">{a.name}</span><span className="num help">{formatCents(a.balance, a.currency === "EUR" ? settings?.currency_symbol || "€" : a.currency)}</span>
+          <span className="min-w-0 grow" translate="no">{a.name}</span><span className="num help">{formatCents(a.balance, a.currency === "EUR" ? settings?.currency_symbol || "€" : a.currency)}</span>
         </label>)}
       </fieldset>
       <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={daily} onChange={(e) => setDaily(e.target.checked)} />{t("Contar el gasto de cada día, por la media de tres meses", "Count everyday spending, from the three month average")}</label>

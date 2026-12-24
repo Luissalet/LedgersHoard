@@ -8,7 +8,7 @@ English version: [`README.md`](README.md).
 
 Ledger's Hoard es una pequeña aplicación web (Express + React) que guarda el libro de cuentas doméstico en una base SQLite local. Los importes de los movimientos se guardan en céntimos enteros. Puedes trabajar con los mismos registros desde la interfaz o por MCP, también desde Faustus.
 
-Es una app de la familia Hoard y funciona sola. A través de los servicios de la familia lee el correo de pagos, envía avisos de cobro, te notifica y aparece en la agenda. La interfaz está en español y en inglés: el idioma se cambia al pie de la ventana o en **Ajustes**.
+Es una app de la familia Hoard y funciona sola. A través de los servicios de la familia lee el correo de pagos, envía avisos de cobro, te notifica y aparece en la agenda. La interfaz está en español y en inglés: el idioma se cambia en **Ajustes**.
 
 ## Qué hace
 

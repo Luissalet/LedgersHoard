@@ -114,7 +114,7 @@ function Contributions({ goal, labels: t, money, dateLabel, onChanged }) {
     {!history && !error && <p className="help" role="status">{t.historyLoading}</p>}
     {history && (history.length ? <ul>
       {history.map((item) => <li className="flex items-start justify-between gap-3 border-b py-2 text-[13px]" style={{ borderColor: "var(--line)" }} key={item.id}>
-        <span className="min-w-0 break-words"><time dateTime={item.date}>{dateLabel(item.date)}</time>{item.note && <span className="help ml-2">{item.note}</span>}</span>
+        <span className="min-w-0 break-words"><time dateTime={item.date}>{dateLabel(item.date)}</time>{item.note && <span className="help ml-2" translate="no">{item.note}</span>}</span>
         <span className="num shrink-0">{money(item.amount_cents, goal.currency)}</span>
       </li>)}
     </ul> : <p className="help">{t.none}</p>)}
@@ -168,7 +168,7 @@ export default function SavingsGoals() {
       {goals?.length === 0 && !editor && <Empty text={t.empty} />}
       {goals?.map((goal) => <Section key={goal.id}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="min-w-0 break-words text-[17px] font-semibold">{goal.name}</h2>
+          <h2 className="min-w-0 break-words text-[17px] font-semibold" translate="no">{goal.name}</h2>
           <p className="num text-[17px]">{money(goal.saved_cents, goal.currency)} <span className="help text-[13px]">/ {money(goal.target_cents, goal.currency)}</span></p>
         </div>
         <progress className="savings-progress mt-2 h-2 w-full" max={goal.target_cents}

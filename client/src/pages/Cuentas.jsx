@@ -89,7 +89,7 @@ export default function Cuentas() {
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span className="font-semibold">{a.name}</span>
+            <span className="font-semibold" translate="no">{a.name}</span>
             <span className="chip ml-2">{ACCOUNT_TYPES[a.type] || a.type}</span>
             {a.currency !== "EUR" && <span className="chip ml-1">{a.currency}</span>}
             <div className="help text-[12px]">Saldo inicial {formatCents(a.opening_balance, a.currency === "EUR" ? symbol : a.currency)}</div>

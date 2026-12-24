@@ -128,13 +128,13 @@ export default function Importar() {
               <Field label="Archivo CSV u OFX"><input type="file" accept=".csv,.txt,.ofx,.qfx,text/csv,application/x-ofx" className="field" onChange={onFile} /></Field>
               <Field label="Cuenta de destino">
                 <select className="field" value={accountId} onChange={(e) => { setAccountId(e.target.value); setPreview(null); }}>
-                  {active.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  {active.map((a) => <option key={a.id} value={a.id} translate="no">{a.name}</option>)}
                 </select>
               </Field>
               <Field label="Categoría por defecto" help="Opcional; puedes recategorizar después.">
                 <select className="field" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                   <option value="">Sin categoría</option>
-                  {categories.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {categories.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id} translate="no">{c.name}</option>)}
                 </select>
               </Field>
             </div>
