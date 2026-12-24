@@ -66,10 +66,10 @@ function ForecastCard({ forecast, symbol }) {
         <span className="label" style={{ color: "var(--supporting-ink)" }}>{forecast.past
           ? (en ? "Closing balance" : "Saldo al cierre del mes")
           : (en ? "Projected month-end balance" : "Saldo previsto a fin de mes")}</span>
-        <span className={`num text-[22px] font-semibold ${forecast.projected_end_cents < 0 ? "expense" : ""}`}>{formatCents(forecast.projected_end_cents, sym)}</span>
+        <span className={`num text-[22px] font-semibold ${forecast.projected_end_cents < 0 ? "expense" : ""}`}>{forecast.projected_end_cents == null ? "—" : formatCents(forecast.projected_end_cents, sym)}</span>
       </div>
       {!forecast.past && <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
-        <div><dt className="help">{en ? "Starting balance" : "Saldo de partida"}</dt><dd className="num">{formatCents(forecast.today_balance_cents, sym)}</dd></div>
+        <div><dt className="help">{en ? "Starting balance" : "Saldo de partida"}</dt><dd className="num">{forecast.today_balance_cents == null ? "—" : formatCents(forecast.today_balance_cents, sym)}</dd></div>
         <div><dt className="help">{en ? "Expected receipts" : "Entradas previstas"}</dt><dd className="num">{formatCents(forecast.expected_in_cents, sym)}</dd></div>
         <div><dt className="help">{en ? "Expected payments" : "Salidas previstas"}</dt><dd className="num">{formatCents(forecast.expected_out_cents, sym)}</dd></div>
       </dl>}
@@ -274,7 +274,7 @@ export default function Resumen() {
               <span className="num text-[18px] font-semibold expense">{formatCents(mail.spent_cents, symbol)}</span>
             </a>
           )}
-          <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
             <div className="space-y-4">
               <Section title="Presupuestos por categoría" aside={summary.budget.total > 0 && <span className="help num">{formatCents(summary.budget.spent, symbol)} de {formatCents(summary.budget.total, symbol)}</span>}>
                 <BudgetBars lines={summary.categories} symbol={symbol} />

@@ -236,7 +236,7 @@ export default function Movimientos() {
             <table className="table table-fixed min-w-[980px]">
               <colgroup>
                 <col className="w-[138px]" /><col className="w-[92px]" /><col className="w-[132px]" /><col className="w-[144px]" /><col />
-                <col className="hidden lg:table-column" /><col className="w-[310px]" />
+                <col className="hidden lg:table-column" /><col className="w-[236px]" />
               </colgroup>
               <thead>
                 <tr><th>Fecha</th><th>Importe</th><th>Cuenta</th><th>Categoría</th><th>Concepto</th><th className="hidden lg:table-cell">Nota</th><th></th></tr>
