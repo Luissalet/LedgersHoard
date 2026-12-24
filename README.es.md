@@ -13,7 +13,7 @@ Es una app de la familia Hoard y funciona sola. A través de los servicios de la
 ## Qué hace
 
 - **Deshacer**, en el aviso que sale tras cada cambio, devuelve ese cambio, sea apuntar, editar, borrar o importar un extracto. Si alguien ha tocado lo mismo después, lo dice y no lo pisa. Un asistente también puede deshacer lo suyo. Ctrl+Z, fuera de un campo, hace lo mismo, cambio a cambio. Sobre un movimiento, Suprimir pregunta si borrarlo y Enter lo edita; un CSV u OFX/QFX soltado en la página de importar se carga como si lo hubieras elegido.
-- **Propuestas**: un asistente puede proponer en vez de escribir. Cada cambio espera sobre su campo, con lo que había y lo que habría, y se aplica o se descarta de uno en uno o todo junto. Lo que quiere crear espera en la barra de arriba.
+- **Propuestas**: un asistente puede proponer en vez de escribir. Los cambios esperan arriba en la página de lo que tocan (movimientos, categorías, suscripciones, cobros o previsión), con lo que había y lo que habría, y se aplican o se descartan de uno en uno o todos juntos.
 - Lo que apunta un asistente se deshace desde **Cambios**, en el Hub. Un movimiento, una suscripción o un cobro que haya creado se va entero; un gasto que se unió a un movimiento del banco solo pierde su papel.
 
 **El dinero de cada día**
