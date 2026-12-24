@@ -2,6 +2,7 @@ import FamilyArrival, { addressTarget, useAddressParam } from "../components/Fam
 import FamilyLinks from "../components/FamilyLinks.jsx";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import Proposals from "../components/Proposals.jsx";
 import { useApp } from "../App.jsx";
 import { Page, Section, Empty, Field, ConfirmDialog, useAction } from "../components/ui.jsx";
 import { centsToText, dateLabel } from "../format.js";
@@ -241,6 +242,7 @@ export default function Suscripciones() {
     >
       <FamilyArrival id={addressed} title={target?.merchant} ready={!!data && !loadError} list="#/suscripciones"
         uri={"hoard://ledger/subscription/" + encodeURIComponent(addressed)} />
+      <Proposals kind="subscription" />
       {loadError && <p role="alert" className="help">No se pudieron cargar las suscripciones. <button className="btn-link" type="button" onClick={load}>Reintentar</button></p>}
       {!data ? !loadError && <p className="help">Cargando…</p> : (
         <div className="space-y-4">

@@ -7,10 +7,17 @@ export function takeStep() {
   return mine;
 }
 
+let group = "";
+/** Everything `fn` writes is undone in one go. */
+export async function together(fn) {
+  group = crypto.randomUUID?.() || String(Math.random());
+  try { return await fn(); } finally { group = ""; }
+}
+
 async function request(method, url, body, headers = {}) {
   const response = await fetch(url, {
     method,
-    headers: body ? { "Content-Type": "application/json", ...headers } : headers,
+    headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(group ? { "X-Ledger-Group": group } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
   });
   const written = Number(response.headers?.get?.("X-Ledger-Step"));

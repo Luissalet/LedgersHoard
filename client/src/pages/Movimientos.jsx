@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "../api.js";
+import { api, together } from "../api.js";
+import Proposals from "../components/Proposals.jsx";
 import { useApp } from "../App.jsx";
 import { Page, Section, Empty, ConfirmDialog, useAction, Field } from "../components/ui.jsx";
-import { EntryRow, EntryFields, EntryForm, emptyDraft } from "../components/EntryRow.jsx";
+import { EntryRow, EntryFields, EntryForm, emptyDraft, CategorySelect } from "../components/EntryRow.jsx";
 import SplitDialog from "../components/SplitDialog.jsx";
 import PaymentLookup from "../components/PaymentLookup.jsx";
 import EntryTagsDialog from "../components/EntryTagsDialog.jsx";
@@ -65,6 +66,8 @@ export default function Movimientos() {
   const generation = useRef(0);
   const [draft, setDraft] = useState(() => emptyDraft({ date: today(), account_id: accounts.find((a) => !a.archived)?.id || "" }));
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [picked, setPicked] = useState(null);          // the movements chosen, by id; null while nobody is choosing
+  const [deletingPicked, setDeletingPicked] = useState(false);
   const [showTransfer, setShowTransfer] = useState(() => !!hashTransfer());
   const [tags, setTags] = useState([]);
   const [allTags, setAllTags] = useState(false);
@@ -163,6 +166,30 @@ export default function Movimientos() {
     if (out) await Promise.all([load(), refresh()]);
   };
 
+  const chosen = result.items.filter((e) => picked?.includes(e.id));
+  const pick = (id) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
+  const categorize = async (category_id) => {
+    const targets = chosen.filter((e) => !e.transfer_id);
+    if (!category_id || !targets.length) return;
+    const out = await run(() => together(async () => { for (const e of targets) await api.entries.update(e.id, { category_id }); return true; }), `${targets.length} movimientos cambiados de categoría.`);
+    if (out) { setPicked([]); await Promise.all([load(), refresh()]); }
+  };
+  const removePicked = async () => {
+    setDeletingPicked(false);
+    const twins = new Set();
+    const out = await run(() => together(async () => {
+      for (const e of chosen) {
+        if (e.transfer_id && twins.has(e.transfer_id)) continue;      // the other half went with it
+        if (e.transfer_id) twins.add(e.transfer_id);
+        await api.entries.remove(e.id);
+      }
+      return true;
+    }), chosen.length === 1 ? "Movimiento borrado." : `${chosen.length} movimientos borrados.`);
+    if (out) { setPicked([]); await Promise.all([load(), refresh()]); }
+  };
+  const chosenSums = new Map();
+  for (const e of chosen) chosenSums.set(currencyOf(e), (chosenSums.get(currencyOf(e)) || 0) + e.amount_cents);
+
   const listAddress = `#/movimientos?${new URLSearchParams(filter)}`;
   const sums = new Map();
   for (const entry of result.items) {
@@ -179,6 +206,7 @@ export default function Movimientos() {
       {tx && <FamilyArrival id={tx} title={result.items[0]?.counterparty || (result.items.length ? "Movimiento" : null)}
         ready={storedResult.key === queryKey && !currentRequest} list={listAddress} uri={"hoard://ledger/tx/" + encodeURIComponent(tx)} />}
       {!tx && showTransfer && <div className="mb-4"><TransferForm accounts={activeAccounts} initial={proposed.current} run={run} busy={busy} onDone={() => { proposed.current = null; setShowTransfer(false); load(); refresh(); }} /></div>}
+      {!tx && <Proposals kind="tx" />}
       {!tx && <PaymentLookup accounts={accounts} onLinked={load} />}
       {!tx && <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-[150px_150px_1fr_1fr_1fr]">
         <input type="date" className="field field-sm" value={filter.from} onChange={setF("from")} aria-label="Desde" />
@@ -224,8 +252,17 @@ export default function Movimientos() {
             <p>Suma de los cargados: {sums.size ? [...sums].map(([currency, sum]) => <span className="num mr-3 inline-block" key={currency}>{formatCents(sum, currency)}</span>) : "—"}</p>
             <p>Importes por moneda de la cuenta, sin conversión. Incluye las filas de traspasos cargadas.</p>
           </div>
-          <button type="button" className="btn btn-sm" onClick={load} disabled={loading || busy}>Actualizar listado</button>
+          <div className="flex flex-wrap gap-2">
+            {result.items.length > 0 && <button type="button" className={`btn btn-sm ${picked ? "btn-active" : ""}`} aria-pressed={!!picked} onClick={() => setPicked(picked ? null : [])}>Elegir varios</button>}
+            <button type="button" className="btn btn-sm" onClick={load} disabled={loading || busy}>Actualizar listado</button>
+          </div>
         </div>
+        {picked && <div className="panel mb-3 flex flex-wrap items-center gap-3" role="toolbar" aria-label="Lo elegido">
+          <span>{chosen.length === 1 ? "1 elegido" : `${chosen.length} elegidos`}{[...chosenSums].map(([currency, sum]) => <span className="num ml-3 font-semibold" key={currency}>{formatCents(sum, currency)}</span>)}</span>
+          <button type="button" className="btn btn-sm" onClick={() => setPicked(chosen.length === result.items.length ? [] : result.items.map((e) => e.id))}>{chosen.length === result.items.length ? "Quitar todos" : "Todos los cargados"}</button>
+          {chosen.length > 0 && <><div className="w-[200px]"><CategorySelect value="" onChange={categorize} categories={categories} label="Cambiar la categoría" /></div>
+            <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => setDeletingPicked(true)}>Borrar</button></>}
+        </div>}
         {!activeAccounts.length ? (
           <Empty text="Necesitas una cuenta antes de apuntar movimientos." action={<a href="#/cuentas" className="btn btn-primary">Crear cuenta</a>} />
         ) : (
@@ -246,7 +283,7 @@ export default function Movimientos() {
                   <EntryFields draft={draft} setDraft={setDraft} accounts={activeAccounts} categories={categories} onSubmit={add} submitLabel="Añadir" busy={busy} />
                 </tr>
                 {result.items.map((e) => (
-                  <EntryRow key={e.id} entry={e} accounts={accounts} categories={categories} symbol={currencyOf(e)} onSave={save} onDelete={setPendingDelete} onSplit={setSplitting} onTags={setTagging} onDocuments={setDocumenting} onRepeat={setRepeating} busy={busy} />
+                  <EntryRow key={e.id} picked={picked?.includes(e.id)} onPick={picked ? pick : undefined} entry={e} accounts={accounts} categories={categories} symbol={currencyOf(e)} onSave={save} onDelete={setPendingDelete} onSplit={setSplitting} onTags={setTagging} onDocuments={setDocumenting} onRepeat={setRepeating} busy={busy} />
                 ))}
               </tbody>
             </table>
@@ -267,6 +304,13 @@ export default function Movimientos() {
       {repeating && <EntryRepeatDialog key={repeating.id} entry={repeating} accounts={accounts} categories={categories} onClose={() => setRepeating(null)} onCreated={created => { notify({ text: `Movimiento añadido: ${created.id}` }); repeatRefresh.current(); refresh(); }} />}
       {tagging && <EntryTagsDialog key={tagging.id} entry={result.items.find((entry) => entry.id === tagging.id) || tagging} currency={currencyOf(tagging)} onClose={() => setTagging(null)} onSaved={() => { tagsRefresh.current(); refresh(); }} />}
       {documenting && <EntryDocumentsDialog key={documenting.id} entry={result.items.find((entry) => entry.id === documenting.id) || documenting} currency={currencyOf(documenting)} onClose={() => setDocumenting(null)} onSaved={() => { documentsRefresh.current(); refresh(); }} />}
+      <ConfirmDialog
+        open={deletingPicked}
+        title="Borrar movimientos"
+        text={`${chosen.length === 1 ? "Se borra 1 movimiento" : `Se borran ${chosen.length} movimientos`}: ${[...chosenSums].map(([currency, sum]) => formatCents(sum, currency)).join(", ")}.${chosen.some((e) => e.transfer_id) ? " De un traspaso se borran las dos mitades." : ""}`}
+        onConfirm={removePicked}
+        onCancel={() => setDeletingPicked(false)}
+      />
       <ConfirmDialog
         open={!!pendingDelete}
         title="Borrar movimiento"

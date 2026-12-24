@@ -4,6 +4,7 @@ import FamilyLinks from "../components/FamilyLinks.jsx";
 import ApplyPaymentAmount from "../components/ApplyPaymentAmount.jsx";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import Proposals from "../components/Proposals.jsx";
 import { useApp } from "../App.jsx";
 import { Page, Section, Empty, Field, ConfirmDialog, useAction } from "../components/ui.jsx";
 import { centsToText, dateLabel, today } from "../format.js";
@@ -426,6 +427,7 @@ export default function Cobros() {
     >
       <FamilyArrival id={addressed} title={target?.client} ready={!!data && !loadError} list={backToList}
         uri={"hoard://ledger/receivable/" + encodeURIComponent(addressed)} />
+      <Proposals kind="receivable" />
       {loadError && <p role="alert" className="help">No se pudieron cargar las facturas. <button type="button" className="btn-link" onClick={load}>Reintentar</button></p>}
       {target && <div data-hoard-thing={`hoard://ledger/receivable/${target.id}`} data-hoard-type="expense" data-hoard-title={target.client} {...addressTarget(target.id)} className="panel mb-4">{invoiceDetail(target)}</div>}
       {!addressed && (!data ? !loadError && <p className="help">Cargando…</p> : (

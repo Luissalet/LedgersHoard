@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import Proposals from "../components/Proposals.jsx";
 import { useApp } from "../App.jsx";
 import { Page, Section, Field } from "../components/ui.jsx";
 import { formatCents, thisMonth, addMonths, monthLabel } from "../format.js";
@@ -109,6 +110,7 @@ export default function Prevision() {
   return <Page title="Previsión" description="Compara el saldo registrado con un escenario de ingresos y gastos futuros. Los supuestos no crean movimientos reales.">
     <FamilyArrival id={addressedLine || addressed} title={arrival} ready={loadedScenario === addressed && !loadError} list="#/prevision"
       uri={"hoard://ledger/scenario/" + encodeURIComponent(addressed) + (addressedLine ? "/line/" + encodeURIComponent(addressedLine) : "")} />
+    <Proposals kind="scenario" />
     {loadError && <p className="help" role="alert">No se pudo cargar la previsión. <button className="btn-link" type="button" onClick={load}>Reintentar</button></p>}
     <CashLine scenarioId={scenario?.id} version={scenario} />
     <Section title="Escenarios">

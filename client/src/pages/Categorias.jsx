@@ -1,21 +1,27 @@
 import FamilyArrival, { addressTarget, useAddressParam } from "../components/FamilyArrival.jsx";
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
+import Proposals from "../components/Proposals.jsx";
 import { useApp } from "../App.jsx";
 import { Page, Section, Field, useAction, ConfirmDialog } from "../components/ui.jsx";
-import { formatCents, centsToText, parseAmount, KINDS } from "../format.js";
+import { formatCents, centsToText, parseAmount, KINDS, thisMonth } from "../format.js";
 import { useCopilotContext } from "../copilot-hooks.js";
 
 /** Budget cell: click to edit, blur/Enter saves immediately, Escape cancels. */
-function BudgetCell({ category, onSave, symbol }) {
+function BudgetCell({ category, carried = 0, onSave, symbol }) {
   const [text, setText] = useState(null);
   useCopilotContext(() => ({ editors: text === null ? [] : [{ kind: "category-budget", object_id: category.id, dirty: text !== (category.monthly_budget == null ? "" : centsToText(category.monthly_budget)), fields: { monthly_budget: text } }] }));
   if (category.kind !== "expense") return <span className="help">—</span>;
   if (text === null) {
-    return (
+    return (<>
       <button type="button" className="btn-link num" onClick={() => setText(category.monthly_budget == null ? "" : centsToText(category.monthly_budget))} aria-label={`Editar presupuesto de ${category.name}`}>
         {category.monthly_budget == null ? "Sin presupuesto" : formatCents(category.monthly_budget, symbol)}
       </button>
+      {category.monthly_budget != null && <div className="mt-1 text-[12px]">
+        {carried > 0 && <span className="help mr-2" title="Lo que sobró de meses anteriores">+{formatCents(carried, symbol)}</span>}
+        <label className="help inline-flex items-center gap-1"><input type="checkbox" checked={!!category.rollover} onChange={(e) => onSave(category.id, { rollover: e.target.checked })} />Pasar lo que sobre</label>
+      </div>}
+      </>
     );
   }
   const commit = async () => {
@@ -172,6 +178,12 @@ export default function Categorias() {
   const [pendingDelete, setPendingDelete] = useState(null);
   const [renaming, setRenaming] = useState(null);
   const [name, setName] = useState("");
+  const [carried, setCarried] = useState(new Map());   // cents left over from earlier months, by category
+  useEffect(() => {
+    let live = true;
+    api.summary(thisMonth()).then((s) => live && setCarried(new Map(s.categories.map((c) => [c.id, c.carried || 0]))), () => {});
+    return () => { live = false; };
+  }, [categories]);
   const [creating, setCreating] = useState(null);   // the new-category form reports its draft here
   useCopilotContext(() => {
     const renamed = categories.find((c) => c.id === renaming);
@@ -222,7 +234,7 @@ export default function Categorias() {
           {c.archived && <span className="chip">Archivada</span>}
         </span>
       </td>
-      <td className="num"><BudgetCell category={c} onSave={(id, patch) => update(id, patch, "Presupuesto guardado.")} symbol={symbol} /></td>
+      <td className="num"><BudgetCell category={c} carried={carried.get(c.id)} onSave={(id, patch) => update(id, patch, "Presupuesto guardado.")} symbol={symbol} /></td>
       <td className="whitespace-nowrap text-right">
         <button type="button" className="btn btn-sm" onClick={() => update(c.id, { archived: !c.archived }, c.archived ? "Categoría recuperada." : "Categoría archivada.")}>{c.archived ? "Recuperar" : "Archivar"}</button>
         {c.archived && <button type="button" className="btn btn-danger btn-sm ml-1" onClick={() => setPendingDelete(c)}>Borrar</button>}
@@ -241,6 +253,7 @@ export default function Categorias() {
     <Page title="Categorías" description="Pulsa un nombre para renombrarlo y un presupuesto para cambiarlo; se guarda al salir del campo. Solo las categorías de gasto tienen presupuesto.">
       <FamilyArrival id={addressed} title={target?.name} ready list="#/categorias"
         uri={"hoard://ledger/category/" + encodeURIComponent(addressed)} />
+      <Proposals kind="category" />
       <div className="mb-4"><NewCategoryForm categories={categories} onCreate={create} onDraft={setCreating} busy={busy} /></div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Section title="Gastos">{table("expense")}</Section>

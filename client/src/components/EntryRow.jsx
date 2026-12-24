@@ -10,9 +10,9 @@ import MovementDataset from "./MovementDataset.jsx";
 import IncomeAllocation from "./IncomeAllocation.jsx";
 import { addressTarget, familyLanguage } from "./FamilyArrival.jsx";
 
-const CategorySelect = ({ value, onChange, categories, className = "" }) => (
-  <select className={`field field-sm ${className}`} value={value || ""} onChange={(e) => onChange(e.target.value || null)} aria-label="Categoría">
-    <option value="">Sin categoría</option>
+export const CategorySelect = ({ value, onChange, categories, className = "", label }) => (
+  <select className={`field field-sm ${className}`} value={value || ""} onChange={(e) => onChange(e.target.value || null)} aria-label={label || "Categoría"}>
+    <option value="">{label || "Sin categoría"}</option>
     <optgroup label="Gastos">
       {categories.filter((c) => c.kind === "expense" && !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
     </optgroup>
@@ -78,7 +78,7 @@ export function draftFromEntry(e) {
 }
 
 /** One entry: read-only row that switches to the inline editor. */
-export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete, onSplit, onTags, onDocuments, onRepeat, onReceivablesChanged, detail, busy }) {
+export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete, onSplit, onTags, onDocuments, onRepeat, onReceivablesChanged, detail, busy, picked, onPick }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => draftFromEntry(entry));
   const [base, setBase] = useState(null);   // the entry as it was when editing began: only fields the user changed are saved
@@ -174,7 +174,7 @@ export function EntryRow({ entry, accounts, categories, symbol, onSave, onDelete
   );
   return (
     <tr data-hoard-thing={`hoard://ledger/tx/${entry.id}`} data-hoard-type="expense" data-hoard-title={entry.counterparty || "Movimiento"} data-entry={entry.id} tabIndex={0} onKeyDown={onKey}>
-      <td className="num whitespace-nowrap">{dateLabel(entry.date)}</td>
+      <td className="num whitespace-nowrap">{onPick && <input type="checkbox" className="mr-2" checked={!!picked} onChange={() => onPick(entry.id)} aria-label={`Elegir ${entry.counterparty || "movimiento"} del ${dateLabel(entry.date)}`} />}{dateLabel(entry.date)}</td>
       <td className={`num whitespace-nowrap font-semibold ${entry.amount_cents < 0 ? "expense" : "income"}`}>{formatCents(entry.amount_cents, symbol)}</td>
       <td>{entry.account_name}</td>
       <td>{isTransfer ? <span className="chip">Traspaso</span> : entry.category_name || <span className="help">—</span>}</td>
