@@ -32,8 +32,9 @@ export const importInput = z.object({
   category_id: z.string().nullable().optional(),
 });
 
-export function importHash(date, amount_cents, description, account_id) {
-  return crypto.createHash("sha1").update(`${date}|${amount_cents}|${description}|${account_id}`).digest("hex");
+/** `nth` tells apart equal rows of one statement (two equal tickets the same day are two payments); the first keeps the plain hash. */
+export function importHash(date, amount_cents, description, account_id, nth = 1) {
+  return crypto.createHash("sha1").update(`${date}|${amount_cents}|${description}|${account_id}${nth > 1 ? `|${nth}` : ""}`).digest("hex");
 }
 
 /**
@@ -69,13 +70,15 @@ function analyse({ csv, mapping = {}, account_id = "" }) {
   if (!ofx) merged.delimiter = table.delimiter;
   merged.hasHeader = table.hasHeader;
   const rows = mapRows(table.columns, table.data, merged);
-  const seenInFile = new Set();
+  const seenInFile = new Map();
   const adopted = new Set();
   for (const r of rows) {
     if (r.error) continue;
-    r.hash = importHash(r.date, r.amount_cents, r.description, account_id);
-    r.duplicate = hasImportHash(r.hash) || seenInFile.has(r.hash);
-    seenInFile.add(r.hash);
+    const key = importHash(r.date, r.amount_cents, r.description, account_id);
+    const nth = (seenInFile.get(key) || 0) + 1;
+    seenInFile.set(key, nth);
+    r.hash = importHash(r.date, r.amount_cents, r.description, account_id, nth);
+    r.duplicate = hasImportHash(r.hash);
     if (r.duplicate) continue;
     // A payment already recorded from mail: the bank row is the same payment, not a second one.
     const match = [r.counterparty, r.description].filter(Boolean)

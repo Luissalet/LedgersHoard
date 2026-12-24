@@ -116,6 +116,17 @@ test("import preview then commit twice — second commit skips everything", asyn
   assert.equal((await s.call("POST", "/api/imports/commit", { csv: SAMPLE_CSV })).status, 400);
 });
 
+test("two equal rows of one statement are two payments, and the file still imports only once", async () => {
+  const bank = (await s.call("POST", "/api/accounts", { name: "Cuenta de repetidos" })).body;
+  const csv = "Fecha;Concepto;Importe\n03/10/2026;Billete inventado;-2,50\n03/10/2026;Billete inventado;-2,50\n";
+  const first = await s.call("POST", "/api/imports/commit", { csv, account_id: bank.id });
+  assert.equal(first.body.rows_added, 2);
+  const again = await s.call("POST", "/api/imports/commit", { csv, account_id: bank.id });
+  assert.deepEqual([again.body.rows_added, again.body.rows_skipped], [0, 2]);
+  const longer = await s.call("POST", "/api/imports/commit", { csv: csv + "03/10/2026;Billete inventado;-2,50\n", account_id: bank.id });
+  assert.deepEqual([longer.body.rows_added, longer.body.rows_skipped], [1, 2]);
+});
+
 test("unknown API routes and bad JSON answer with { error }", async () => {
   assert.equal((await s.call("GET", "/api/nothing")).status, 404);
   const response = await fetch(`${s.base}/api/entries`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{oops" });
