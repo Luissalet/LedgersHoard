@@ -89,8 +89,9 @@ export function nextChargeOnOrAfter(sub, today = todayLocal()) {
   if (!date) return null;
   if (date >= today) return { date, estimated: false };
   if (!["monthly", "yearly", "weekly"].includes(sub.period)) return null;
+  // counted from the stored date, so a charge on the 31st goes back to the 31st after February
   let d = date;
-  for (let i = 0; i < 600 && d < today; i++) d = nextChargeDate(d, sub.period);
+  for (let i = 1; i <= 600 && d < today; i++) d = nextChargeDate(date, sub.period, i);
   return { date: d, estimated: true };
 }
 
@@ -111,11 +112,11 @@ export function upcoming({ days = 30, from = todayLocal() } = {}) {
   return items.sort((a, b) => a.date.localeCompare(b.date) || a.merchant.localeCompare(b.merchant));
 }
 
-export function nextChargeDate(lastDate, period) {
+export function nextChargeDate(lastDate, period, times = 1) {
   if (!lastDate) return null;
-  if (period === "monthly") return addMonthsToDate(lastDate, 1);
-  if (period === "yearly") return addMonthsToDate(lastDate, 12);
-  if (period === "weekly") return addDays(lastDate, 7);
+  if (period === "monthly") return addMonthsToDate(lastDate, times);
+  if (period === "yearly") return addMonthsToDate(lastDate, 12 * times);
+  if (period === "weekly") return addDays(lastDate, 7 * times);
   return null;
 }
 

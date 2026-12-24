@@ -28,12 +28,14 @@ export function mainCurrency(accounts) {
 /** Dates of a repeating charge that fall in [from, to], stepping from its next known date. */
 export function occurrences(first, period, from, to) {
   if (!first) return [];
-  const step = (d) => (period === "yearly" ? addMonthsToDate(d, 12) : period === "weekly" ? addDays(d, 7) : period === "quarterly" ? addMonthsToDate(d, 3) : addMonthsToDate(d, 1));
+  // counted from the first date, so a charge on the 31st goes back to the 31st after February
+  const months = period === "yearly" ? 12 : period === "quarterly" ? 3 : 1;
+  const at = (i) => (period === "weekly" ? addDays(first, 7 * i) : addMonthsToDate(first, months * i));
   const out = [];
   let d = first;
-  for (let i = 0; i < 400 && d <= to; i++) {
+  for (let i = 1; i <= 400 && d <= to; i++) {
     if (d >= from) out.push(d);
-    d = step(d);
+    d = at(i);
   }
   return out;
 }
