@@ -131,7 +131,7 @@ select.field { appearance: auto; }
 
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #3a2c14; color: #fff; padding: 10px 16px; border-radius: 8px; box-shadow: 0 8px 28px #2a1c0a2a; font-size: 13px; z-index: 50; max-width: calc(100vw - 32px); }
 
-dialog { border: 0; border-radius: 12px; padding: 24px; max-width: 440px; width: calc(100vw - 32px); box-shadow: 0 24px 70px #2a1c0a26; color: var(--ink); }
+dialog { margin: auto; border: 0; border-radius: 12px; padding: 24px; max-width: 440px; width: calc(100vw - 32px); box-shadow: 0 24px 70px #2a1c0a26; color: var(--ink); }
 dialog::backdrop { background: #2a1c0a55; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
